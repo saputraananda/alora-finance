@@ -20,6 +20,7 @@ import AsetTetap from './pages/fixed-assets';
 import Pengajuan from './pages/purchasing/Pengajuan';
 import Pembayaran from './pages/purchasing/Pembayaran';
 import Kredit from './pages/purchasing/Kredit';
+import PettyCash from './pages/petty-cash';
 
 // Halaman HO Finance. Path RELATIF terhadap "/finance-ho/*": dirender oleh FinanceLayout sebagai tab
 // (tiap tab membawa alamatnya sendiri), sehingga halaman yang tidak aktif tetap hidup di belakang layar.
@@ -34,6 +35,7 @@ const FINANCE_ROUTES = [
   { path: 'pembelian/pengajuan', element: <Pengajuan /> },
   { path: 'pembelian/pembayaran', element: <Pembayaran /> },
   { path: 'pembelian/kredit', element: <Kredit /> },
+  { path: 'petty-cash', element: <PettyCash /> },
   { path: 'aset-tetap', element: <AsetTetap /> },
   { path: 'rekonsiliasi', element: <Rekonsiliasi /> },
   { path: 'general-ledger', element: <GeneralLedgerHub /> },

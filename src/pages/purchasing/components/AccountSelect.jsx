@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { HiOutlineChevronDown } from "react-icons/hi2";
 import { cn } from "../utils/format";
 
@@ -34,12 +35,39 @@ export default function AccountSelect({ accounts, value, onChange, placeholder =
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const ref = useRef(null);
+  const panelRef = useRef(null);
+  const [pos, setPos] = useState(null);
 
   useEffect(() => {
     if (!open) return undefined;
-    const h = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    const h = (e) => {
+      if (ref.current?.contains(e.target) || panelRef.current?.contains(e.target)) return;
+      setOpen(false);
+    };
     document.addEventListener("mousedown", h);
     return () => document.removeEventListener("mousedown", h);
+  }, [open]);
+
+  // Daftar dirender di body (portal) dengan posisi tetap, supaya tidak terpotong area scroll modal / tertimbun elemen lain.
+  // Dibuka ke bawah; bila ruang di bawah sempit dan di atas lebih luas, dibuka ke atas.
+  useLayoutEffect(() => {
+    if (!open) return undefined;
+    const place = () => {
+      const r = ref.current?.getBoundingClientRect();
+      if (!r) return;
+      const below = window.innerHeight - r.bottom - 8;
+      const above = r.top - 8;
+      const up = below < 260 && above > below;
+      const maxH = Math.max(160, Math.min(340, up ? above : below));
+      setPos({ left: r.left, width: r.width, maxH, ...(up ? { bottom: window.innerHeight - r.top + 4 } : { top: r.bottom + 4 }) });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
   }, [open]);
 
   const rows = useMemo(() => buildAccountRows(accounts), [accounts]);
@@ -76,12 +104,12 @@ export default function AccountSelect({ accounts, value, onChange, placeholder =
         <span className={cn("truncate", !selected && "text-slate-400")}>{selected ? `${selected.code} · ${selected.name}` : placeholder}</span>
         <HiOutlineChevronDown className={cn("h-4 w-4 shrink-0 text-slate-400 transition", open && "rotate-180")} />
       </button>
-      {open && (
-        <div className="absolute z-30 mt-1 w-full rounded-xl border border-slate-200 bg-white shadow-lg">
+      {open && pos && createPortal(
+        <div ref={panelRef} style={{ position: "fixed", left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom }} className="z-[10050] rounded-xl border border-slate-200 bg-white shadow-xl">
           <div className="border-b border-slate-100 p-2">
             <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari kode atau nama akun…" className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-emerald-500" />
           </div>
-          <div role="listbox" className="max-h-60 overflow-auto p-1">
+          <div role="listbox" style={{ maxHeight: Math.max(120, pos.maxH - 56) }} className="overflow-auto p-1">
             {!visible.length && <p className="px-3 py-2 text-xs text-slate-400">Akun tidak ditemukan.</p>}
             {visible.map((r) =>
               r.kind === "header" ? (
@@ -105,7 +133,8 @@ export default function AccountSelect({ accounts, value, onChange, placeholder =
               )
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

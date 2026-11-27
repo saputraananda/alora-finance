@@ -23,6 +23,7 @@ import {
   HiOutlineReceiptPercent,
   HiOutlineDocumentChartBar,
   HiOutlineCircleStack,
+  HiOutlineWallet,
 } from "react-icons/hi2";
 
 import { clearSession } from "../lib/api";
@@ -46,6 +47,7 @@ const STANDALONE_ITEMS = [
   { to: "/finance-ho/integrasi-pos", icon: HiOutlineComputerDesktop, label: "Front Office Cashier", description: "Transaksi, refund, void & setoran kasir", end: false },
   { to: "/finance-ho/general-ledger", icon: HiOutlineBookOpen, label: "General Ledger", description: "Buku besar & jurnal", end: false },
   { to: "/finance-ho/rekonsiliasi", icon: HiOutlineScale, label: "Account Receivable", description: "Cocokkan mutasi bank, harian", end: false },
+  { to: "/finance-ho/petty-cash", icon: HiOutlineWallet, label: "Petty Cash", description: "Pengajuan dari POS & approve", end: false },
 ];
 
 const OPERATIONAL_SECTIONS = [
