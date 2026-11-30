@@ -28,8 +28,7 @@ import {
 
 import { clearSession } from "../lib/api";
 import ErrorBoundary from "./ui/ErrorBoundary";
-import HamburgerNav from "./HamburgerNav";
-import { SubNavContext } from "./ui/PageHeader";
+import { SegmentedTabs, SubNavContext } from "./ui/PageHeader";
 import ConfirmModal from "./ui/ConfirmModal";
 import { TabsContext } from "../lib/tabs";
 import { SETTINGS_BASE, SETTINGS_SECTIONS, settingsPath } from "../pages/settings/sections";
@@ -406,7 +405,7 @@ function TabBar({ tabs, activeKey, dirty, onActivate, onClose, onCloseMany, onRe
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onActivate(t.key); } }}
               className={cn(
                 "group relative flex h-10 shrink cursor-pointer select-none items-center gap-2 rounded-t-xl px-3.5 text-xs transition",
-                pinned ? "" : "min-w-[84px] max-w-[220px]",
+                pinned ? "" : "w-44 min-w-[84px]", // lebar sama untuk semua tab; menyempit bersama-sama bila tab banyak
                 active ? "bg-white font-bold text-slate-800" : "text-emerald-100/70 hover:bg-white/10 hover:text-white",
                 drag?.from === t.key && "opacity-40",
                 drag?.over === t.key && "!bg-emerald-500/30"
@@ -787,7 +786,7 @@ export default function FinanceLayout({ routes }) {
   };
 
   const group = findGroup(pathname);
-  // Menu samping diganti hamburger yang membuka ke kanan. Anak menu (mis. Pengaturan Umum) dibuat sejajar.
+  // Menu dalam satu kelompok tampil sebagai tab segmen (seperti General Ledger). Anak menu (mis. Pengaturan Umum) dibuat sejajar.
   const navItems = useMemo(
     // Item bersub-menu (Pengaturan Umum) tampil sebagai satu pilihan; bagian-bagiannya ada di daftar sisi kiri halamannya
     () => (group ? group.items.map((it) => ({ id: it.to, label: it.label, icon: it.icon, hint: it.description })) : []),
@@ -799,7 +798,7 @@ export default function FinanceLayout({ routes }) {
   }, [navItems, pathname]);
 
   const subNav = useMemo(
-    () => (navItems.length > 0 && group ? <HamburgerNav items={navItems} value={navActive} onSelect={(to) => navigate(to)} label={group.label} /> : null),
+    () => (navItems.length > 0 && group ? <SegmentedTabs tabs={navItems.map((i) => ({ id: i.id, label: i.label, icon: i.icon, title: i.hint }))} value={navActive} onChange={(to) => navigate(to)} label={group.label} /> : null),
     [navItems, navActive, group, navigate]
   );
 
@@ -818,7 +817,7 @@ export default function FinanceLayout({ routes }) {
 
         {/* Halaman tiap tab: yang tidak aktif disembunyikan, bukan dibuang */}
         <main className="flex-1">
-          {/* Hamburger sub-menu ditaruh PageHeader di sisi kiri kartu alat (di bawah judul), sejajar dengan filter */}
+          {/* Tab sub-menu ditaruh PageHeader di sisi kiri kartu alat (di bawah judul), sejajar dengan filter */}
           <SubNavContext.Provider value={subNav}>
             {tabs.filter((t) => mounted.has(t.id)).map((t) => (
               <div key={t.id} hidden={t.id !== activeId} role="tabpanel">

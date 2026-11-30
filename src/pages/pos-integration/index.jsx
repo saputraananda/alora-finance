@@ -15,8 +15,7 @@ import {
 import { api, getToken } from "../../lib/api";
 import { todayWib } from "../../lib/cutoff";
 import NotaModal from "../../components/NotaModal";
-import HamburgerNav from "../../components/HamburgerNav";
-import PageHeader, { FieldDate, FilterButton, PrimaryButton, RefreshButton, SearchBox } from "../../components/ui/PageHeader";
+import PageHeader, { FieldDate, FilterButton, PrimaryButton, RefreshButton, SearchBox, SegmentedTabs } from "../../components/ui/PageHeader";
 import FocFilterModal, { METHODS, PAYS, PAYSTATUS, SORTS, STATUSES, activeCount, defaultFilter, filterQuery, periodLabel, rangeOf } from "./FocFilter";
 import SetoranKasir from "./SetoranKasir";
 import SyncStatus, { defaultSyncDate } from "./SyncStatus";
@@ -177,7 +176,7 @@ export default function FrontOfficeCashier() {
       <PageHeader
         title={cur.label}
         subtitle={`${cur.desc}${withTools ? ` · ${periodLabel(filter)}` : ""}`}
-        subnav={<HamburgerNav items={VIEWS.map((v) => ({ id: v.id, label: v.label, icon: v.icon, hint: v.desc }))} value={view} onSelect={goView} label="Front Office Cashier" />}
+        subnav={<SegmentedTabs tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, icon: v.icon, title: v.desc }))} value={view} onChange={goView} label="Front Office Cashier" />}
         search={withTools ? <SearchBox value={search} onChange={setSearch} placeholder={view === "setoran" ? "Cari no. jurnal / keterangan" : "Cari nota / nama customer"} /> : null}
       >
         {view === "sync" && <FieldDate label="Tanggal" value={syncDate} max={todayWib()} onChange={setSyncDate} />}
