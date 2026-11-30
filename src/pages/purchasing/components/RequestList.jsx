@@ -13,7 +13,7 @@ const REFRESH_MS = 10000; // muat ulang diam-diam (SuperApp: 5 detik)
 // metode & departemen (tab "semua"), jumlah per halaman 10 / 25 / 100 / ALL.
 // tab: "semua" | "antrean" | "bayar"
 // headerProps: { icon, tone, title, subtitle } untuk PageHeader; extra: konten (mis. KPI & tab) di bawah kolom cari.
-export default function RequestList({ tab, emptyText = "Belum ada pengajuan", headerProps, extra }) {
+export default function RequestList({ tab, emptyText = "Belum ada pengajuan", headerProps, extra, headerAction }) {
   const isAll = tab === "semua";
   // Antrean & Pembayaran: bawaannya Semua periode supaya antrean lama tidak tersembunyi
   const date = useDateFilter(isAll ? "cutoff" : "all");
@@ -135,6 +135,7 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
             </FieldSelect>
           </MoreFilters>
         )}
+        {headerAction}
         <RefreshButton onClick={() => load()} spinning={loading} />
       </PageHeader>
 

@@ -14,6 +14,7 @@ import {
 } from '../../controllers/purchasing/pengajuan.controller.js';
 import { approveFinance, rejectFinance } from '../../controllers/purchasing/pengajuanActions.controller.js';
 import { payRequest, rejectPayment, journalRequest, addAttachments } from '../../controllers/purchasing/pengajuanPayment.controller.js';
+import { createRequest, getFormOptions } from '../../controllers/purchasing/pengajuanCreate.controller.js';
 import { purchaseProofUpload, purchaseAttachmentUpload } from '../../utils/purchaseUpload.js';
 
 const router = express.Router();
@@ -26,7 +27,9 @@ router.get('/purchasing/me', getMe);
 // Selebihnya hanya tim Finance — termasuk detail (di SuperApp endpoint detail tidak dicek role).
 router.use('/purchasing', requireFinance);
 router.get('/purchasing/summary', getSummary);
+router.get('/purchasing/form-options', getFormOptions);
 router.get('/purchasing/requests', listRequests);
+router.post('/purchasing/requests', purchaseAttachmentUpload, createRequest);
 router.get('/purchasing/requests/:id', getRequest);
 router.get('/purchasing/credit', listCredit);
 router.get('/purchasing/classifications', listClassifications);
