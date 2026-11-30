@@ -6,6 +6,7 @@ import { currentCutoffKey, cutoffMonthLabel, cutoffRangeLabel } from "../../lib/
 import PeriodFilter, { periodText } from "../../components/ui/PeriodFilter";
 import PageHeader, { FieldSelect, PrimaryButton, RefreshButton } from "../../components/ui/PageHeader";
 import PrintReport, { PRINT_TITLE } from "./PrintReport";
+import { exportReportExcel } from "./exportExcel";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
@@ -25,17 +26,6 @@ const REPORTS = [
 ];
 
 const th = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400";
-
-function downloadCsv(name, rows) {
-  const esc = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-  const csv = "﻿" + rows.map((r) => r.map(esc).join(";")).join("\r\n");
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  URL.revokeObjectURL(url);
-}
 
 // ═════════════════════════ LABA RUGI ═════════════════════════════════════
 function ProfitLoss({ d, compare, glLink }) {
@@ -358,42 +348,6 @@ function CashFlow({ d, compare, glLink }) {
 }
 const FragmentRows = ({ children }) => <>{children}</>;
 
-// ═════════════════════════ Baris untuk ekspor Excel ══════════════════════
-function toRows(type, d, compare) {
-  if (type === "profit-loss") {
-    const head = ["Akun", ...d.columns.map((c) => c.name), "Total", ...(compare ? ["Periode lalu"] : [])];
-    const line = (a) => [`${a.code} ${a.name}`, ...d.columns.map((c) => a.byOutlet[c.key] || 0), a.total, ...(compare ? [a.prev_total] : [])];
-    const tot = (label, t) => [label, ...d.columns.map((c) => t[c.key]), t.total, ...(compare ? [t.prev] : [])];
-    return [head, ...d.accounts.filter((a) => a.type === "PENDAPATAN").map(line), tot("Total pendapatan", d.totals.revenue), ...d.accounts.filter((a) => a.type === "BEBAN").map(line), tot("Total beban", d.totals.expense), tot("Laba (rugi) bersih", d.totals.profit)];
-  }
-  if (type === "balance-sheet") {
-    return [["Kelompok", "Akun", "Jumlah"], ...d.aset.map((r) => ["Aset", `${r.code} ${r.name}`, r.amount]), ["Aset", "TOTAL", d.totals.aset], ...d.kewajiban.map((r) => ["Kewajiban", `${r.code} ${r.name}`, r.amount]), ...d.ekuitas.map((r) => ["Ekuitas", `${r.code} ${r.name}`, r.amount]), ["Ekuitas", "Laba (rugi) berjalan", d.current_profit], ["Kewajiban + Ekuitas", "TOTAL", d.totals.pasiva]];
-  }
-  if (type === "trial-balance") {
-    return [["Akun", "Awal Debit", "Awal Kredit", "Mutasi Debit", "Mutasi Kredit", "Akhir Debit", "Akhir Kredit"], ...d.accounts.map((a) => [`${a.code} ${a.name}`, a.opening.d, a.opening.k, a.debit, a.credit, a.closing.d, a.closing.k]), ["Total", d.totals.opening_d, d.totals.opening_k, d.totals.debit, d.totals.credit, d.totals.closing_d, d.totals.closing_k]];
-  }
-  if (type === "aging") {
-    return [["Pelanggan", ...d.buckets.map((b) => b.label), "Total", "Tertua (hari)"], ...d.top_customers.map((c) => [c.customer, ...c.buckets, c.amount, c.oldest])];
-  }
-  if (type === "cash-flow") {
-    if (!d.mapped) return [["Belum ada akun kas atau bank"]];
-    const head = ["Kelompok", "Akun", "Masuk", "Keluar", "Bersih", ...(compare ? ["Periode lalu"] : [])];
-    const out = [head, ["", "Saldo kas & bank awal periode", "", "", d.opening, ...(compare ? [d.prev.opening] : [])]];
-    d.sections.forEach((s) => {
-      s.rows.forEach((r) => out.push([s.short, `${r.code} ${r.name}`, r.in, r.out, r.net, ...(compare ? [r.prev_net] : [])]));
-      out.push([s.short, `Kas bersih dari ${s.short.toLowerCase()}`, s.total.in, s.total.out, s.total.net, ...(compare ? [s.total.prev] : [])]);
-    });
-    if (d.transfer.in || d.transfer.out) out.push(["Pindahan", "Dari / ke cabang lain atau Pusat", d.transfer.in, d.transfer.out, d.transfer.net, ...(compare ? [d.transfer.prev] : [])]);
-    out.push(["", "Kenaikan (penurunan) kas bersih", "", "", d.net, ...(compare ? [d.prev.net] : [])]);
-    out.push(["", "Saldo kas & bank akhir periode", "", "", d.closing, ...(compare ? [d.prev.closing] : [])]);
-    return out;
-  }
-  if (type === "cash-diff") {
-    return [["Tanggal", "Cabang", "Seharusnya", "Disetor", "Selisih", "Penjelasan", "Perlakuan"], ...d.rows.map((r) => [r.date, r.outlet_name, r.pos, r.deposited, r.diff, r.explanation, r.treatment])];
-  }
-  return [["Cabang", "Penyedia", "Baris", "Bruto", "MDR", "Neto", "Tarif efektif %"], ...d.rows.map((r) => [r.outlet_name, r.provider, r.count, r.gross, r.mdr, r.net, r.rate])];
-}
-
 // ═════════════════════════ HALAMAN ═══════════════════════════════════════
 export default function LaporanKeuangan() {
   const [type, setType] = useState("profit-loss");
@@ -456,6 +410,8 @@ export default function LaporanKeuangan() {
   };
 
   const active = REPORTS.find((r) => r.id === type);
+  const [exporting, setExporting] = useState(false);
+  const periodLabelText = type === "balance-sheet" || type === "aging" ? `per ${dmy(ready ? data.as_of : null)}` : period.custom ? periodText(period) : `${cutoffMonthLabel(month)} (${cutoffRangeLabel(month)})`;
   const outletName = outlet === "PUSAT" ? "Pusat" : outlets.find((o) => String(o.id) === outlet)?.name || "Semua cabang";
 
   // PDF: dokumen cetak terpisah (PrintReport), lalu dialog cetak browser
@@ -494,8 +450,21 @@ export default function LaporanKeuangan() {
             {outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </FieldSelect>
           <PeriodFilter value={period} onChange={setPeriod} />
-          <button type="button" disabled={!ready} onClick={() => downloadCsv(`${type}-${month}.csv`, toRows(type, data, compare))} className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 hover:border-emerald-400 hover:text-emerald-700 disabled:opacity-40">
-            <HiOutlineTableCells className="h-4 w-4" /> Excel
+          <button
+            type="button"
+            disabled={!ready || exporting}
+            onClick={async () => {
+              setExporting(true);
+              try {
+                await exportReportExcel({ type, data, compare, title: active.label, outletName, periodText: periodLabelText, fileName: `${PRINT_TITLE[type] || active.label} - ${outletName} - ${(printTo || month).toString().slice(0, 10)}.xlsx` });
+              } catch (e) {
+                setError(`Gagal membuat file Excel: ${e.message}`);
+              } finally {
+                setExporting(false);
+              }
+            }}
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 hover:border-emerald-400 hover:text-emerald-700 disabled:opacity-40">
+            <HiOutlineTableCells className="h-4 w-4" /> {exporting ? "Menyusun…" : "Excel"}
           </button>
           <PrimaryButton icon={HiOutlinePrinter} disabled={!ready || printing} onClick={() => setPrinting(true)}>PDF</PrimaryButton>
           <RefreshButton onClick={load} spinning={loading} />
