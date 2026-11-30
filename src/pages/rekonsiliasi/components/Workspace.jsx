@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import { HiOutlineArrowUpTray, HiOutlineChevronDown, HiOutlineChevronRight, HiOutlineExclamationTriangle, HiOutlineMagnifyingGlass, HiOutlinePhoto, HiOutlineXMark } from "react-icons/hi2";
+import { HiOutlineArrowUpTray, HiOutlineChevronDown, HiOutlineChevronRight, HiOutlineExclamationTriangle, HiOutlineMagnifyingGlass, HiOutlinePhoto, HiOutlineSparkles, HiOutlineXMark } from "react-icons/hi2";
 import { api } from "../../../lib/api";
 import PeriodPicker from "../../../components/ui/PeriodPicker";
 import { defaultPeriod, periodChanged, periodLabel, periodRange, yesterdayWib } from "../../../lib/period";
@@ -228,6 +228,7 @@ function Detail({ target, onClose, onChanged }) {
   useEffect(() => {
     if (target.side !== "L" || !["POS_CASH", "POS_TRF", "POS_ONLINE"].includes(x.ref_type)) return undefined;
     let alive = true;
+    setPays(null);
     api(`/finance-ho/rekon/workspace/internal-detail?ref_type=${encodeURIComponent(x.ref_type)}&ref_key=${encodeURIComponent(x.ref_key)}`).then((r) => alive && setPays(r)).catch(() => alive && setPays({ payments: [] }));
     return () => { alive = false; };
   }, [target.side, x.ref_type, x.ref_key]);
@@ -261,7 +262,7 @@ function Detail({ target, onClose, onChanged }) {
           <div className="flex items-center justify-between"><span className="font-mono text-sm font-bold text-slate-800">{target.side === "L" ? x.ref : x.recon_code || `#${x.id}`}</span><Badge s={x.status} resolved={x.resolved} alloc={x.alloc_type} /></div>
           {target.side === "L" ? (
             <div>
-              {kv("Tanggal", dm(x.date) + "/" + (x.date || "").slice(0, 4))}{kv("Cabang", x.outlet_name)}{kv("Keterangan", x.desc)}{kv("Metode", x.method)}
+              {kv("Tanggal", dm(x.date) + "/" + (x.date || "").slice(0, 4))}{x.cx_notes > 0 && kv("Cleanox / Karpet", `${x.cx_notes} nota · Rp ${rp(x.cx_amount)} (total pembayaran nota yang memuat item tersebut)`)}{kv("Cabang", x.outlet_name)}{kv("Keterangan", x.desc)}{kv("Metode", x.method)}
               {kv("Nominal", `Rp ${rp(x.amount)}`)}{x.used > 0 && kv("Sudah dicocokkan", `Rp ${rp(x.used)} (sisa Rp ${rp(x.remaining)})`)}{kv("Sumber data", x.source)}
               {x.children?.length > 0 && kv("Tahap sebelumnya", x.children.map((c, i) => <span key={i} className="block">{c}</span>))}
               {x.pos_diff ? kv("Selisih dengan POS", `Rp ${rp(x.pos_diff)}`) : null}
@@ -280,6 +281,23 @@ function Detail({ target, onClose, onChanged }) {
               {x.used > 0 && kv("Sudah dicocokkan", `Rp ${rp(x.used)} (sisa Rp ${rp(x.remaining)})`)}
             </div>
           )}
+          {target.side === "L" && !pays && ["POS_CASH", "POS_TRF", "POS_ONLINE"].includes(x.ref_type) && (
+            <div role="status" aria-live="polite">
+              <p className="mb-1.5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
+                Memuat nota di balik transaksi ini…
+              </p>
+              <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
+                {[0, 1, 2].map((i) => (
+                  <li key={i} className="flex animate-pulse items-center gap-2 px-3 py-2">
+                    <span className="h-10 w-10 shrink-0 rounded-lg bg-slate-100" />
+                    <span className="min-w-0 flex-1 space-y-1.5"><span className="block h-2.5 w-2/3 rounded bg-slate-100" /><span className="block h-2 w-1/2 rounded bg-slate-100" /></span>
+                    <span className="h-3 w-16 rounded bg-slate-100" />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {target.side === "L" && pays && pays.payments.length > 0 && (
             <div>
               <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Nota di balik transaksi ini ({pays.payments.length}{pays.truncated ? "+" : ""})</p>
@@ -293,7 +311,7 @@ function Detail({ target, onClose, onChanged }) {
                     )}
                     <button type="button" onClick={() => setNota(p.transaction_id)} className="min-w-0 flex-1 text-left">
                       <p className="truncate font-mono text-[11px] font-bold text-emerald-700 hover:underline">{p.order_no}</p>
-                      <p className="truncate text-[11px] text-slate-500">{p.time} · {p.method}{p.customer ? ` · ${p.customer}` : ""}</p>
+                      <p className="truncate text-[11px] text-slate-500">{p.time} · {p.method}{p.customer ? ` · ${p.customer}` : ""}{p.label && <span className="ml-1.5 rounded bg-fuchsia-100 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-700">{p.label}</span>}</p>
                     </button>
                     <span className="shrink-0 font-semibold tabular-nums text-slate-700">Rp {rp(p.amount)}</span>
                   </li>
@@ -420,7 +438,7 @@ export default function Workspace() {
     return m;
   }, [selR, sg]);
   const L = useMemo(() => {
-    const list = internal.filter((x) => match(`${x.ref} ${x.desc} ${x.outlet_name} ${x.amount}`, qL)).sort(sortFn(sortL, (x) => x.amount));
+    const list = internal.filter((x) => match(`${x.ref} ${x.desc} ${x.outlet_name} ${x.amount}${x.cx_notes ? " cleanox karpet" : ""}`, qL)).sort(sortFn(sortL, (x) => x.amount));
     if (!candScore.size) return list;
     // Pasangan langsung tampil di paling atas (skor tertinggi dulu), tanpa perlu menggulir
     const top = list.filter((x) => candScore.has(keyOf(x))).sort((a, b) => candScore.get(keyOf(b)) - candScore.get(keyOf(a)));
@@ -677,6 +695,7 @@ export default function Workspace() {
                           <div className="font-mono text-[11px] font-semibold text-slate-700">
                             {x.children?.length > 0 ? <button type="button" className="mr-1 text-slate-400" aria-label="Buka tahap sebelumnya" onClick={(e) => { e.stopPropagation(); setOpen((o) => { const n = new Set(o); n.has(k) ? n.delete(k) : n.add(k); return n; }); }}>{exp ? <HiOutlineChevronDown className="inline h-3 w-3" /> : <HiOutlineChevronRight className="inline h-3 w-3" />}</button> : <span className="mr-1 inline-block w-3" />}
                             {x.ref}
+                            {x.cx_notes > 0 && <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-fuchsia-100 px-1.5 py-0.5 align-middle text-[10px] font-bold text-fuchsia-700" title={x.ref_type === "POS_TRF" ? "Nota ini mengandung item Cleanox / Karpet. Klik baris untuk melihat." : `${x.cx_notes} nota mengandung item Cleanox / Karpet. Klik baris untuk melihat nota mana.`}><HiOutlineSparkles className="h-3 w-3" />{x.ref_type === "POS_TRF" ? "" : x.cx_notes}</span>}
                           </div>
                           <div className="truncate text-slate-500" title={x.desc}>{x.desc}</div>
                           <span className="mt-0.5 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500">{x.outlet_name}</span>

@@ -29,6 +29,14 @@ const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ""));
 const yymmdd = (d) => d.slice(2, 4) + d.slice(5, 7) + d.slice(8, 10);
 export const LOG_WHERE = `l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY) AND l.log_type IN ('DP','Lunas','Pelunasan') AND t.is_delete_requested = 0`;
 
+// Nota berlabel Cleanox / Karpet = ada item yang DICENTANG "Cleanox By Waschen" di POS (tr_transaction_detail.is_cleanox),
+// atau nama layanannya memuat "cleanox" / "karpet". Hanya penanda untuk Finance — jurnal pemisahannya dibuat manual.
+const CX_ITEM = `(is_cleanox = 1 OR service_name LIKE '%cleanox%' OR service_name LIKE '%karpet%')`;
+const CX_JOIN = `LEFT JOIN (SELECT transaction_id, MAX(is_cleanox = 1 OR service_name LIKE '%cleanox%') AS has_cleanox, MAX(service_name LIKE '%karpet%') AS has_karpet
+  FROM tr_transaction_detail WHERE ${CX_ITEM} GROUP BY transaction_id) fx ON fx.transaction_id = t.id`;
+const CX_NOTES = `COUNT(DISTINCT CASE WHEN fx.transaction_id IS NOT NULL THEN t.id END)`;
+const CX_AMOUNT = `COALESCE(SUM(CASE WHEN fx.transaction_id IS NOT NULL THEN l.amount ELSE 0 END), 0)`;
+
 export async function outletMap() {
   const [r] = await myWaschenPool.query(`SELECT id, name, outlet_code FROM mst_outlet`);
   return new Map(r.map((o) => [Number(o.id), { name: o.name, code: o.outlet_code || String(o.id) }]));
@@ -41,21 +49,21 @@ export async function buildInternal({ from, to, outletId = null, bankAccountId =
   const op = outletId ? [outletId] : [];
   const [[cashRows], [trfRows], [onlineRows]] = await Promise.all([
     myWaschenPool.query(
-      `SELECT t.outlet_id, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d, SUM(l.amount) AS amount, COUNT(DISTINCT t.id) AS notes
-       FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
+      `SELECT t.outlet_id, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d, SUM(l.amount) AS amount, COUNT(DISTINCT t.id) AS notes, ${CX_NOTES} AS cx_notes, ${CX_AMOUNT} AS cx_amount
+       FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id ${CX_JOIN}
        WHERE ${LOG_WHERE} AND l.payment_method LIKE 'Tunai%'${oc} GROUP BY t.outlet_id, d`,
       [from, to, ...op]
     ),
     myWaschenPool.query(
-      `SELECT l.id, t.outlet_id, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d, t.order_no, l.amount, c.name AS customer
-       FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id
+      `SELECT l.id, t.outlet_id, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d, t.order_no, l.amount, c.name AS customer, fx.transaction_id IS NOT NULL AS cx
+       FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id ${CX_JOIN}
        WHERE ${LOG_WHERE} AND l.payment_method LIKE 'Transfer%'${oc}`,
       [from, to, ...op]
     ),
     myWaschenPool.query(
       `SELECT t.outlet_id, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d, IF(l.payment_method LIKE 'QRIS%','QRIS','EDC') AS method,
-              SUM(l.amount) AS amount, COUNT(DISTINCT t.id) AS notes
-       FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
+              SUM(l.amount) AS amount, COUNT(DISTINCT t.id) AS notes, ${CX_NOTES} AS cx_notes, ${CX_AMOUNT} AS cx_amount
+       FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id ${CX_JOIN}
        WHERE ${LOG_WHERE} AND (l.payment_method LIKE 'QRIS%' OR l.payment_method LIKE 'EDC%')${oc} GROUP BY t.outlet_id, d, method`,
       [from, to, ...op]
     ),
@@ -67,20 +75,20 @@ export async function buildInternal({ from, to, outletId = null, bankAccountId =
   cashRows.forEach((r) => {
     items.push({
       ref_type: "POS_CASH", ref_key: `${r.outlet_id}|${r.d}`, date: r.d, ref: `POS-TUNAI-${ocode(r.outlet_id)}-${yymmdd(r.d)}`, outlet_id: Number(r.outlet_id), outlet_name: oname(r.outlet_id),
-      desc: `Penjualan tunai ${r.d.slice(8, 10)}/${r.d.slice(5, 7)} · ${r.notes} nota (POS, hanya baca)`, method: "Tunai", dir: "IN", amount: round2(r.amount), source: "POS (hanya baca)", children: [],
+      desc: `Penjualan tunai ${r.d.slice(8, 10)}/${r.d.slice(5, 7)} · ${r.notes} nota (POS, hanya baca)`, method: "Tunai", dir: "IN", amount: round2(r.amount), source: "POS (hanya baca)", children: [], cx_notes: Number(r.cx_notes) || 0, cx_amount: round2(r.cx_amount),
     });
   });
   trfRows.forEach((r) => {
     items.push({
       ref_type: "POS_TRF", ref_key: String(r.id), date: r.d, ref: r.order_no, outlet_id: Number(r.outlet_id), outlet_name: oname(r.outlet_id),
-      desc: `Transfer pelanggan${r.customer ? ` — ${r.customer}` : ""}`, method: "Transfer", dir: "IN", amount: round2(r.amount), source: "POS (hanya baca)", children: [], customer: r.customer || null,
+      desc: `Transfer pelanggan${r.customer ? ` — ${r.customer}` : ""}`, method: "Transfer", dir: "IN", amount: round2(r.amount), source: "POS (hanya baca)", children: [], customer: r.customer || null, cx_notes: Number(r.cx) ? 1 : 0, cx_amount: Number(r.cx) ? round2(r.amount) : 0,
     });
   });
   // QRIS/EDC: satu baris per cabang per hari per metode. Uang bank biasanya lebih kecil (potongan MDR); selisihnya dijelaskan saat mencocokkan.
   onlineRows.forEach((r) => {
     items.push({
       ref_type: "POS_ONLINE", ref_key: `${r.outlet_id}|${r.d}|${r.method}`, date: r.d, ref: `POS-${r.method}-${ocode(r.outlet_id)}-${yymmdd(r.d)}`, outlet_id: Number(r.outlet_id), outlet_name: oname(r.outlet_id),
-      desc: `Penjualan ${r.method} ${r.d.slice(8, 10)}/${r.d.slice(5, 7)} · ${r.notes} transaksi (POS, hanya baca)`, method: r.method, dir: "IN", amount: round2(r.amount), source: "POS (hanya baca)", children: [],
+      desc: `Penjualan ${r.method} ${r.d.slice(8, 10)}/${r.d.slice(5, 7)} · ${r.notes} transaksi (POS, hanya baca)`, method: r.method, dir: "IN", amount: round2(r.amount), source: "POS (hanya baca)", children: [], cx_notes: Number(r.cx_notes) || 0, cx_amount: round2(r.cx_amount),
     });
   });
 
@@ -176,7 +184,7 @@ const range = (q) => {
   const from = isDate(q.from) ? q.from : addDays(to, -30);
   return { from, to };
 };
-const matchText = (it, q) => !q || `${it.ref} ${it.desc} ${it.outlet_name} ${it.amount}`.toLowerCase().includes(String(q).trim().toLowerCase());
+const matchText = (it, q) => !q || `${it.ref} ${it.desc} ${it.outlet_name} ${it.amount}${it.cx_notes ? " cleanox karpet" : ""}`.toLowerCase().includes(String(q).trim().toLowerCase());
 
 // ── Kandidat pasangan (rekomendasi) ────────────────────────────────────────
 const KW = {
@@ -499,16 +507,16 @@ export async function getInternalDetail(req, res) {
     let rows = [];
     if (type === "POS_TRF") {
       [rows] = await myWaschenPool.query(
-        `SELECT l.id, t.id AS transaction_id, t.order_no, l.amount, l.payment_method, l.payment_proof_url, t.payment_proof_url AS nota_proof, DATE_FORMAT(l.created_at, '%H:%i') AS jam, c.name AS customer
-         FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id WHERE l.id = ?`,
+        `SELECT l.id, t.id AS transaction_id, t.order_no, l.amount, l.payment_method, l.payment_proof_url, t.payment_proof_url AS nota_proof, DATE_FORMAT(l.created_at, '%H:%i') AS jam, c.name AS customer, fx.has_cleanox, fx.has_karpet
+         FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id ${CX_JOIN} WHERE l.id = ?`,
         [Number(key)]
       );
     } else if (type === "POS_CASH" || type === "POS_ONLINE") {
       const [oid, d, m] = String(key).split("|");
       const methodSql = type === "POS_CASH" ? "l.payment_method LIKE 'Tunai%'" : m === "QRIS" ? "l.payment_method LIKE 'QRIS%'" : "l.payment_method LIKE 'EDC%'";
       [rows] = await myWaschenPool.query(
-        `SELECT l.id, t.id AS transaction_id, t.order_no, l.amount, l.payment_method, l.payment_proof_url, t.payment_proof_url AS nota_proof, DATE_FORMAT(l.created_at, '%H:%i') AS jam, c.name AS customer
-         FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id
+        `SELECT l.id, t.id AS transaction_id, t.order_no, l.amount, l.payment_method, l.payment_proof_url, t.payment_proof_url AS nota_proof, DATE_FORMAT(l.created_at, '%H:%i') AS jam, c.name AS customer, fx.has_cleanox, fx.has_karpet
+         FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id ${CX_JOIN}
          WHERE t.outlet_id = ? AND ${LOG_WHERE} AND ${methodSql} ORDER BY l.created_at LIMIT 300`,
         [Number(oid), d, d]
       );
@@ -519,6 +527,7 @@ export async function getInternalDetail(req, res) {
       payments: rows.map((r) => ({
         id: Number(r.id), transaction_id: Number(r.transaction_id), order_no: r.order_no, amount: round2(r.amount), method: r.payment_method, time: r.jam, customer: r.customer || null,
         proof: assetUrl(r.payment_proof_url || r.nota_proof), has_proof: Boolean(r.payment_proof_url || r.nota_proof),
+        label: [Number(r.has_cleanox) ? "Cleanox" : null, Number(r.has_karpet) ? "Karpet" : null].filter(Boolean).join(" / ") || null,
       })),
       truncated: rows.length >= 300,
     });
