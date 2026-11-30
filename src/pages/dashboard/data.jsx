@@ -11,6 +11,7 @@ const PATH = {
   cashflow: "/finance-ho/dashboard/cashflow",
   purchasing: "/finance-ho/dashboard/purchasing",
   possync: "/finance-ho/dashboard/pos-sync",
+  outletmonthly: "/finance-ho/dashboard/outlet-monthly",
 };
 
 // Sumber yang datanya ikut berubah menurut filter unit (sisanya tidak ikut, jadi tidak diambil ulang)

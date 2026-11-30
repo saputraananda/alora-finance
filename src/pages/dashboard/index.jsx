@@ -13,7 +13,7 @@ import {
 import { api } from "../../lib/api";
 import DateFilter, { useDateFilter } from "../../components/DateFilter";
 import { DashboardDataProvider } from "./data";
-import { DEFAULT_LAYOUT, WIDGETS, sanitizeLayout } from "./registry";
+import { DEFAULT_LAYOUT, NEW_WIDGETS, WIDGETS, sanitizeLayout } from "./registry";
 import { cn, rangeLabel } from "./ui";
 import PageHeader, { FieldSelect, PrimaryButton, RefreshButton } from "../../components/ui/PageHeader";
 
@@ -86,7 +86,21 @@ export default function DashboardFinance() {
     document.title = "Dashboard | HO Finance";
     api("/finance-ho/dashboard/outlets").then((r) => setOutlets(r.data)).catch(() => { });
     api("/finance-ho/dashboard/layout")
-      .then((r) => setLayout(r.layout ? sanitizeLayout(r.layout) : DEFAULT_LAYOUT))
+      .then((r) => {
+        if (!r.layout) return setLayout(DEFAULT_LAYOUT);
+        const saved = sanitizeLayout(r.layout);
+        // Widget baru muncul sekali di susunan yang sudah disimpan (setelah itu boleh dihapus pengguna)
+        let seen = [];
+        try { seen = JSON.parse(localStorage.getItem("alfi-dash-new-seen") || "[]"); } catch { seen = []; }
+        const fresh = NEW_WIDGETS.filter((id) => !saved.includes(id) && !seen.includes(id));
+        try { localStorage.setItem("alfi-dash-new-seen", JSON.stringify([...new Set([...seen, ...NEW_WIDGETS])])); } catch { /* abaikan */ }
+        if (!fresh.length) return setLayout(saved);
+        const next = [...saved];
+        const at = Math.min(3, next.length); // tepat setelah baris pertama
+        next.splice(at, 0, ...fresh);
+        setLayout(next);
+        api("/finance-ho/dashboard/layout", { method: "PUT", body: JSON.stringify({ layout: next }) }).catch(() => {});
+      })
       .catch(() => setLayout(DEFAULT_LAYOUT));
   }, []);
 

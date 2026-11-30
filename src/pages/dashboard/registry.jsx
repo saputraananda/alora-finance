@@ -11,6 +11,7 @@ import PerluTindakan from "./widgets/PerluTindakan";
 import Aging from "./widgets/Aging";
 import Volume from "./widgets/Volume";
 import JurnalTerkini from "./widgets/JurnalTerkini";
+import { BiayaOutlet, PendapatanOutlet } from "./widgets/PerOutletBulan";
 
 // Katalog widget.
 //  span = lebar di grid 3 kolom (1 / 2 / 3).
@@ -30,6 +31,8 @@ export const WIDGETS = {
   rekonsiliasi: { title: "Rekonsiliasi 8 hari terakhir", desc: "Status rekonsiliasi harian tiap cabang.", span: 3, unit: false, Component: Rekonsiliasi },
   aging: { title: "Aging piutang ritel", desc: "Nota POS belum lunas menurut umur, plus 5 pelanggan terbesar.", span: 3, unit: true, Component: Aging },
   volume: { title: "Volume cucian", desc: "Total kg dan pcs cucian pada rentang terpilih.", span: 1, unit: false, Component: Volume },
+  "pendapatan-outlet": { title: "Pendapatan per Outlet", desc: "Tabel pendapatan tiap outlet per bulan (Jan–Des) dari jurnal.", span: 3, unit: false, Component: PendapatanOutlet },
+  "biaya-outlet": { title: "Biaya per Outlet", desc: "Tabel biaya (beban) tiap outlet per bulan (Jan–Des) dari jurnal.", span: 3, unit: false, Component: BiayaOutlet },
   "jurnal-terkini": { title: "Transaksi Jurnal Terkini", desc: "5 jurnal terakhir yang sudah dibukukan.", span: 3, unit: false, Component: JurnalTerkini },
 };
 
@@ -38,6 +41,8 @@ export const DEFAULT_LAYOUT = [
   "pos-sync",
   "tren-pendapatan",
   "perlu-tindakan",
+  "pendapatan-outlet",
+  "biaya-outlet",
   "laba-rugi",
   "beban",
   "arus-kas",
@@ -47,6 +52,10 @@ export const DEFAULT_LAYOUT = [
   "rekonsiliasi",
   "aging",
 ];
+
+// Widget baru yang ditambahkan sekali ke susunan yang sudah disimpan pengguna (lihat index.jsx).
+// Setelah ditambahkan, pengguna bebas menghapusnya dan tidak ditambahkan lagi.
+export const NEW_WIDGETS = ["pendapatan-outlet", "biaya-outlet"];
 
 // Buang id yang tidak dikenal (mis. widget yang sudah dihapus dari katalog)
 export const sanitizeLayout = (ids) => (Array.isArray(ids) ? ids.filter((id) => WIDGETS[id]) : []);
