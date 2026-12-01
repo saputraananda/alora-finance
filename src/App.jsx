@@ -27,6 +27,7 @@ import PettyCash from './pages/petty-cash';
 const FINANCE_ROUTES = [
   { path: 'dashboard', element: <DashboardFinance /> },
   { path: 'tab-baru', element: <Home embedded /> }, // isi tab baru (tombol +)
+  { path: 'beranda', element: <Home embedded /> }, // dibuka lewat tombol Beranda di tab bar
   { path: 'integrasi-pos', element: <PosIntegration /> },
   { path: 'pengaturan/*', element: <Pengaturan /> },
   { path: 'laporan', element: <LaporanKeuangan /> },
@@ -57,7 +58,7 @@ function App() {
 
           {/* HO Finance (wajib login) */}
           <Route element={<ProtectedRoute />}>
-            <Route path="/" element={<Home />} />
+            <Route path="/" element={<Navigate to="/finance-ho/dashboard" replace />} />
             <Route path="/finance-ho" element={<Navigate to="/" replace />} />
             <Route path="/finance-ho/pembelian" element={<Navigate to="/finance-ho/pembelian/pengajuan" replace />} />
             <Route path="/finance-ho/*" element={<FinanceLayout routes={FINANCE_ROUTES} />} />

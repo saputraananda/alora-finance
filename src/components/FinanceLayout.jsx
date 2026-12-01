@@ -225,6 +225,7 @@ const MAX_SHOWN = 5; // jumlah tab yang tampil di bar (sisanya lewat dropdown)
 const MAX_HIST = 30; // banyak halaman yang diingat per tab (untuk tombol Kembali)
 const DEFAULT_PATH = "/finance-ho/dashboard";
 const NEW_TAB_PATH = "/finance-ho/tab-baru"; // isi tab baru = halaman Beranda
+const BERANDA_PATH = "/finance-ho/beranda"; // dibuka lewat tombol Beranda di tab bar (grid menu)
 const STORE_KEY = "alfi.tabs.v2";
 const OLD_STORE_KEY = "alfi.tabs.v1";
 const TITLE_OVERRIDE = {};
@@ -235,6 +236,7 @@ const isPinned = () => false; // tidak ada tab yang disematkan; posisi paling ki
 function keyOf(pathname) {
   const p = pathname.replace(/\/+$/, "");
   if (p === NEW_TAB_PATH) return "tab-baru";
+  if (p === BERANDA_PATH) return "beranda";
   if (p === "/finance-ho/jurnal-umum/baru") return "jurnal-baru";
   const m = p.match(/^\/finance-ho\/jurnal-umum\/([^/]+)\/ubah$/);
   if (m) return `jurnal-ubah:${m[1]}`;
@@ -245,6 +247,7 @@ function keyOf(pathname) {
 
 function infoOf(key, pathname = "") {
   if (key === "tab-baru") return { title: "Tab baru", icon: HiOutlinePlus };
+  if (key === "beranda") return { title: "Beranda", icon: HiOutlineHome };
   if (key === "jurnal-baru") return { title: "Jurnal baru", icon: HiOutlineBookOpen };
   if (key.startsWith("jurnal-ubah:")) return { title: "Ubah jurnal", icon: HiOutlineBookOpen };
   if (key === SETTINGS_BASE) {
@@ -368,7 +371,7 @@ function TabBar({ tabs, activeKey, dirty, onActivate, onClose, onCloseMany, onRe
         className="mb-1 flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-white/10 px-3 text-xs font-semibold text-white transition hover:bg-white/20"
       >
         <HiOutlineHome className="h-4 w-4" />
-        <span className="hidden sm:inline">Beranda</span>
+        <span className="hidden sm:inline">Menu</span>
       </button>
       <button
         type="button"
@@ -813,7 +816,7 @@ export default function FinanceLayout({ routes }) {
     <div className="flex min-h-screen bg-slate-50 text-slate-800 antialiased font-sans">
       {/* ── Main Content Area ────────────────────────────────────────────── */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <TabBar tabs={viewTabs} activeKey={activeId} dirty={dirty} onActivate={activate} onClose={closeOne} onCloseMany={closeKeys} onReorder={reorder} onNew={newTab} canGoBack={canGoBack} backTitle={backTitle} onBack={goBack} onHome={() => navigate("/")} trailing={<UserMenu />} />
+        <TabBar tabs={viewTabs} activeKey={activeId} dirty={dirty} onActivate={activate} onClose={closeOne} onCloseMany={closeKeys} onReorder={reorder} onNew={newTab} canGoBack={canGoBack} backTitle={backTitle} onBack={goBack} onHome={() => navigate(BERANDA_PATH)} trailing={<UserMenu />} />
 
         {/* Halaman tiap tab: yang tidak aktif disembunyikan, bukan dibuang */}
         <main className="flex-1">
