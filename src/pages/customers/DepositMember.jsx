@@ -74,7 +74,7 @@ export default function DepositMember() {
     <div className="space-y-5 p-4 sm:p-6">
       {memberId && <DepositHistoryDialog id={memberId} onClose={() => setMemberId(null)} />}
 
-      <PageHeader crumb="Customer" icon={HiOutlineUsers} tone="bg-rose-50 text-rose-700" title="Riwayat Deposit" subtitle="Deposit untuk transaksi reguler. Deposit paket member tidak termasuk." search={<SearchBox value={search} onChange={setSearch} placeholder="Cari nama atau telepon customer" />}>
+      <PageHeader crumb="Pelanggan" icon={HiOutlineUsers} tone="bg-rose-50 text-rose-700" title="Riwayat Deposit" subtitle="Deposit untuk transaksi reguler. Deposit paket member tidak termasuk." search={<SearchBox value={search} onChange={setSearch} placeholder="Cari nama atau telepon customer" />}>
         <FieldSelect label="Cabang" value={outlet} onChange={(v) => { setOutlet(v); setPage(1); }}>
           <option value="">Semua</option>
           {(data?.outlets || []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}

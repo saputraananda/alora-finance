@@ -58,7 +58,7 @@ export default function Klasifikasi({ embedded = false }) {
       <div className={embedded ? "space-y-5" : "space-y-5 p-4 sm:p-6"}>
         {!embedded && (
           <PageHeader
-            crumb="Account Payable"
+            crumb="Pembelian"
             icon={HiOutlineTag}
             tone="bg-orange-50 text-orange-700"
             title="Klasifikasi pengajuan"

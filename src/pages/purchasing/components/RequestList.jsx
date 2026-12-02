@@ -104,7 +104,7 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
     <div className="space-y-4">
       {openId && <RequestDetailModal id={openId} onClose={() => setOpenId(null)} onChanged={() => load()} />}
 
-      <PageHeader crumb="Account Payable" {...headerProps} search={<SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari nama barang, kode, atau nama pengaju..." />}>
+      <PageHeader crumb="Pembelian" {...headerProps} search={<SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari nama barang, kode, atau nama pengaju..." />}>
         <FieldSelect value={type} onChange={reset(setType)} title="Tipe">
           <option value="">Semua Tipe</option>
           <option value="pengajuan">Pengajuan</option>

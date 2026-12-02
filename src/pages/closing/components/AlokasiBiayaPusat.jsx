@@ -101,7 +101,7 @@ export default function AlokasiBiayaPusat() {
                 <thead className="border-b border-slate-100 bg-slate-50"><tr><th className={th}>Cabang</th><th className={cn(th, "text-right")}>Pendapatan</th><th className={cn(th, "text-right")}>Porsi</th><th className={cn(th, "text-right")}>Alokasi</th></tr></thead>
                 <tbody className="divide-y divide-slate-100">
                   {data.rows.length === 0 ? (
-                    <tr><td colSpan={4} className="py-8 text-center text-slate-400">Belum ada pendapatan cabang di jurnal periode ini. <Link to="/finance-ho/integrasi-pos" className="font-bold text-emerald-700 hover:underline">Lihat Front Office Cashier</Link>.</td></tr>
+                    <tr><td colSpan={4} className="py-8 text-center text-slate-400">Belum ada pendapatan cabang di jurnal periode ini. <Link to="/finance-ho/integrasi-pos" className="font-bold text-emerald-700 hover:underline">Lihat Frontliner Kasir</Link>.</td></tr>
                   ) : (
                     data.rows.map((r) => (
                       <tr key={r.outlet_id}><td className="px-3 py-2.5 font-bold text-slate-800">{r.outlet_name}</td><td className="px-3 py-2.5 text-right tabular-nums">{rp(r.revenue)}</td><td className="px-3 py-2.5 text-right tabular-nums text-slate-500">{String(r.share).replace(".", ",")}%</td><td className="px-3 py-2.5 text-right font-semibold tabular-nums">{rp(r.amount)}</td></tr>

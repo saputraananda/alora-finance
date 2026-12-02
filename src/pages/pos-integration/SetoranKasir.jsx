@@ -108,7 +108,7 @@ function SetoranModal({ id, onClose, onSaved }) {
                   <button type="button" onClick={() => setLines((ls) => [...ls, { account_id: d.accounts[0]?.id, code: d.accounts[0]?.code, name: d.accounts[0]?.name, debit: 0, credit: 0, memo: "" }])} className="mt-2 flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline"><HiOutlinePlus className="h-3.5 w-3.5" /> Tambah baris</button>
                 )}
               </div>
-              {edit && <p className="rounded-lg bg-amber-50 p-3 text-[11px] text-amber-800">Jurnal yang sudah tercatat tidak ditimpa. Saat disimpan, sistem membuat jurnal pembalik untuk jurnal ini, lalu jurnal baru dengan isian di atas. Keduanya tetap terlihat di General Ledger.</p>}
+              {edit && <p className="rounded-lg bg-amber-50 p-3 text-[11px] text-amber-800">Jurnal yang sudah tercatat tidak ditimpa. Saat disimpan, sistem membuat jurnal pembalik untuk jurnal ini, lalu jurnal baru dengan isian di atas. Keduanya tetap terlihat di Buku Besar.</p>}
               {err && <p className="rounded-lg bg-rose-50 p-3 text-[11px] font-semibold text-rose-700">{err}</p>}
             </div>
           )}

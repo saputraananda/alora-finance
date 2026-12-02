@@ -31,7 +31,7 @@ export default function FinanceOnly({ children }) {
       </div>
       <h2 className="text-sm font-bold text-slate-800">Akses ditolak</h2>
       <p className="mt-1 text-xs text-slate-500">
-        {state === "denied" ? "Menu Account Payable hanya untuk tim Finance." : message || "Gagal memeriksa hak akses."}
+        {state === "denied" ? "Menu Pembelian hanya untuk tim Finance." : message || "Gagal memeriksa hak akses."}
       </p>
     </div>
   );

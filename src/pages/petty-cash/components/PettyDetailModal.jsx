@@ -115,7 +115,7 @@ export default function PettyDetailModal({ id, onClose, onChanged }) {
       <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
         <div className="flex items-start justify-between border-b border-slate-100 p-5">
           <div>
-            <h3 className="text-base font-bold text-slate-800">Petty Cash #{id}</h3>
+            <h3 className="text-base font-bold text-slate-800">Kas Kecil #{id}</h3>
             {d && <p className="text-xs text-slate-500">{d.outlet_name} · {dmyTime(d.tx_at)}</p>}
           </div>
           <div className="flex items-center gap-3">

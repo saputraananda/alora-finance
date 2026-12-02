@@ -21,8 +21,8 @@ const th = "px-3 py-2.5";
 
 const jBtn = "font-mono text-[10px] font-semibold text-sky-700 underline decoration-dotted underline-offset-2 hover:text-sky-900";
 function GlCell({ r, onOpen }) {
-  if (r.state === "DONE") return <span className="inline-flex flex-col items-end"><span className="flex items-center gap-1 text-[11px] font-bold text-emerald-700"><HiOutlineCheckCircle className="h-3.5 w-3.5" /> Sudah di GL</span><button type="button" onClick={() => onOpen(r.journal_id)} title="Lihat jurnal di General Ledger" className={jBtn}>{r.journal_no}</button></span>;
-  if (r.state === "VIA_SOURCE") return <span className="inline-flex flex-col items-end" title="Uangnya sudah dicatat masuk Bank oleh jurnal asalnya; pencocokan ini hanya membuktikan uangnya masuk."><span className="text-[11px] font-bold text-emerald-700">Sudah di GL lewat jurnal {r.methods.includes("Jurnal") ? "asal" : "POS"}</span>{r.source_journals.length > 0 && <span className="flex flex-wrap justify-end gap-x-2">{r.source_journals.map((j) => <button key={j.id} type="button" onClick={() => onOpen(j.id)} title="Lihat jurnal di General Ledger" className={jBtn}>{j.no}</button>)}</span>}</span>;
+  if (r.state === "DONE") return <span className="inline-flex flex-col items-end"><span className="flex items-center gap-1 text-[11px] font-bold text-emerald-700"><HiOutlineCheckCircle className="h-3.5 w-3.5" /> Sudah di GL</span><button type="button" onClick={() => onOpen(r.journal_id)} title="Lihat jurnal di Buku Besar" className={jBtn}>{r.journal_no}</button></span>;
+  if (r.state === "VIA_SOURCE") return <span className="inline-flex flex-col items-end" title="Uangnya sudah dicatat masuk Bank oleh jurnal asalnya; pencocokan ini hanya membuktikan uangnya masuk."><span className="text-[11px] font-bold text-emerald-700">Sudah di GL lewat jurnal {r.methods.includes("Jurnal") ? "asal" : "POS"}</span>{r.source_journals.length > 0 && <span className="flex flex-wrap justify-end gap-x-2">{r.source_journals.map((j) => <button key={j.id} type="button" onClick={() => onOpen(j.id)} title="Lihat jurnal di Buku Besar" className={jBtn}>{j.no}</button>)}</span>}</span>;
   if (r.state === "BLOCKED") return <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700" title={r.blockers.join("\n")}><HiOutlineExclamationTriangle className="h-3.5 w-3.5" /> Belum bisa</span>;
   return <span className="text-[11px] font-bold text-sky-700">Siap transfer</span>;
 }
@@ -110,9 +110,9 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
       {journalId && <DetailJurnalModal open journalId={journalId} onClose={() => setJournalId(null)} onReversed={() => { setJournalId(null); load(); }} />}
       {ask && createPortal(
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/30 p-4" onMouseDown={(e) => e.target === e.currentTarget && !busy && setAsk(false)}>
-          <div role="dialog" aria-label="Transfer ke General Ledger" className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
+          <div role="dialog" aria-label="Transfer ke Buku Besar" className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-              <p className="text-sm font-extrabold text-slate-800">Transfer ke General Ledger</p>
+              <p className="text-sm font-extrabold text-slate-800">Transfer ke Buku Besar</p>
               <button type="button" onClick={() => setAsk(false)} disabled={busy} className="rounded-lg px-2 py-1 text-xs font-bold text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-40">Tutup</button>
             </div>
             <div className="space-y-3 p-4 text-xs text-slate-700">
@@ -146,7 +146,7 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
             <option value="Matched">Matched</option>
             <option value="Difference">Difference</option>
           </FieldSelect>
-          <FieldSelect label="General Ledger" value={gl} onChange={(v) => { setGl(v); setSel(new Set()); }}>
+          <FieldSelect label="Buku Besar" value={gl} onChange={(v) => { setGl(v); setSel(new Set()); }}>
             <option value="BELUM">Belum di GL</option>
             <option value="SUDAH">Sudah di GL</option>
             <option value="">Semua</option>
@@ -186,7 +186,7 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
               <tr>
                 <th className="w-10 px-4 py-2.5"><input type="checkbox" aria-label="Pilih semua yang siap" checked={allChecked} disabled={!ready.length} onChange={() => setSel(allChecked ? new Set() : new Set(ready.map((r) => r.match_id)))} className="h-3.5 w-3.5 accent-emerald-600" /></th>
                 <th className={th}>Tanggal bank</th><th className={th}>Cabang</th><th className={th}>Metode</th><th className={th}>Transaksi internal</th><th className={th}>Mutasi bank</th>
-                <th className={cn(th, "text-right")}>Internal</th><th className={cn(th, "text-right")}>Bank</th><th className={cn(th, "text-right")}>Selisih</th><th className={th}>Status</th><th className={cn(th, "text-right")}>General Ledger</th><th className="w-8" />
+                <th className={cn(th, "text-right")}>Internal</th><th className={cn(th, "text-right")}>Bank</th><th className={cn(th, "text-right")}>Selisih</th><th className={th}>Status</th><th className={cn(th, "text-right")}>Buku Besar</th><th className="w-8" />
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">

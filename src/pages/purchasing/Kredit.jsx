@@ -57,7 +57,7 @@ export default function Kredit() {
         {openId && <RequestDetailModal id={openId} onClose={() => setOpenId(null)} />}
 
         <PageHeader
-          crumb="Account Payable"
+          crumb="Pembelian"
           icon={HiOutlineCreditCard}
           tone="bg-orange-50 text-orange-700"
           title="Kredit & cicilan"

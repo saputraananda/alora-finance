@@ -27,7 +27,7 @@ export default function PettyCash() {
   const seq = useRef(0);
 
   useEffect(() => {
-    document.title = "Petty Cash | HO Finance";
+    document.title = "Kas Kecil | HO Finance";
   }, []);
 
   useEffect(() => {
@@ -103,7 +103,7 @@ export default function PettyCash() {
         )}
 
         <PageHeader
-          title="Petty Cash"
+          title="Kas Kecil"
           subtitle="Pengajuan petty cash dari POS. Yang disetujui otomatis masuk ke jurnal."
           search={<SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari keterangan atau kategori..." />}
         >

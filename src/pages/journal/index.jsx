@@ -205,7 +205,7 @@ export default function JurnalUmum() {
 
       <main className="min-h-screen bg-slate-50 py-4 sm:py-6">
         <div className="space-y-4 px-4 sm:px-6">
-          <PageHeader crumb="General Ledger" icon={HiOutlineBookOpen} tone="bg-teal-50 text-teal-700" title="Jurnal" subtitle="Semua jurnal, otomatis maupun manual, di satu daftar.">
+          <PageHeader crumb="Buku Besar" icon={HiOutlineBookOpen} tone="bg-teal-50 text-teal-700" title="Jurnal" subtitle="Semua jurnal, otomatis maupun manual, di satu daftar.">
             <FieldSelect label="Cabang" value={outletFilter} onChange={setOutletFilter}>
               <option value="">Semua</option>
               <option value="PUSAT">Pusat</option>
@@ -289,7 +289,7 @@ export default function JurnalUmum() {
                           <HiOutlineBookOpen className="h-8 w-8 text-slate-300" />
                           <span className="font-semibold text-slate-600">Tidak ada jurnal pada {periodText(period)}</span>
                           <span className="text-[11px] text-slate-400">
-                            Ubah filter, cek data di Front Office Cashier, atau buat jurnal manual.
+                            Ubah filter, cek data di Frontliner Kasir, atau buat jurnal manual.
                           </span>
                         </div>
                       </td>

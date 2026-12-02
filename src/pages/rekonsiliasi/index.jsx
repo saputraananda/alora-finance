@@ -12,7 +12,7 @@ const cn = (...c) => c.filter(Boolean).join(" ");
 // ═════════════════════════════ HALAMAN ══════════════════════════════════
 const TABS = [
   { id: "transaksi", label: "Rekonsiliasi transaksi", icon: HiOutlineArrowsRightLeft, title: "Rekonsiliasi transaksi", desc: "Cocokkan transaksi internal (kiri) dengan mutasi bank (kanan), sampai uang benar-benar masuk atau keluar rekening." },
-  { id: "harian", label: "Hasil Rekonsiliasi", icon: HiOutlineClipboardDocumentCheck, title: "Hasil Rekonsiliasi", desc: "Semua hasil pencocokan. Pilih yang akan ditransfer ke General Ledger; satu jurnal per baris." },
+  { id: "harian", label: "Hasil Rekonsiliasi", icon: HiOutlineClipboardDocumentCheck, title: "Hasil Rekonsiliasi", desc: "Semua hasil pencocokan. Pilih yang akan ditransfer ke Buku Besar; satu jurnal per baris." },
   { id: "riwayat", label: "Riwayat", icon: HiOutlineClock, title: "Riwayat", desc: "Catatan import, pencocokan, pembatalan, dan perubahan status." },
   { id: "bank", label: "Aktivitas Bank", icon: HiOutlineBuildingLibrary, title: "Aktivitas Bank", desc: "Pencocokan mutasi ke baris jurnal di akun bank, saldo akhir bulan sebelumnya, dan jurnal biaya admin." },
 ];
@@ -27,7 +27,7 @@ export default function Rekonsiliasi() {
   const [focusOutlet] = useState(params.get("outlet") ? Number(params.get("outlet")) : null);
 
   useEffect(() => {
-    document.title = "Account Receivable | HO Finance";
+    document.title = "Piutang Usaha | HO Finance";
   }, []);
 
   const [slot, setSlot] = useState(null);
@@ -41,7 +41,7 @@ export default function Rekonsiliasi() {
   return (
     <HeaderSlotContext.Provider value={slot}>
       <div className="space-y-5 p-4 sm:p-6">
-        <PageHeader title={active.title} subtitle={active.desc} subnav={<SegmentedTabs tabs={TABS} value={tab} onChange={setTab} label="Account Receivable" />}>
+        <PageHeader title={active.title} subtitle={active.desc} subnav={<SegmentedTabs tabs={TABS} value={tab} onChange={setTab} label="Piutang Usaha" />}>
           <div ref={setSlot} className="contents" />
         </PageHeader>
 

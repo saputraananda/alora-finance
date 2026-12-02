@@ -51,7 +51,7 @@ export default function DaftarCustomer() {
     <div className="space-y-5 p-4 sm:p-6">
       {custId && <DepositHistoryDialog id={custId} onClose={() => setCustId(null)} />}
 
-      <PageHeader crumb="Customer" icon={HiOutlineUsers} tone="bg-rose-50 text-rose-700" title="Daftar Customer" subtitle="Data pelanggan dari POS (hanya dibaca)." search={<SearchBox value={search} onChange={setSearch} placeholder="Cari nama, telepon, atau kode customer" />}>
+      <PageHeader crumb="Pelanggan" icon={HiOutlineUsers} tone="bg-rose-50 text-rose-700" title="Daftar Customer" subtitle="Data pelanggan dari POS (hanya dibaca)." search={<SearchBox value={search} onChange={setSearch} placeholder="Cari nama, telepon, atau kode customer" />}>
         <FieldSelect label="Cabang" value={outlet} onChange={(v) => { setOutlet(v); setPage(1); }}>
           <option value="">Semua</option>
           {(data?.outlets || []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}

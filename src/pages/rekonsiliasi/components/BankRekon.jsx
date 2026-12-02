@@ -365,7 +365,7 @@ export default function BankRekon() {
         open={bulkAsk}
         onClose={() => setBulkAsk(false)}
         title={`Hapus ${pickedRows.length} mutasi?`}
-        desc="Mutasi yang dipilih dihapus dari aplikasi. Pencocokan di Rekonsiliasi transaksi yang memakainya ikut dibatalkan. Bila sudah masuk General Ledger, penghapusan ditolak."
+        desc="Mutasi yang dipilih dihapus dari aplikasi. Pencocokan di Rekonsiliasi transaksi yang memakainya ikut dibatalkan. Bila sudah masuk Buku Besar, penghapusan ditolak."
         onConfirm={() => {
           const ids = pickedRows.map((r) => r.id);
           setBulkAsk(false);

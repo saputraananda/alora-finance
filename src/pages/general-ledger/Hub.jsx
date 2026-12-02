@@ -24,7 +24,7 @@ export default function GeneralLedgerHub() {
   };
 
   return (
-    <SubNavContext.Provider value={<SegmentedTabs tabs={VIEWS} value={view} onChange={pick} label="General Ledger" />}>
+    <SubNavContext.Provider value={<SegmentedTabs tabs={VIEWS} value={view} onChange={pick} label="Buku Besar" />}>
       {opened.has("ledger") && <div hidden={view !== "ledger"}><BukuBesar /></div>}
       {opened.has("jurnal") && <div hidden={view !== "jurnal"}><JurnalUmum /></div>}
     </SubNavContext.Provider>
