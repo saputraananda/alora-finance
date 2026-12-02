@@ -27,7 +27,7 @@ import PettyCash from './pages/petty-cash';
 const FINANCE_ROUTES = [
   { path: 'dashboard', element: <DashboardFinance /> },
   { path: 'tab-baru', element: <Home embedded /> }, // isi tab baru (tombol +)
-  { path: 'beranda', element: <Home embedded /> }, // dibuka lewat tombol Beranda di tab bar
+  { path: 'menu', element: <Home embedded /> }, // dibuka lewat tombol Menu di tab bar
   { path: 'integrasi-pos', element: <PosIntegration /> },
   { path: 'pengaturan/*', element: <Pengaturan /> },
   { path: 'laporan', element: <LaporanKeuangan /> },

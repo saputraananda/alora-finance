@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  HiOutlineChartBar,
   HiOutlineComputerDesktop,
   HiOutlineBookOpen,
   HiOutlineScale,
@@ -18,18 +17,17 @@ import {
 import { clearSession } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
 
-// 12 menu utama sesuai referensi tim finance.
+// Menu utama sesuai referensi tim finance (Dashboard tidak di sini: sudah jadi tab terkunci di tab bar).
 // status: 'ready' = halaman sudah ada & bisa diklik, 'soon' = belum tersedia.
 // `group` disiapkan bila nanti menu dikelompokkan per modul.
 const MENU_ITEMS = [
-  { key: 'dashboard', group: 'dashboard', path: '/finance-ho/dashboard', label: 'Dashboard', hint: 'Ringkasan Semua Cabang', status: 'ready', icon: HiOutlineChartBar, iconWrap: 'bg-emerald-50 text-emerald-700 group-hover:bg-emerald-100/70', labelHover: 'group-hover:text-emerald-700' },
-  { key: 'integrasi-pos', group: 'front-office', path: '/finance-ho/integrasi-pos', label: 'Front Office Cashier', hint: 'Transaksi POS & Setoran Kasir', status: 'ready', icon: HiOutlineComputerDesktop, iconWrap: 'bg-sky-50 text-sky-700 group-hover:bg-sky-100/70', labelHover: 'group-hover:text-sky-700' },
-  { key: 'jurnal', group: 'general-ledger', path: '/finance-ho/general-ledger', label: 'General Ledger', hint: 'Buku Besar & Jurnal', status: 'ready', icon: HiOutlineBookOpen, iconWrap: 'bg-teal-50 text-teal-700 group-hover:bg-teal-100/70', labelHover: 'group-hover:text-teal-700' },
-  { key: 'rekonsiliasi', group: 'front-office', path: '/finance-ho/rekonsiliasi', label: 'Account Receivable', hint: 'Mutasi bank, Kas & QRIS', status: 'ready', icon: HiOutlineScale, iconWrap: 'bg-indigo-50 text-indigo-700 group-hover:bg-indigo-100/70', labelHover: 'group-hover:text-indigo-700' },
-  { key: 'pelanggan', group: 'front-office', path: '/finance-ho/pelanggan/daftar', label: 'Customer', hint: 'Daftar & Riwayat Deposit', status: 'ready', icon: HiOutlineUsers, iconWrap: 'bg-rose-50 text-rose-700 group-hover:bg-rose-100/70', labelHover: 'group-hover:text-rose-700' },
-  { key: 'kas-kecil', group: 'front-office', path: '/finance-ho/petty-cash', label: 'Petty Cash', hint: 'Pengajuan POS & Approve', status: 'ready', icon: HiOutlineWallet, iconWrap: 'bg-amber-50 text-amber-700 group-hover:bg-amber-100/70', labelHover: 'group-hover:text-amber-700' },
-  { key: 'pembelian', group: 'purchasing', path: '/finance-ho/pembelian/pengajuan', label: 'Account Payable', hint: 'Pengajuan, Bayar & Kredit', status: 'ready', icon: HiOutlineShoppingCart, iconWrap: 'bg-orange-50 text-orange-700 group-hover:bg-orange-100/70', labelHover: 'group-hover:text-orange-700' },
-  { key: 'persediaan', group: 'inventory', path: '/finance-ho/persediaan', label: 'Inventory', hint: 'Stok, Transfer & Opname', status: 'soon', icon: HiOutlineCube, iconWrap: 'bg-lime-50 text-lime-700 group-hover:bg-lime-100/70', labelHover: 'group-hover:text-lime-700' },
+  { key: 'integrasi-pos', group: 'front-office', path: '/finance-ho/integrasi-pos', label: 'Frontliner Kasir', hint: 'Transaksi POS & Setoran Kasir', status: 'ready', icon: HiOutlineComputerDesktop, iconWrap: 'bg-sky-50 text-sky-700 group-hover:bg-sky-100/70', labelHover: 'group-hover:text-sky-700' },
+  { key: 'jurnal', group: 'general-ledger', path: '/finance-ho/general-ledger', label: 'Buku Besar', hint: 'Buku Besar & Jurnal', status: 'ready', icon: HiOutlineBookOpen, iconWrap: 'bg-teal-50 text-teal-700 group-hover:bg-teal-100/70', labelHover: 'group-hover:text-teal-700' },
+  { key: 'rekonsiliasi', group: 'front-office', path: '/finance-ho/rekonsiliasi', label: 'Piutang Usaha', hint: 'Mutasi bank, Kas & QRIS', status: 'ready', icon: HiOutlineScale, iconWrap: 'bg-indigo-50 text-indigo-700 group-hover:bg-indigo-100/70', labelHover: 'group-hover:text-indigo-700' },
+  { key: 'pelanggan', group: 'front-office', path: '/finance-ho/pelanggan/daftar', label: 'Pelanggan', hint: 'Daftar & Riwayat Deposit', status: 'ready', icon: HiOutlineUsers, iconWrap: 'bg-rose-50 text-rose-700 group-hover:bg-rose-100/70', labelHover: 'group-hover:text-rose-700' },
+  { key: 'kas-kecil', group: 'front-office', path: '/finance-ho/petty-cash', label: 'Kas Kecil', hint: 'Pengajuan POS & Approve', status: 'ready', icon: HiOutlineWallet, iconWrap: 'bg-amber-50 text-amber-700 group-hover:bg-amber-100/70', labelHover: 'group-hover:text-amber-700' },
+  { key: 'pembelian', group: 'purchasing', path: '/finance-ho/pembelian/pengajuan', label: 'Pembelian', hint: 'Pengajuan, Bayar & Kredit', status: 'ready', icon: HiOutlineShoppingCart, iconWrap: 'bg-orange-50 text-orange-700 group-hover:bg-orange-100/70', labelHover: 'group-hover:text-orange-700' },
+  { key: 'persediaan', group: 'inventory', path: '/finance-ho/persediaan', label: 'Persediaan', hint: 'Stok, Transfer & Opname', status: 'soon', icon: HiOutlineCube, iconWrap: 'bg-lime-50 text-lime-700 group-hover:bg-lime-100/70', labelHover: 'group-hover:text-lime-700' },
   { key: 'aset-tetap', group: 'fixed-asset', path: '/finance-ho/aset-tetap', label: 'Aset Tetap', hint: 'Daftar & Penyusutan', status: 'ready', icon: HiOutlineBuildingOffice2, iconWrap: 'bg-violet-50 text-violet-700 group-hover:bg-violet-100/70', labelHover: 'group-hover:text-violet-700' },
   { key: 'laporan', group: 'report-setup', path: '/finance-ho/laporan', label: 'Laporan', hint: 'Laba Rugi, Neraca & Arus Kas', status: 'ready', icon: HiOutlineDocumentChartBar, iconWrap: 'bg-cyan-50 text-cyan-700 group-hover:bg-cyan-100/70', labelHover: 'group-hover:text-cyan-700' },
   { key: 'pengaturan', group: 'report-setup', path: '/finance-ho/pengaturan', label: 'Pengaturan', hint: 'Cabang, Metode Bayar & Akun', status: 'ready', icon: HiOutlineCog6Tooth, iconWrap: 'bg-slate-100 text-slate-700 group-hover:bg-slate-200/70', labelHover: 'group-hover:text-slate-700' },
@@ -72,7 +70,7 @@ export default function Home({ embedded = false }) {
   });
 
   useEffect(() => {
-    if (!embedded) document.title = 'Beranda | HO Finance';
+    if (!embedded) document.title = 'Menu | HO Finance';
     const t = setInterval(() => setSloganIndex((i) => (i + 1) % SLOGANS.length), 4500);
     return () => clearInterval(t);
   }, []);
@@ -90,34 +88,34 @@ export default function Home({ embedded = false }) {
 
       {/* Top navbar */}
       {!embedded && (
-      <header className="relative z-30 border-b border-slate-200/70 bg-white">
-        <div className="flex items-center justify-between gap-3 px-3 py-2.5 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-500 shadow-md shadow-emerald-600/20">
-              <HiOutlineBanknotes className="h-5 w-5 text-white" />
+        <header className="relative z-30 border-b border-slate-200/70 bg-white">
+          <div className="flex items-center justify-between gap-3 px-3 py-2.5 sm:px-6">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-500 shadow-md shadow-emerald-600/20">
+                <HiOutlineBanknotes className="h-5 w-5 text-white" />
+              </div>
+              <div className="min-w-0 leading-tight">
+                <p className="truncate text-sm font-extrabold tracking-tight text-slate-800">HO Finance</p>
+                <p className="truncate text-[11px] text-slate-400">Alora SuperApp</p>
+              </div>
             </div>
-            <div className="min-w-0 leading-tight">
-              <p className="truncate text-sm font-extrabold tracking-tight text-slate-800">HO Finance</p>
-              <p className="truncate text-[11px] text-slate-400">Alora SuperApp</p>
-            </div>
-          </div>
 
-          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-            <div className="hidden text-right sm:block">
-              <p className="text-xs font-bold leading-none text-slate-800">{fullName}</p>
-              <p className="mt-1 text-[11px] leading-none text-slate-400">{department}</p>
+            <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+              <div className="hidden text-right sm:block">
+                <p className="text-xs font-bold leading-none text-slate-800">{fullName}</p>
+                <p className="mt-1 text-[11px] leading-none text-slate-400">{department}</p>
+              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition-all hover:border-rose-300 hover:text-rose-600 sm:px-3 sm:py-2 sm:text-xs"
+              >
+                <HiOutlineArrowRightOnRectangle className="h-4 w-4" />
+                <span>Keluar</span>
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition-all hover:border-rose-300 hover:text-rose-600 sm:px-3 sm:py-2 sm:text-xs"
-            >
-              <HiOutlineArrowRightOnRectangle className="h-4 w-4" />
-              <span>Keluar</span>
-            </button>
           </div>
-        </div>
-      </header>
+        </header>
       )}
 
       <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-grow flex-col gap-5 p-3 sm:p-4 lg:gap-6 lg:p-6">
@@ -159,11 +157,10 @@ export default function Home({ embedded = false }) {
                   type="button"
                   disabled={soon}
                   onClick={() => navigate(item.path)}
-                  className={`group flex flex-col items-center rounded-2xl border border-slate-200/80 bg-white p-4 text-center transition-all duration-300 ${
-                    soon
+                  className={`group flex flex-col items-center rounded-2xl border border-slate-200/80 bg-white p-4 text-center transition-all duration-300 ${soon
                       ? 'cursor-not-allowed opacity-70'
                       : 'cursor-pointer transform hover:-translate-y-1 hover:border-emerald-600/60 hover:shadow-md'
-                  }`}
+                    }`}
                 >
                   <div className={`mb-2.5 rounded-2xl p-3 transition-all duration-200 ${soon ? '' : 'group-hover:scale-110'} ${item.iconWrap}`}>
                     <Icon className="h-5 w-5" />

@@ -40,19 +40,19 @@ function cn(...classes) {
 
 // ── Menu mengikuti "Peta menu" Referensi Tampilan Aplikasi (12 menu utama) ──
 // Menu yang modulnya belum dibangun (Kas Kecil, Pembelian, Persediaan, Aset Tetap)
-// tampil sebagai "Segera hadir" di Beranda, tidak di sidebar.
+// tampil sebagai "Segera hadir" di Menu, tidak di sidebar.
 const STANDALONE_ITEMS = [
   { to: "/finance-ho/dashboard", icon: HiOutlineChartBar, label: "Dashboard", description: "Ringkasan semua cabang", end: false },
-  { to: "/finance-ho/integrasi-pos", icon: HiOutlineComputerDesktop, label: "Front Office Cashier", description: "Transaksi, refund, void & setoran kasir", end: false },
-  { to: "/finance-ho/general-ledger", icon: HiOutlineBookOpen, label: "General Ledger", description: "Buku besar & jurnal", end: false },
-  { to: "/finance-ho/rekonsiliasi", icon: HiOutlineScale, label: "Account Receivable", description: "Cocokkan mutasi bank, harian", end: false },
-  { to: "/finance-ho/petty-cash", icon: HiOutlineWallet, label: "Petty Cash", description: "Pengajuan dari POS & approve", end: false },
+  { to: "/finance-ho/integrasi-pos", icon: HiOutlineComputerDesktop, label: "Frontliner Kasir", description: "Transaksi, refund, void & setoran kasir", end: false },
+  { to: "/finance-ho/general-ledger", icon: HiOutlineBookOpen, label: "Buku Besar", description: "Buku besar & jurnal", end: false },
+  { to: "/finance-ho/rekonsiliasi", icon: HiOutlineScale, label: "Piutang Usaha", description: "Cocokkan mutasi bank, harian", end: false },
+  { to: "/finance-ho/petty-cash", icon: HiOutlineWallet, label: "Kas Kecil", description: "Pengajuan dari POS & approve", end: false },
 ];
 
 const OPERATIONAL_SECTIONS = [
   {
     id: "pelanggan",
-    label: "Customer",
+    label: "Pelanggan",
     icon: HiOutlineUsers,
     items: [
       { to: "/finance-ho/pelanggan/daftar", icon: HiOutlineUsers, label: "Daftar Customer", description: "Data pelanggan dari POS", end: false },
@@ -61,7 +61,7 @@ const OPERATIONAL_SECTIONS = [
   },
   {
     id: "pembelian",
-    label: "Account Payable",
+    label: "Pembelian",
     icon: HiOutlineShoppingCart,
     items: [
       { to: "/finance-ho/pembelian/pengajuan", icon: HiOutlineShoppingCart, label: "Pengajuan", description: "Antrean & semua pengajuan", end: false },
@@ -224,19 +224,21 @@ const MAX_TABS = 12;
 const MAX_SHOWN = 5; // jumlah tab yang tampil di bar (sisanya lewat dropdown)
 const MAX_HIST = 30; // banyak halaman yang diingat per tab (untuk tombol Kembali)
 const DEFAULT_PATH = "/finance-ho/dashboard";
-const NEW_TAB_PATH = "/finance-ho/tab-baru"; // isi tab baru = halaman Beranda
-const BERANDA_PATH = "/finance-ho/beranda"; // dibuka lewat tombol Beranda di tab bar (grid menu)
+const NEW_TAB_PATH = "/finance-ho/tab-baru"; // isi tab baru = halaman Menu
+const BERANDA_PATH = "/finance-ho/menu"; // dibuka lewat tombol Menu di tab bar (grid menu)
 const STORE_KEY = "alfi.tabs.v2";
 const OLD_STORE_KEY = "alfi.tabs.v1";
 const TITLE_OVERRIDE = {};
 
-const isPinned = () => false; // tidak ada tab yang disematkan; posisi paling kiri dipakai tombol Kembali
+// Tab Dashboard terkunci: selalu paling kiri, hanya ikon, tidak bisa ditutup, diseret, atau diganti halamannya.
+const PINNED_ID = "pin-dashboard";
+const isPinned = (id) => id === PINNED_ID;
 
 // Kunci halaman: dipakai untuk judul tab dan untuk memutuskan perlu tidaknya memuat ulang halaman. null = alamat tidak dikenal.
 function keyOf(pathname) {
   const p = pathname.replace(/\/+$/, "");
   if (p === NEW_TAB_PATH) return "tab-baru";
-  if (p === BERANDA_PATH) return "beranda";
+  if (p === BERANDA_PATH) return "menu";
   if (p === "/finance-ho/jurnal-umum/baru") return "jurnal-baru";
   const m = p.match(/^\/finance-ho\/jurnal-umum\/([^/]+)\/ubah$/);
   if (m) return `jurnal-ubah:${m[1]}`;
@@ -247,7 +249,7 @@ function keyOf(pathname) {
 
 function infoOf(key, pathname = "") {
   if (key === "tab-baru") return { title: "Tab baru", icon: HiOutlinePlus };
-  if (key === "beranda") return { title: "Beranda", icon: HiOutlineHome };
+  if (key === "menu") return { title: "Menu", icon: HiOutlineHome };
   if (key === "jurnal-baru") return { title: "Jurnal baru", icon: HiOutlineBookOpen };
   if (key.startsWith("jurnal-ubah:")) return { title: "Ubah jurnal", icon: HiOutlineBookOpen };
   if (key === SETTINGS_BASE) {
@@ -275,6 +277,30 @@ const fixOld = (e) => (String(e.pathname).replace(/\/+$/, "") === SETTINGS_BASE 
 
 // Tab tersimpan (v2); bila belum ada, ubah dari format lama (satu halaman = satu tab). Lalu sesuaikan dengan alamat yang sedang dibuka.
 function loadStored(initial) {
+  const base = loadStoredBase(initial);
+  const dashKey = keyOf(DEFAULT_PATH);
+  let tabs = base.tabs;
+  let active = base.active;
+  let pin = tabs.find((t) => t.id === PINNED_ID);
+  let rest = tabs.filter((t) => t.id !== PINNED_ID);
+  if (!pin) {
+    // Pakai tab Dashboard polos yang sudah ada (mis. baru dibuat setelah login); kalau tidak ada, buat baru
+    const cand = rest.find((t) => t.hist.length === 1 && keyOf(curOf(t).pathname) === dashKey);
+    if (cand) {
+      pin = { ...cand, id: PINNED_ID };
+      rest = rest.filter((t) => t !== cand);
+      if (active === cand.id) active = PINNED_ID;
+    } else {
+      pin = { ...mkTab(DEFAULT_PATH), id: PINNED_ID };
+    }
+  }
+  if (keyOf(curOf(pin).pathname) !== dashKey) pin = { ...pin, hist: [{ pathname: DEFAULT_PATH, search: "", state: null }], idx: 0 };
+  tabs = [pin, ...rest].slice(0, MAX_TABS);
+  if (!tabs.some((t) => t.id === active)) active = PINNED_ID;
+  return { tabs, active };
+}
+
+function loadStoredBase(initial) {
   let tabs = [];
   let active = null;
   try {
@@ -367,7 +393,7 @@ function TabBar({ tabs, activeKey, dirty, onActivate, onClose, onCloseMany, onRe
       <button
         type="button"
         onClick={onHome}
-        title="Beranda"
+        title="Menu"
         className="mb-1 flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-white/10 px-3 text-xs font-semibold text-white transition hover:bg-white/20"
       >
         <HiOutlineHome className="h-4 w-4" />
@@ -395,7 +421,8 @@ function TabBar({ tabs, activeKey, dirty, onActivate, onClose, onCloseMany, onRe
               role="tab"
               aria-selected={active}
               tabIndex={0}
-              title={title}
+              title={pinned ? `${title} (tab tetap)` : title}
+              aria-label={pinned ? title : undefined}
               draggable={!pinned}
               onDragStart={(e) => { if (pinned) return; e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", t.key); } catch { /* abaikan */ } setDrag({ from: t.key, over: null }); }}
               onDragOver={(e) => { if (!drag || drag.from === t.key || pinned) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (drag.over !== t.key) setDrag({ ...drag, over: t.key }); }}
@@ -408,7 +435,7 @@ function TabBar({ tabs, activeKey, dirty, onActivate, onClose, onCloseMany, onRe
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onActivate(t.key); } }}
               className={cn(
                 "group relative flex h-10 shrink cursor-pointer select-none items-center gap-2 rounded-t-xl px-3.5 text-xs transition",
-                pinned ? "" : "w-44 min-w-[84px]", // lebar sama untuk semua tab; menyempit bersama-sama bila tab banyak
+                pinned ? "justify-center" : "w-44 min-w-[84px]", // lebar sama untuk semua tab; menyempit bersama-sama bila tab banyak
                 active ? "bg-white font-bold text-slate-800" : "text-emerald-100/70 hover:bg-white/10 hover:text-white",
                 drag?.from === t.key && "opacity-40",
                 drag?.over === t.key && "!bg-emerald-500/30"
@@ -572,6 +599,20 @@ export default function FinanceLayout({ routes }) {
     if (st) delete st.closeTab;
     const keepState = st && Object.keys(st).length ? st : null;
     const here = curOf(act);
+    // Tab Dashboard terkunci: halaman lain tidak menggantikannya, tetapi dibuka di tab baru
+    if (isPinned(act.id) && key !== keyOf(DEFAULT_PATH)) {
+      if (tabsRef.current.length >= MAX_TABS) {
+        setNotice(`Batas ${MAX_TABS} tab tercapai. Tutup satu tab dulu sebelum membuka halaman lain.`);
+        mirror(here);
+        return;
+      }
+      const nt = mkTab(location.pathname, location.search, keepState);
+      setTrail((tr) => [...tr.filter((k) => k !== act.id), act.id].slice(-20));
+      setTabs((c) => [...c, nt]);
+      setActiveId(nt.id);
+      setMounted((m) => new Set(m).add(nt.id));
+      return;
+    }
     const samePath = here.pathname === location.pathname;
     // Klik menu halaman yang sedang terbuka (tanpa parameter baru): tidak mengubah apa pun, isian dan filter tetap
     if (samePath && (!location.search || location.search === here.search) && !(keepState?.toast || keepState?.refresh)) return;
@@ -639,7 +680,7 @@ export default function FinanceLayout({ routes }) {
     mirror(curOf(t));
   }, [mirror]);
 
-  // Tombol +: tab baru berisi Beranda (pilih menu dari sana)
+  // Tombol +: tab baru berisi Menu (pilih menu dari sana)
   const newTab = useCallback(() => {
     if (tabsRef.current.length >= MAX_TABS) {
       setNotice(`Batas ${MAX_TABS} tab tercapai. Tutup satu tab dulu sebelum membuka tab baru.`);
@@ -673,7 +714,7 @@ export default function FinanceLayout({ routes }) {
       setActiveId(target.id);
       setMounted((m) => (m.has(target.id) ? m : new Set(m).add(target.id)));
       mirror(curOf(target));
-    } else if (!rest.length) navRef.current("/"); // tab terakhir ditutup → Beranda
+    } else if (!rest.length) navRef.current("/"); // tab terakhir ditutup → Menu
   }, [mirror]);
 
   const closeKeys = useCallback((keys, focusKey = null) => {
@@ -690,7 +731,7 @@ export default function FinanceLayout({ routes }) {
     setTabs((cur) => {
       const a = cur.findIndex((t) => t.id === fromKey);
       const b = cur.findIndex((t) => t.id === toKey);
-      if (a < 0 || b < 0 || a === b) return cur;
+      if (a < 0 || b < 0 || a === b || isPinned(fromKey) || isPinned(toKey)) return cur;
       const next = [...cur];
       const [m] = next.splice(a, 1);
       next.splice(b, 0, m);
@@ -730,11 +771,11 @@ export default function FinanceLayout({ routes }) {
   const trailTargetRef = useRef(trailTarget);
   trailTargetRef.current = trailTarget;
   const canGoBack = Boolean(active && (active.idx > 0 || trailTarget));
-  const backTitle = active && active.idx > 0 ? "Kembali satu halaman di tab ini" : trailTarget ? "Kembali ke tab sebelumnya" : "Kembali ke halaman utama (Beranda)";
+  const backTitle = active && active.idx > 0 ? "Kembali satu halaman di tab ini" : trailTarget ? "Kembali ke tab sebelumnya" : "Kembali ke halaman utama (Menu)";
   const goBack = useCallback(() => {
     if (stepBack(activeRef.current)) return;
     if (trailTargetRef.current) { activate(trailTargetRef.current); return; }
-    // Tidak ada halaman atau tab sebelumnya: ke halaman utama (Beranda); tanya dulu bila ada isian belum disimpan
+    // Tidak ada halaman atau tab sebelumnya: ke halaman utama (Menu); tanya dulu bila ada isian belum disimpan
     const home = () => navRef.current("/");
     if (dirtyRef.current[activeRef.current]) setPending({ run: home });
     else home();
