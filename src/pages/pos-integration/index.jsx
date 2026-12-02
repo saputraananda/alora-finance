@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import {
   HiOutlineArrowDownTray,
-  HiOutlineArrowPath,
   HiOutlineBookOpen,
   HiOutlineChevronLeft,
   HiOutlineChevronRight,
@@ -13,12 +11,10 @@ import {
   HiOutlineArrowsRightLeft,
 } from "react-icons/hi2";
 import { api, getToken } from "../../lib/api";
-import { todayWib } from "../../lib/cutoff";
 import NotaModal from "../../components/NotaModal";
-import PageHeader, { FieldDate, FilterButton, PrimaryButton, RefreshButton, SearchBox, SegmentedTabs } from "../../components/ui/PageHeader";
+import PageHeader, { FilterButton, PrimaryButton, RefreshButton, SearchBox, SegmentedTabs } from "../../components/ui/PageHeader";
 import FocFilterModal, { METHODS, PAYS, PAYSTATUS, SORTS, STATUSES, activeCount, defaultFilter, filterQuery, periodLabel, rangeOf } from "./FocFilter";
 import SetoranKasir from "./SetoranKasir";
-import SyncStatus, { defaultSyncDate } from "./SyncStatus";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
@@ -34,7 +30,6 @@ const VIEWS = [
   { id: "refund", label: "Refund", icon: HiOutlineReceiptRefund, desc: "Pengajuan refund nota" },
   { id: "void", label: "Void", icon: HiOutlineTrash, desc: "Nota yang diajukan hapus" },
   { id: "setoran", label: "Jurnal Setoran Kasir", icon: HiOutlineBookOpen, desc: "Jurnal setoran dari closing shift" },
-  { id: "sync", label: "Status Sinkron POS", icon: HiOutlineArrowPath, desc: "Penarikan data & jurnal otomatis" },
 ];
 
 function workTone(p) {
@@ -113,9 +108,7 @@ function Empty({ cols, loading, text }) {
 }
 
 export default function FrontOfficeCashier() {
-  const [params] = useSearchParams(); // ?date=&outlet= dari tautan lama → buka Status Sinkron
-  const [view, setView] = useState(params.get("date") || params.get("outlet") ? "sync" : "transaksi");
-  const [syncDate, setSyncDate] = useState(() => defaultSyncDate(params));
+  const [view, setView] = useState("transaksi");
   const [filter, setFilter] = useState(defaultFilter);
   const [filterOpen, setFilterOpen] = useState(false);
   const [meta, setMeta] = useState(null);
@@ -126,7 +119,7 @@ export default function FrontOfficeCashier() {
   const [exporting, setExporting] = useState(false);
   const [msg, setMsg] = useState("");
 
-  useEffect(() => { document.title = "Front Office Cashier | HO Finance"; }, []);
+  useEffect(() => { document.title = "Frontliner Kasir | HO Finance"; }, []);
   useEffect(() => {
     const t = setTimeout(() => { setQ(search); setPage(1); }, 350);
     return () => clearTimeout(t);
@@ -176,10 +169,9 @@ export default function FrontOfficeCashier() {
       <PageHeader
         title={cur.label}
         subtitle={`${cur.desc}${withTools ? ` · ${periodLabel(filter)}` : ""}`}
-        subnav={<SegmentedTabs tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, icon: v.icon, title: v.desc }))} value={view} onChange={goView} label="Front Office Cashier" />}
+        subnav={<SegmentedTabs tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, icon: v.icon, title: v.desc }))} value={view} onChange={goView} label="Frontliner Kasir" />}
         search={withTools ? <SearchBox value={search} onChange={setSearch} placeholder={view === "setoran" ? "Cari no. jurnal / keterangan" : "Cari nota / nama customer"} /> : null}
       >
-        {view === "sync" && <FieldDate label="Tanggal" value={syncDate} max={todayWib()} onChange={setSyncDate} />}
         {withTools && <FilterButton count={n} onClick={() => setFilterOpen(true)} />}
         {view === "transaksi" && <PrimaryButton onClick={exportExcel} disabled={exporting} icon={HiOutlineArrowDownTray}>{exporting ? "Menyiapkan..." : "Export Excel"}</PrimaryButton>}
         <RefreshButton onClick={() => (listed ? reload() : setTick((t) => t + 1))} spinning={loading && listed} />
@@ -203,7 +195,6 @@ export default function FrontOfficeCashier() {
       {(msg || error) && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{msg || error}</p>}
 
       {view === "setoran" && <SetoranKasir filter={filter} q={q} tick={tick} />}
-      {view === "sync" && <SyncStatus date={syncDate} tick={tick} />}
 
       {listed && data && (
         <div className={cn("grid gap-3", view === "transaksi" ? "grid-cols-2 lg:grid-cols-3" : "grid-cols-2 lg:grid-cols-3")}>
