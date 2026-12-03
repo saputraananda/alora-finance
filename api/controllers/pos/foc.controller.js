@@ -219,7 +219,7 @@ export async function exportTransactions(req, res) {
   try {
     const w = buildWhere(req.query);
     const [rows] = await myWaschenPool.query(
-      `SELECT t.id, t.order_no, t.order_date, t.outlet_id, t.grand_total, t.paid_amount, t.payment_method, c.name AS customer_name
+      `SELECT t.id, t.order_no, t.order_date, t.outlet_id, t.grand_total, t.paid_amount, t.payment_method, t.payment_status, t.paid_at, c.name AS customer_name
        ${FROM} WHERE ${w.sql} ORDER BY t.order_date ASC, t.id ASC LIMIT ${EXPORT_MAX + 1}`,
       w.params
     );
@@ -233,18 +233,26 @@ export async function exportTransactions(req, res) {
       const ids = data.slice(i, i + 2000).map((r) => r.id);
       if (!ids.length) continue;
       const [pays] = await myWaschenPool.query(
-        "SELECT transaction_id, payment_method, SUM(amount) AS amt FROM tr_payment_log WHERE transaction_id IN (?) AND log_type IN ('DP','Lunas','Pelunasan') GROUP BY transaction_id, payment_method",
+        "SELECT transaction_id, payment_method, log_type, SUM(amount) AS amt, MIN(created_at) AS first_at FROM tr_payment_log WHERE transaction_id IN (?) AND log_type IN ('DP','Lunas','Pelunasan') GROUP BY transaction_id, payment_method, log_type ORDER BY transaction_id, first_at",
         [ids]
       );
       pays.forEach((p) => {
         const k = Number(p.transaction_id);
-        const cur = payBy.get(k) || { tunai: 0, non: 0, methods: new Set() };
+        const cur = payBy.get(k) || { tunai: 0, non: 0, methods: new Set(), parts: [] };
         if (methodClass(p.payment_method) === "TUNAI") cur.tunai += Number(p.amt) || 0;
         else cur.non += Number(p.amt) || 0;
         cur.methods.add(methodClass(p.payment_method));
+        cur.parts.push(`${methodClass(p.payment_method)} (${p.log_type})`);
         payBy.set(k, cur);
       });
     }
+    // Nota lama tanpa log pembayaran (migrasi Smartlink): dihitung sebagai satu pembayaran sebesar paid_amount, sama seperti revenue di POS
+    data.forEach((r) => {
+      if (payBy.has(Number(r.id)) || r.payment_status === "Outstanding" || !r.paid_at) return;
+      const amt = Number(r.paid_amount) || Number(r.grand_total) || 0;
+      const cls = methodClass(r.payment_method);
+      payBy.set(Number(r.id), { tunai: cls === "TUNAI" ? amt : 0, non: cls === "TUNAI" ? 0 : amt, methods: new Set([cls]), parts: [`${cls} (${r.payment_status === "DP" ? "DP" : "Lunas"})`] });
+    });
     // Tanggal rekonsiliasi harian (hari yang sudah disetujui)
     const recon = new Map();
     const [rd] = await pool.query("SELECT outlet_id, DATE_FORMAT(rec_date,'%Y-%m-%d') AS d FROM tr_recon_daily WHERE status = 'APPROVED'");
@@ -254,15 +262,20 @@ export async function exportTransactions(req, res) {
     const ws = wb.addWorksheet("Transaksi");
     const NAVY = "FF0F1F3D";
     const GRAY = "FFB8BCC2";
+    // Dua tabel berdampingan, dipisah satu kolom kosong (H): transaksi (A–G) dan rekonsiliasi (I–L), baris sejajar per nota
     const cols = [
-      { h: "NO", w: 6 }, { h: "TGL OMZET", w: 13 }, { h: "KODE", w: 8 }, { h: "NO NOTA", w: 26 }, { h: "NAMA", w: 26 }, { h: "KATEGORI", w: 18 }, { h: "NOMINAL", w: 14 },
-      { h: "REKONSILIASI", w: 14 }, { h: "DATA TUNAI", w: 14 }, { h: "DATA NON TUNAI", w: 16 }, { h: "GAP", w: 12 },
+      { h: "NO", w: 6, c: 1 }, { h: "TGL OMZET", w: 13, c: 2 }, { h: "CABANG", w: 10, c: 3 }, { h: "NO NOTA", w: 26, c: 4 }, { h: "NAMA", w: 26, c: 5 }, { h: "KATEGORI", w: 34, c: 6 }, { h: "NOMINAL", w: 14, c: 7 },
+      { h: "REKONSILIASI", w: 14, c: 9 }, { h: "DATA TUNAI", w: 14, c: 10 }, { h: "DATA NON TUNAI", w: 16, c: 11 }, { h: "GAP", w: 12, c: 12 },
     ];
-    ws.columns = cols.map((c) => ({ width: c.w }));
+    const T1 = [1, 2, 3, 4, 5, 6, 7];
+    const T2 = [9, 10, 11, 12];
+    const thin = { style: "thin", color: { argb: "FF8A9099" } };
+    const box = { top: thin, left: thin, bottom: thin, right: thin };
+    ws.columns = [...cols.slice(0, 7).map((c) => ({ width: c.w })), { width: 3 }, ...cols.slice(7).map((c) => ({ width: c.w }))];
     const fmtD = (d) => (d ? `${String(d).slice(8, 10)}/${String(d).slice(5, 7)}/${String(d).slice(0, 4)}` : "");
     const ymd = (d) => (d instanceof Date ? new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) : String(d).slice(0, 10));
-    ws.mergeCells("A1:K1");
-    ws.getCell("A1").value = "Transaksi POS — Front Office Cashier";
+    ws.mergeCells("A1:L1");
+    ws.getCell("A1").value = "Transaksi POS — Frontliner Kasir";
     ws.getCell("A1").font = { bold: true, size: 13, color: { argb: "FFFFFFFF" } };
     ws.getCell("A1").alignment = { horizontal: "center" };
     ws.getCell("A1").fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
@@ -270,28 +283,30 @@ export async function exportTransactions(req, res) {
     info.forEach((t, i) => { ws.mergeCells(`A${i + 2}:G${i + 2}`); ws.getCell(`A${i + 2}`).value = t; ws.getCell(`A${i + 2}`).font = { italic: true, size: 10 }; });
     [1, 2, 3, 4].forEach((r) => { for (let c = 1; c <= 7; c++) if (r > 1) ws.getCell(r, c).fill = { type: "pattern", pattern: "solid", fgColor: { argb: GRAY } }; });
     const hr = 6;
-    cols.forEach((c, i) => {
-      const cell = ws.getCell(hr, i + 1);
+    cols.forEach((c) => {
+      const cell = ws.getCell(hr, c.c);
       cell.value = c.h;
       cell.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 10 };
       cell.alignment = { horizontal: "center", vertical: "middle" };
       cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: NAVY } };
+      cell.border = box;
     });
     data.forEach((r, i) => {
       const od = ymd(r.order_date);
-      const pay = payBy.get(Number(r.id)) || { tunai: 0, non: 0, methods: new Set() };
-      const kategori = pay.methods.size ? [...pay.methods].join(" + ") : methodClass(r.payment_method);
+      const pay = payBy.get(Number(r.id)) || { tunai: 0, non: 0, methods: new Set(), parts: [] };
+      const kategori = pay.parts.length ? pay.parts.join(" + ") : methodClass(r.payment_method);
       const nominal = toFixed2(r.grand_total);
       const rk = recon.get(`${r.outlet_id}|${od}`);
       const row = ws.addRow([
-        i + 1, fmtD(od), om.get(Number(r.outlet_id))?.code || "", r.order_no, r.customer_name || "-", kategori, nominal,
-        rk ? fmtD(rk) : "", rk ? toFixed2(pay.tunai) : "", rk ? toFixed2(pay.non) : "", rk ? toFixed2(nominal - pay.tunai - pay.non) : "",
+        i + 1, fmtD(od), om.get(Number(r.outlet_id))?.code || "", r.order_no, r.customer_name || "-", kategori, nominal, "",
+        rk ? fmtD(rk) : "", toFixed2(pay.tunai), toFixed2(pay.non), toFixed2(nominal - pay.tunai - pay.non),
       ]);
-      for (let c = 1; c <= 7; c++) row.getCell(c).fill = { type: "pattern", pattern: "solid", fgColor: { argb: GRAY } };
-      for (let c = 8; c <= 11; c++) row.getCell(c).fill = { type: "pattern", pattern: "solid", fgColor: { argb: GRAY } };
-      [7, 9, 10, 11].forEach((c) => { row.getCell(c).numFmt = "#,##0"; });
+      [...T1, ...T2].forEach((c) => { row.getCell(c).fill = { type: "pattern", pattern: "solid", fgColor: { argb: GRAY } }; row.getCell(c).border = box; });
+      [7, 10, 11, 12].forEach((c) => { row.getCell(c).numFmt = "#,##0"; });
     });
     ws.views = [{ state: "frozen", ySplit: hr }];
+    // Tombol filter di baris header: memfilter satu baris di kedua tabel sekaligus (mis. per CABANG)
+    if (data.length) ws.autoFilter = { from: { row: hr, column: 1 }, to: { row: hr + data.length, column: 12 } };
 
     res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     res.setHeader("Content-Disposition", `attachment; filename="transaksi-pos-${req.query.from || "semua"}_${req.query.to || ""}.xlsx"`);
