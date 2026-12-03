@@ -26,9 +26,9 @@ const dt = (d) => {
 const th = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400";
 
 const VIEWS = [
-  { id: "transaksi", label: "Transaksi", icon: HiOutlineArrowsRightLeft, desc: "Riwayat nota dari POS" },
-  { id: "refund", label: "Refund", icon: HiOutlineReceiptRefund, desc: "Pengajuan refund nota" },
-  { id: "void", label: "Void", icon: HiOutlineTrash, desc: "Nota yang diajukan hapus" },
+  { id: "transaksi", label: "Transaksi Pendapatan", icon: HiOutlineArrowsRightLeft, desc: "Riwayat nota dari POS" },
+  { id: "refund", label: "Refund Pendapatan", icon: HiOutlineReceiptRefund, desc: "Pengajuan refund nota" },
+  { id: "void", label: "Void Nota", icon: HiOutlineTrash, desc: "Nota yang diajukan hapus" },
   { id: "setoran", label: "Jurnal Setoran Kasir", icon: HiOutlineBookOpen, desc: "Jurnal setoran dari closing shift" },
 ];
 
@@ -126,7 +126,7 @@ export default function FrontOfficeCashier() {
   }, [search]);
   useEffect(() => {
     const r = rangeOf(filter);
-    api(`/finance-ho/pos/foc/meta?from=${r.from}&to=${r.to}`).then(setMeta).catch(() => {});
+    api(`/finance-ho/pos/foc/meta?from=${r.from}&to=${r.to}`).then(setMeta).catch(() => { });
   }, [filter.mode, filter.cutoff, filter.year, filter.month, filter.from, filter.to]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const path = view === "refund" ? "/finance-ho/pos/refunds" : view === "void" ? "/finance-ho/pos/voids" : "/finance-ho/pos/transactions";
@@ -136,7 +136,7 @@ export default function FrontOfficeCashier() {
   const withTools = listed || view === "setoran"; // tampilan yang memakai Cari + Filter
   const cur = VIEWS.find((v) => v.id === view);
   const n = activeCount(filter);
-  
+
 
   const exportExcel = async () => {
     setExporting(true);
@@ -179,16 +179,16 @@ export default function FrontOfficeCashier() {
 
       {withTools && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-          <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">{periodLabel(filter)}</span>
-          {filterChips(filter, meta).map((c) => (
-            <span key={c.k} className="flex items-center gap-1 rounded-full border border-slate-200 bg-white py-1 pl-3 pr-1.5 text-[11px] font-semibold text-slate-700">
-              {c.t}
-              <button type="button" onClick={() => { setFilter((f) => ({ ...f, ...c.clear })); setPage(1); }} aria-label={`Hapus filter ${c.t}`} className="flex h-4 w-4 items-center justify-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600"><HiOutlineXMark className="h-3 w-3" /></button>
-            </span>
-          ))}
-          {n > 0 && <button type="button" onClick={() => { setFilter(defaultFilter()); setPage(1); }} className="px-1 text-[11px] font-bold text-slate-400 hover:text-rose-600">Reset semua</button>}
-        </div>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">{periodLabel(filter)}</span>
+            {filterChips(filter, meta).map((c) => (
+              <span key={c.k} className="flex items-center gap-1 rounded-full border border-slate-200 bg-white py-1 pl-3 pr-1.5 text-[11px] font-semibold text-slate-700">
+                {c.t}
+                <button type="button" onClick={() => { setFilter((f) => ({ ...f, ...c.clear })); setPage(1); }} aria-label={`Hapus filter ${c.t}`} className="flex h-4 w-4 items-center justify-center rounded-full text-slate-400 hover:bg-rose-50 hover:text-rose-600"><HiOutlineXMark className="h-3 w-3" /></button>
+              </span>
+            ))}
+            {n > 0 && <button type="button" onClick={() => { setFilter(defaultFilter()); setPage(1); }} className="px-1 text-[11px] font-bold text-slate-400 hover:text-rose-600">Reset semua</button>}
+          </div>
         </div>
       )}
 
