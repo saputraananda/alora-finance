@@ -6,14 +6,20 @@ import { toFixed2 } from "../../utils/currencyHelpers.js";
 // Bukti pembayaran disimpan POS sebagai path (/uploads/...). Alamat lengkapnya = POS_ASSET_BASE_URL + path.
 // ════════════════════════════════════════════════════════════════════════════
 
-const assetUrl = (p) => {
+export const assetUrl = (p) => {
   if (!p) return null;
   if (/^https?:\/\//i.test(p)) return p;
   const base = String(process.env.POS_ASSET_BASE_URL || "").replace(/\/+$/, "");
   return base ? `${base}${p.startsWith("/") ? "" : "/"}${p}` : null;
 };
 
-const trackingUrl = (orderNo) => {
+// Halaman riwayat nota di aplikasi POS: {POS_APP_URL}/riwayat/{no nota}. Alamat POS berbeda di dev dan production, jadi dari .env.
+export const posNotaUrl = (orderNo) => {
+  const origin = String(process.env.POS_APP_URL || "").trim().replace(/\/+$/, "");
+  return origin && orderNo ? `${origin}/riwayat/${encodeURIComponent(orderNo)}` : null;
+};
+
+export const trackingUrl = (orderNo) => {
   const origin = String(process.env.CUSTOMER_APP_URL || "").trim().replace(/\/+$/, "");
   return origin && orderNo ? `${origin}/tracking?trackingNo=${encodeURIComponent(orderNo)}` : null;
 };

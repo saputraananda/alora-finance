@@ -15,6 +15,8 @@ import NotaModal from "../../components/NotaModal";
 import PageHeader, { FilterButton, PrimaryButton, RefreshButton, SearchBox, SegmentedTabs } from "../../components/ui/PageHeader";
 import FocFilterModal, { METHODS, PAYS, PAYSTATUS, SORTS, STATUSES, activeCount, defaultFilter, filterQuery, periodLabel, rangeOf } from "./FocFilter";
 import SetoranKasir from "./SetoranKasir";
+import RefundPendapatan from "./RefundPendapatan";
+import VoidNotaDetail from "./VoidNotaDetail";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
@@ -116,6 +118,7 @@ export default function FrontOfficeCashier() {
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
   const [nota, setNota] = useState(null);
+  const [voidSel, setVoidSel] = useState(null); // baris void yang dibuka sebagai halaman detail
   const [exporting, setExporting] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -129,11 +132,11 @@ export default function FrontOfficeCashier() {
     api(`/finance-ho/pos/foc/meta?from=${r.from}&to=${r.to}`).then(setMeta).catch(() => { });
   }, [filter.mode, filter.cutoff, filter.year, filter.month, filter.from, filter.to]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const path = view === "refund" ? "/finance-ho/pos/refunds" : view === "void" ? "/finance-ho/pos/voids" : "/finance-ho/pos/transactions";
-  const listed = view === "transaksi" || view === "refund" || view === "void";
+  const path = view === "void" ? "/finance-ho/pos/voids" : "/finance-ho/pos/transactions";
+  const listed = view === "transaksi" || view === "void";
   const [tick, setTick] = useState(0);
   const { data, loading, error, reload } = useList(path, filter, q, page, listed);
-  const withTools = listed || view === "setoran"; // tampilan yang memakai Cari + Filter
+  const withTools = !(view === "void" && voidSel) && (listed || view === "setoran" || view === "refund"); // tampilan yang memakai Cari + Filter
   const cur = VIEWS.find((v) => v.id === view);
   const n = activeCount(filter);
 
@@ -159,7 +162,8 @@ export default function FrontOfficeCashier() {
     }
   };
 
-  const goView = (id) => { setView(id); setPage(1); };
+  const goView = (id) => { setView(id); setPage(1); setVoidSel(null); };
+  const detail = view === "void" && voidSel;
 
   return (
     <div className="space-y-5 p-4 sm:p-6">
@@ -170,7 +174,7 @@ export default function FrontOfficeCashier() {
         title={cur.label}
         subtitle={`${cur.desc}${withTools ? ` · ${periodLabel(filter)}` : ""}`}
         subnav={<SegmentedTabs tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, icon: v.icon, title: v.desc }))} value={view} onChange={goView} label="Frontliner Kasir" />}
-        search={withTools ? <SearchBox value={search} onChange={setSearch} placeholder={view === "setoran" ? "Cari no. jurnal / keterangan" : "Cari nota / nama customer"} /> : null}
+        search={withTools ? <SearchBox value={search} onChange={setSearch} placeholder={view === "setoran" ? "Cari no. jurnal / keterangan" : view === "refund" ? "Cari no. nota, pelanggan, alasan..." : "Cari nota / nama customer"} /> : null}
       >
         {withTools && <FilterButton count={n} onClick={() => setFilterOpen(true)} />}
         {view === "transaksi" && <PrimaryButton onClick={exportExcel} disabled={exporting} icon={HiOutlineArrowDownTray}>{exporting ? "Menyiapkan..." : "Export Excel"}</PrimaryButton>}
@@ -195,11 +199,14 @@ export default function FrontOfficeCashier() {
       {(msg || error) && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{msg || error}</p>}
 
       {view === "setoran" && <SetoranKasir filter={filter} q={q} tick={tick} />}
+      {view === "refund" && <RefundPendapatan filter={filter} q={q} tick={tick} />}
 
-      {listed && data && (
+      {detail && <VoidNotaDetail id={voidSel.id} row={voidSel} onBack={() => setVoidSel(null)} />}
+
+      {listed && !detail && data && (
         <div className={cn("grid gap-3", view === "transaksi" ? "grid-cols-2 lg:grid-cols-3" : "grid-cols-2 lg:grid-cols-3")}>
-          <Stat label={view === "transaksi" ? "Jumlah nota" : view === "refund" ? "Jumlah refund" : "Jumlah void"} value={rp(data.summary?.count)} />
-          <Stat label={view === "transaksi" ? "Total tagihan" : view === "refund" ? "Total refund" : "Total nilai nota"} value={`Rp ${rp(data.summary?.total)}`} />
+          <Stat label={view === "transaksi" ? "Jumlah nota" : "Jumlah void"} value={rp(data.summary?.count)} />
+          <Stat label={view === "transaksi" ? "Total tagihan" : "Total nilai nota"} value={`Rp ${rp(data.summary?.total)}`} />
           {view === "transaksi" && <Stat label="Total dibayar" value={`Rp ${rp(data.summary?.paid)}`} hint={data.summary?.total - data.summary?.paid > 0 ? `Belum terbayar Rp ${rp(data.summary.total - data.summary.paid)}` : "Semua terbayar"} />}
         </div>
       )}
@@ -232,35 +239,7 @@ export default function FrontOfficeCashier() {
         </div>
       )}
 
-      {view === "refund" && (
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-100 bg-slate-50">
-                <tr><th className={th}>Diajukan</th><th className={th}>No. nota</th><th className={th}>Customer</th><th className={th}>Cabang</th><th className={th}>Jenis</th><th className={th}>Alasan</th><th className={th}>Pengaju</th><th className={th}>Status</th><th className={cn(th, "text-right")}>Nominal</th></tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {!data || data.rows.length === 0 ? <Empty cols={9} loading={loading} text="Belum ada pengajuan refund pada periode ini." /> : data.rows.map((r) => (
-                  <tr key={r.id} onClick={() => setNota(r.transaction_id)} className="cursor-pointer hover:bg-emerald-50/40">
-                    <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-slate-500">{dt(r.requested_at)}</td>
-                    <td className="px-3 py-2.5 font-mono font-bold text-emerald-700">{r.order_no}</td>
-                    <td className="px-3 py-2.5 font-bold text-slate-800">{r.customer_name}</td>
-                    <td className="px-3 py-2.5 text-slate-600">{r.outlet_name}</td>
-                    <td className="px-3 py-2.5 text-slate-600">{r.refund_type}{r.source ? ` · ${r.source}` : ""}</td>
-                    <td className="max-w-[220px] truncate px-3 py-2.5 text-slate-600" title={r.reason || ""}>{r.reason || "-"}</td>
-                    <td className="px-3 py-2.5 text-slate-600">{r.requested_by || "-"}</td>
-                    <td className="px-3 py-2.5"><span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-600">{r.status}</span></td>
-                    <td className="px-3 py-2.5 text-right font-bold tabular-nums text-rose-600">Rp {rp(r.amount)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <Pager p={data?.pagination} onPage={setPage} />
-        </div>
-      )}
-
-      {view === "void" && (
+      {view === "void" && !detail && (
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -269,7 +248,7 @@ export default function FrontOfficeCashier() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {!data || data.rows.length === 0 ? <Empty cols={8} loading={loading} text="Tidak ada nota void pada filter ini." /> : data.rows.map((r) => (
-                  <tr key={r.id} onClick={() => setNota(r.id)} className="cursor-pointer hover:bg-emerald-50/40">
+                  <tr key={r.id} onClick={() => setVoidSel(r)} className="cursor-pointer hover:bg-emerald-50/40">
                     <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-slate-500">{dt(r.order_date)}</td>
                     <td className="px-3 py-2.5 font-mono font-bold text-emerald-700">{r.order_no}</td>
                     <td className="px-3 py-2.5 font-bold text-slate-800">{r.customer_name}</td>

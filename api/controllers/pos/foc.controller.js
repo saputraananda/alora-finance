@@ -174,45 +174,6 @@ export async function getVoids(req, res) {
   }
 }
 
-// ── GET /pos/refunds ────────────────────────────────────────────────────────
-export async function getRefunds(req, res) {
-  try {
-    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = 25;
-    const where = ["1=1"];
-    const p = [];
-    if (isDate(req.query.from)) { where.push("r.requested_at >= ?"); p.push(req.query.from); }
-    if (isDate(req.query.to)) { where.push("r.requested_at < DATE_ADD(?, INTERVAL 1 DAY)"); p.push(req.query.to); }
-    const outlets = nums(req.query.outlets);
-    if (outlets.length) { where.push("t.outlet_id IN (?)"); p.push(outlets); }
-    const s = String(req.query.search || "").trim();
-    if (s) { where.push("(t.order_no LIKE ? OR c.name LIKE ?)"); p.push(`%${s}%`, `%${s}%`); }
-    const base = `FROM tr_transaction_refund r JOIN tr_transaction t ON t.id = r.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id WHERE ${where.join(" AND ")}`;
-    const [[sum]] = await myWaschenPool.query(`SELECT COUNT(*) AS n, COALESCE(SUM(r.amount), 0) AS total ${base}`, p);
-    const [rows] = await myWaschenPool.query(
-      `SELECT r.id, r.transaction_id, t.order_no, t.outlet_id, c.name AS customer_name, r.refund_type, r.source, r.amount, r.reason, r.status,
-              r.requested_by_employee_id, r.requested_at, r.reviewed_by_employee_id, r.reviewed_at
-       ${base} ORDER BY r.requested_at DESC, r.id DESC LIMIT ? OFFSET ?`,
-      [...p, limit, (page - 1) * limit]
-    );
-    const om = await outletMap();
-    const names = await employeeNames(rows.flatMap((r) => [r.requested_by_employee_id, r.reviewed_by_employee_id]));
-    return res.json({
-      rows: rows.map((r) => ({
-        id: Number(r.id), transaction_id: Number(r.transaction_id), order_no: r.order_no, outlet_name: om.get(Number(r.outlet_id))?.name || "-",
-        customer_name: r.customer_name || "-", refund_type: r.refund_type, source: r.source, amount: toFixed2(r.amount), reason: r.reason, status: r.status,
-        requested_by: names.get(Number(r.requested_by_employee_id)) || null, requested_at: r.requested_at,
-        reviewed_by: names.get(Number(r.reviewed_by_employee_id)) || null, reviewed_at: r.reviewed_at,
-      })),
-      summary: { count: Number(sum.n), total: toFixed2(sum.total) },
-      pagination: { page, limit, total: Number(sum.n), totalPages: Math.max(1, Math.ceil(Number(sum.n) / limit)) },
-    });
-  } catch (err) {
-    console.error("[getRefunds]", err);
-    return res.status(500).json({ message: "Gagal memuat refund", error: err.message });
-  }
-}
-
 // ── GET /pos/transactions/export — Excel (kolom kiri & kanan seperti contoh "Pendapatan Cleanox") ──
 const EXPORT_MAX = 20000;
 export async function exportTransactions(req, res) {
