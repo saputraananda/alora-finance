@@ -19,7 +19,8 @@ import DaftarCustomer from './pages/customers/DaftarCustomer';
 import AsetTetap from './pages/fixed-assets';
 import Pengajuan from './pages/purchasing/Pengajuan';
 import Pembayaran from './pages/purchasing/Pembayaran';
-import Kredit from './pages/purchasing/Kredit';
+import Faktur from './pages/purchasing/Faktur';
+import Retur from './pages/purchasing/Retur';
 import PettyCash from './pages/petty-cash';
 
 // Halaman HO Finance. Path RELATIF terhadap "/finance-ho/*": dirender oleh FinanceLayout sebagai tab
@@ -35,7 +36,9 @@ const FINANCE_ROUTES = [
   { path: 'pelanggan/deposit', element: <DepositMember /> },
   { path: 'pembelian/pengajuan', element: <Pengajuan /> },
   { path: 'pembelian/pembayaran', element: <Pembayaran /> },
-  { path: 'pembelian/kredit', element: <Kredit /> },
+  { path: 'pembelian/faktur', element: <Faktur /> },
+  { path: 'pembelian/retur', element: <Retur /> },
+  { path: 'pembelian/kredit', element: <Navigate to="/finance-ho/pembelian/pembayaran" replace /> },
   { path: 'petty-cash', element: <PettyCash /> },
   { path: 'aset-tetap', element: <AsetTetap /> },
   { path: 'rekonsiliasi', element: <Rekonsiliasi /> },

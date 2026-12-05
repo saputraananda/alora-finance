@@ -15,6 +15,7 @@ import {
 import { approveFinance, rejectFinance } from '../../controllers/purchasing/pengajuanActions.controller.js';
 import { payRequest, rejectPayment, journalRequest, addAttachments } from '../../controllers/purchasing/pengajuanPayment.controller.js';
 import { createRequest, getFormOptions } from '../../controllers/purchasing/pengajuanCreate.controller.js';
+import { listVendors, lookupPr, listVouchers, listVoucherLines, getVoucher, createVoucher, listReturns, createReturn } from '../../controllers/purchasing/pengajuanVoucher.controller.js';
 import { purchaseProofUpload, purchaseAttachmentUpload } from '../../utils/purchaseUpload.js';
 
 const router = express.Router();
@@ -44,5 +45,15 @@ router.post('/purchasing/requests/:id/pay', purchaseProofUpload, payRequest);
 router.post('/purchasing/requests/:id/reject-payment', rejectPayment);
 router.post('/purchasing/requests/:id/journal', journalRequest);
 router.post('/purchasing/requests/:id/attachments', purchaseAttachmentUpload, addAttachments);
+
+// Faktur Pembelian & Retur Pembelian — hanya DB alfi (SuperApp dibaca saja)
+router.get('/purchasing/vendors', listVendors);
+router.get('/purchasing/pr-lookup', lookupPr);
+router.get('/purchasing/vouchers', listVouchers);
+router.get('/purchasing/voucher-lines', listVoucherLines);
+router.get('/purchasing/vouchers/:id', getVoucher);
+router.post('/purchasing/vouchers', createVoucher);
+router.get('/purchasing/returns', listReturns);
+router.post('/purchasing/returns', createReturn);
 
 export default router;

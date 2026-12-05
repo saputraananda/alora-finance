@@ -17,6 +17,9 @@ const q = async (sql, params = []) => (await mainPool.query(sql, params))[0];
 // Kondisi & rumus berikut juga dipakai widget dashboard "Biaya & Pembayaran".
 export const COND_ANTREAN = `((pr.type = 'pengajuan' AND pr.status = 4) OR (pr.type = 'reimburse' AND pr.status = 2))`;
 export const COND_BAYAR = `pr.status = 5`;
+// Pengajuan (tab daftar Finance): sudah disetujui Supervisor dan tidak butuh persetujuan GA
+// (reimburse memang tidak lewat GA; pengajuan hanya bila Finance menandai requires_ga = 0).
+export const COND_FAKTUR = `(pr.approved_spv_at IS NOT NULL AND (pr.type = 'reimburse' OR pr.requires_ga = 0))`;
 export const COND_KREDIT = `pr.payment_method = 'kredit' AND pr.status >= 6 AND pr.status != 9`;
 
 export const AMOUNT_SQL = `COALESCE(NULLIF(pr.nominal_bayar, 0), pr.estimasi_harga * pr.qty, 0)`;
@@ -41,7 +44,7 @@ export const FROM_SQL = `
 
 const SELECT_SQL = `
   SELECT pr.pr_id, pr.pr_code, pr.type, pr.status, pr.nama_barang, pr.qty, pr.tanggal_pengajuan,
-         pr.payment_method, pr.jatuh_tempo, pr.paid_at,
+         pr.payment_method, pr.jatuh_tempo, pr.paid_at, pr.termin_value, pr.termin_unit,
          ${AMOUNT_SQL} AS amount,
          e.full_name AS pengaju_name, d.department_name,
          ${OUTLET_SQL} AS outlet_name,
@@ -70,6 +73,10 @@ function buildFilters(req, tabCondition) {
     conditions.push('pr.status = ?');
     params.push(status);
   }
+  // Keputusan (tab faktur): disetujui = menunggu bayar/terbayar/selesai, ditolak = status 9
+  const decision = String(req.query.decision || '');
+  if (decision === 'disetujui') conditions.push('pr.status IN (5, 6, 7)');
+  else if (decision === 'ditolak') conditions.push('pr.status = 9');
   const method = String(req.query.payment_method || '').trim();
   if (method === 'cash' || method === 'kredit') {
     conditions.push('pr.payment_method = ?');
@@ -171,14 +178,14 @@ export async function getSummary(req, res) {
 export async function listRequests(req, res) {
   try {
     const tab = String(req.query.tab || 'semua');
-    const tabCond = tab === 'antrean' ? COND_ANTREAN : tab === 'bayar' ? COND_BAYAR : null;
+    const tabCond = tab === 'antrean' ? COND_ANTREAN : tab === 'bayar' ? COND_BAYAR : tab === 'faktur' ? COND_FAKTUR : null;
     const f = buildFilters(req, tabCond);
 
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const all = String(req.query.limit || '').toLowerCase() === 'all';
     const limit = all ? 100000 : Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 25));
     const [{ total }] = await q(`SELECT COUNT(*) AS total ${FROM_SQL} ${f.where}`, f.params);
-    const order = tab === 'semua' ? 'pr.created_at DESC' : 'pr.created_at ASC';
+    const order = tab === 'semua' || tab === 'faktur' ? 'pr.created_at DESC' : 'pr.created_at ASC';
     const data = await q(
       `${SELECT_SQL} ${FROM_SQL} ${f.where} ORDER BY ${order} LIMIT ? OFFSET ?`,
       [...f.params, limit, (page - 1) * limit]

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { settingsPath } from "../../settings/sections";
@@ -17,7 +17,12 @@ function Field({ label, children }) {
   );
 }
 
-export default function RequestDetailModal({ id, onClose, onChanged }) {
+// direct: dibuka dari ikon Setujui / Bayar di daftar — langsung konfirmasi Setujui (bila menunggu keputusan)
+// atau modal Bayar (bila menunggu bayar); detail tampil setelah selesai.
+export default function RequestDetailModal({ id, onClose, onChanged, direct = false }) {
+  const [autoMode, setAutoMode] = useState(false);
+  const [finished, setFinished] = useState(false);
+  const autoDone = useRef(false);
   const [d, setD] = useState(null);
   const [error, setError] = useState("");
   const [confirmApprove, setConfirmApprove] = useState(false);
@@ -104,10 +109,35 @@ export default function RequestDetailModal({ id, onClose, onChanged }) {
   const canDecide = !!pr && Number(pr.status) === (pr.type === "reimburse" ? 2 : 4);
   const canPay = !!pr && Number(pr.status) === 5;
   const paidNoJournal = !!pr && [6, 7].includes(Number(pr.status)) && (d?.journals || []).length === 0;
+  useEffect(() => {
+    if (!direct || !pr || autoDone.current) return;
+    autoDone.current = true;
+    if (canPay) { setAutoMode(true); setPaying(true); }
+    else if (canDecide) { setAutoMode(true); setConfirmApprove(true); }
+  }, [direct, pr, canPay, canDecide]);
+  const hideMain = direct && autoMode && !finished;
+
+  const approveThenPay = async () => {
+    setBusy(true);
+    setActionError("");
+    try {
+      await api(`/finance-ho/purchasing/requests/${id}/approve`, { method: "POST", body: JSON.stringify({}) });
+      onChanged?.();
+      setConfirmApprove(false);
+      await reload();
+      setPaying(true);
+    } catch (e) {
+      setActionError(e.message);
+      setConfirmApprove(false);
+      setFinished(true);
+    } finally {
+      setBusy(false);
+    }
+  };
   const st = pr ? getStatusDisplay({ ...pr, total_paid: d?.total_paid }) : null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+    <div className={`fixed inset-0 z-[9999] flex items-center justify-center p-4${hideMain ? " hidden" : ""}`}>
       <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
         <div className="flex items-start justify-between border-b border-slate-100 p-5">
@@ -298,16 +328,28 @@ export default function RequestDetailModal({ id, onClose, onChanged }) {
               </div>
             ) : (
               <div className="flex items-center justify-between gap-3">
-                <p className="text-[11px] text-slate-500">{canPay ? "Siap dibayar." : paidNoJournal ? "Sudah dibayar, belum ada jurnal." : canDecide ? "Menunggu keputusan Finance." : ""}</p>
+                <p className="text-[11px] text-slate-500">{canPay ? "Sudah disetujui — siap dibayar." : paidNoJournal ? "Sudah dibayar, belum ada jurnal." : canDecide ? "Menunggu keputusan Finance." : ""}</p>
                 <div className="flex gap-2">
                   {(canDecide || canPay) && (
                     <button type="button" onClick={() => setRejecting(true)} className="rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50">Tolak</button>
                   )}
-                  {canDecide && (
-                    <button type="button" onClick={() => setConfirmApprove(true)} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">Setujui</button>
-                  )}
-                  {canPay && (
-                    <button type="button" onClick={() => setPaying(true)} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">Bayar</button>
+                  {(canDecide || canPay) && (
+                    <>
+                      {canDecide ? (
+                        <button type="button" onClick={() => setConfirmApprove(true)} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">1. Setujui</button>
+                      ) : (
+                        <button type="button" disabled title="Sudah disetujui" className="cursor-default rounded-xl border border-emerald-600 bg-emerald-600 px-4 py-2 text-xs font-bold text-white">1. Disetujui ✓</button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={!canPay}
+                        title={canPay ? "Catat pembayaran" : "Setujui dulu sebelum membayar"}
+                        onClick={() => setPaying(true)}
+                        className={canPay ? "rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700" : "cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-300"}
+                      >
+                        2. Bayar
+                      </button>
+                    </>
                   )}
                   {paidNoJournal && (
                     <button type="button" disabled={busy} onClick={journalNow} className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60">{busy ? "Memproses..." : "Buat jurnal"}</button>
@@ -323,9 +365,10 @@ export default function RequestDetailModal({ id, onClose, onChanged }) {
         <PayModal
           pr={pr}
           scope={d.scope || []}
-          onClose={() => setPaying(false)}
+          onClose={() => { setPaying(false); if (hideMain) onClose(); }}
           onDone={(res) => {
             setPaying(false);
+            setFinished(true);
             const j = res.journal;
             const ok = j && ["DIJURNAL", "SUDAH", "DILEWATI"].includes(j.status);
             setNotice(`${res.message}${j ? ` Jurnal: ${j.message}` : ""}`);
@@ -338,8 +381,8 @@ export default function RequestDetailModal({ id, onClose, onChanged }) {
 
       <ConfirmModal
         open={confirmApprove}
-        onClose={() => setConfirmApprove(false)}
-        onConfirm={() => act("approve")}
+        onClose={() => { setConfirmApprove(false); if (hideMain) onClose(); }}
+        onConfirm={() => (direct && autoMode ? approveThenPay() : act("approve"))}
         loading={busy}
         tone="warning"
         title="Setujui pengajuan ini?"

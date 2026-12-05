@@ -4,7 +4,7 @@ import { HiOutlineXMark } from "react-icons/hi2";
 import { getToken } from "../../../lib/api";
 import { api } from "../../../lib/api";
 import { cn, rp, selectCls } from "../utils/format";
-import AccountSelect from "./AccountSelect";
+import MultiAccountSelect from "./MultiAccountSelect";
 
 const WASCHEN_COMPANY_ID = 5;
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
@@ -37,8 +37,8 @@ function buildTargets(scope = []) {
 
 export default function PayModal({ pr, scope, onClose, onDone }) {
   const [accounts, setAccounts] = useState([]);
-  const [debitId, setDebitId] = useState("");
-  const [creditId, setCreditId] = useState("");
+  const [debits, setDebits] = useState([]);
+  const [credits, setCredits] = useState([]);
   const [creditTouched, setCreditTouched] = useState(false);
   const [method, setMethod] = useState("cash");
   const [terminValue, setTerminValue] = useState("");
@@ -60,7 +60,8 @@ export default function PayModal({ pr, scope, onClose, onDone }) {
   useEffect(() => {
     if (creditTouched) return;
     const code = method === "kredit" ? "2-1100" : "1-1301";
-    setCreditId(String(accounts.find((a) => a.code === code)?.id ?? ""));
+    const id = accounts.find((a) => a.code === code)?.id;
+    setCredits(id ? [{ id: String(id), nominal: "" }] : []);
   }, [method, accounts, creditTouched]);
 
   const targets = useMemo(() => buildTargets(scope), [scope]);
@@ -71,10 +72,17 @@ export default function PayModal({ pr, scope, onClose, onDone }) {
 
   const submit = async () => {
     setError("");
-    if (!debitId) return setError("Pilih akun Debit.");
-    if (!creditId) return setError("Pilih akun Kredit.");
-    if (debitId === creditId) return setError("Akun Debit dan Kredit tidak boleh sama.");
+    if (!debits.length) return setError("Pilih akun Debit.");
+    if (!credits.length) return setError("Pilih akun Kredit.");
+    if (debits.some((d) => credits.some((c) => c.id === d.id))) return setError("Akun Debit dan Kredit tidak boleh sama.");
     if (!nominalNum) return setError("Nominal bayar wajib diisi.");
+    for (const [lbl, list] of [["Debit", debits], ["Kredit", credits]]) {
+      if (list.length > 1) {
+        if (list.some((x) => !Number(x.nominal))) return setError(`Isi nominal untuk setiap akun ${lbl}.`);
+        const sm = list.reduce((a, x) => a + Number(x.nominal), 0);
+        if (Math.round(sm) !== Math.round(nominalNum)) return setError(`Total nominal akun ${lbl} (Rp ${rp(sm)}) harus sama dengan nominal bayar (Rp ${rp(nominalNum)}).`);
+      }
+    }
     if (method === "kredit" && (!terminValue || Number(terminValue) <= 0)) return setError("Termin wajib diisi untuk kredit.");
     if (!files.length) return setError("Bukti pembayaran wajib dilampirkan.");
     if (needGrid && Math.round(gridSum) !== Math.round(nominalNum)) {
@@ -82,7 +90,10 @@ export default function PayModal({ pr, scope, onClose, onDone }) {
     }
 
     const fd = new FormData();
-    fd.append("postings", JSON.stringify({ debit: Number(debitId), credit: Number(creditId) }));
+    fd.append("postings", JSON.stringify({
+      debit: debits.map((x) => ({ account_id: Number(x.id), nominal: Number(x.nominal) || nominalNum })),
+      credit: credits.map((x) => ({ account_id: Number(x.id), nominal: Number(x.nominal) || nominalNum })),
+    }));
     fd.append("payment_method", method);
     fd.append("nominal_bayar", String(nominalNum));
     if (adminFee) fd.append("admin_fee", adminFee);
@@ -147,11 +158,11 @@ export default function PayModal({ pr, scope, onClose, onDone }) {
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <p className={lbl}>Akun Debit</p>
-              <div className="mt-1"><AccountSelect accounts={accounts} value={debitId} onChange={setDebitId} placeholder="— Pilih akun debit —" ariaLabel="Akun debit" /></div>
+              <div className="mt-1"><MultiAccountSelect accounts={accounts} value={debits} onChange={setDebits} total={nominalNum} placeholder="— Pilih akun debit —" ariaLabel="Akun debit" /></div>
             </div>
             <div>
               <p className={lbl}>Akun Kredit</p>
-              <div className="mt-1"><AccountSelect accounts={accounts} value={creditId} onChange={(v) => { setCreditTouched(true); setCreditId(v); }} placeholder="— Pilih akun kredit —" ariaLabel="Akun kredit" /></div>
+              <div className="mt-1"><MultiAccountSelect accounts={accounts} value={credits} onChange={(v) => { setCreditTouched(true); setCredits(v); }} total={nominalNum} placeholder="— Pilih akun kredit —" ariaLabel="Akun kredit" /></div>
             </div>
           </div>
 

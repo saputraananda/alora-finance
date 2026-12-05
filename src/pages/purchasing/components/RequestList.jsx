@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineClipboardDocumentList } from "react-icons/hi2";
+import { HiOutlineArrowUpTray, HiOutlineCheck, HiOutlineXMark, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineClipboardDocumentList } from "react-icons/hi2";
 import { api } from "../../../lib/api";
 import { STATUS_META, TYPE_LABEL, cn, dmy, getStatusDisplay, rp, thCls } from "../utils/format";
 import DateFilter, { useDateFilter } from "../../../components/DateFilter";
@@ -14,9 +14,11 @@ const REFRESH_MS = 10000; // muat ulang diam-diam (SuperApp: 5 detik)
 // tab: "semua" | "antrean" | "bayar"
 // headerProps: { icon, tone, title, subtitle } untuk PageHeader; extra: konten (mis. KPI & tab) di bawah kolom cari.
 export default function RequestList({ tab, emptyText = "Belum ada pengajuan", headerProps, extra, headerAction }) {
-  const isAll = tab === "semua";
+  const isFaktur = tab === "faktur";
+  const isAll = tab === "semua" || isFaktur;
   // Antrean & Pembayaran: bawaannya Semua periode supaya antrean lama tidak tersembunyi
   const date = useDateFilter(isAll ? "cutoff" : "all");
+  const [decision, setDecision] = useState(""); // faktur: "" | disetujui | ditolak
 
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
@@ -33,6 +35,7 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [openId, setOpenId] = useState(null);
+  const [openDirect, setOpenDirect] = useState(false);
   const seq = useRef(0);
 
   useEffect(() => {
@@ -61,7 +64,8 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
         const qs = new URLSearchParams({ tab, page: String(page), limit: String(limit) });
         if (search) qs.set("search", search);
         if (type) qs.set("type", type);
-        if (status && isAll) qs.set("status", status);
+        if (status && isAll && !isFaktur) qs.set("status", status);
+        if (isFaktur && decision) qs.set("decision", decision);
         if (company) qs.set("company_id", company);
         if (method && isAll) qs.set("payment_method", method);
         if (dept && isAll) qs.set("department_id", dept);
@@ -80,7 +84,7 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
         if (!silent && my === seq.current) setLoading(false);
       }
     },
-    [tab, page, limit, search, type, status, company, method, dept, isAll, date.mode, date.from, date.to, date.ready]
+    [tab, page, limit, search, type, status, decision, isFaktur, company, method, dept, isAll, date.mode, date.from, date.to, date.ready]
   );
 
   useEffect(() => {
@@ -92,6 +96,25 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
     return () => clearInterval(t);
   }, [load]);
 
+  // Dua ikon aksi (Setujui, Bayar) selalu tampil; warna & judul menunjukkan statusnya
+  const aksi = (r) => {
+    const st = Number(r.status);
+    const decideAt = r.type === "reimburse" ? 2 : 4;
+    const act = "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100";
+    const done = "border-emerald-600 bg-emerald-600 text-white";
+    const off = "border-slate-200 bg-slate-50 text-slate-300";
+    const approve =
+      st === decideAt ? { title: "Setujui", cls: act, Icon: HiOutlineCheck, active: true }
+        : st >= 5 && st !== 9 ? { title: "Sudah disetujui", cls: done, Icon: HiOutlineCheck, active: false }
+        : st === 9 ? { title: "Ditolak", cls: "border-rose-300 bg-rose-50 text-rose-600", Icon: HiOutlineXMark, active: false }
+        : { title: "Belum sampai tahap persetujuan Finance", cls: off, Icon: HiOutlineCheck, active: false };
+    const pay =
+      st === 5 ? { title: "Catat pembayaran", cls: act, Icon: HiOutlineArrowUpTray, active: true }
+        : st === 6 || st === 7 ? { title: "Sudah dibayar", cls: done, Icon: HiOutlineArrowUpTray, active: false }
+        : { title: st === 9 ? "Ditolak, tidak bisa dibayar" : "Belum bisa dibayar (menunggu persetujuan)", cls: off, Icon: HiOutlineArrowUpTray, active: false };
+    return [{ key: "a", ...approve }, { key: "p", ...pay }];
+  };
+
   const rows = data?.data || [];
   const total = data?.total || 0;
   const totalPages = Math.max(1, Math.ceil(total / (limit === "all" ? Math.max(total, 1) : limit)));
@@ -102,7 +125,7 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
 
   return (
     <div className="space-y-4">
-      {openId && <RequestDetailModal id={openId} onClose={() => setOpenId(null)} onChanged={() => load()} />}
+      {openId && <RequestDetailModal direct={openDirect} id={openId} onClose={() => { setOpenId(null); setOpenDirect(false); }} onChanged={() => load()} />}
 
       <PageHeader crumb="Pembelian" {...headerProps} search={<SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari nama barang, kode, atau nama pengaju..." />}>
         <FieldSelect value={type} onChange={reset(setType)} title="Tipe">
@@ -110,7 +133,7 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
           <option value="pengajuan">Pengajuan</option>
           <option value="reimburse">Reimburse</option>
         </FieldSelect>
-        {isAll && (
+        {isAll && !isFaktur && (
           <FieldSelect value={status} onChange={reset(setStatus)} title="Status">
             <option value="">Semua Status</option>
             {Object.entries(STATUS_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
@@ -144,6 +167,15 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
 
       <DateFilter f={date} />
 
+      {isFaktur && (
+        <div className="flex gap-1.5">
+          {[["", "Semua"], ["disetujui", "Disetujui"], ["ditolak", "Ditolak"]].map(([k, l]) => (
+            <button key={k} type="button" onClick={() => { setDecision(k); setPage(1); }}
+              className={cn("rounded-xl px-3.5 py-1.5 text-xs font-bold transition", decision === k ? "bg-emerald-600 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-600 hover:border-emerald-400")}>{l}</button>
+          ))}
+        </div>
+      )}
+
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
 
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-lg shadow-slate-300/40">
@@ -169,6 +201,7 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
                   <th className={thCls}>Klasifikasi</th>
                   <th className={cn(thCls, "text-right")}>Nominal</th>
                   <th className={thCls}>Status</th>
+                  {isFaktur && <th className={cn(thCls, "text-center")}>Aksi</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -192,6 +225,25 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
                       <td className="px-3 py-2.5">
                         <span className={cn("inline-flex items-center whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[11px] font-semibold", st.cls)}>{st.label}</span>
                       </td>
+                      {isFaktur && (
+                        <td className="whitespace-nowrap px-3 py-2.5">
+                          <div className="flex items-center justify-center gap-1.5">
+                            {aksi(r).map((x) => (
+                              <button
+                                key={x.key}
+                                type="button"
+                                title={x.title}
+                                aria-label={x.title}
+                                disabled={!x.active}
+                                onClick={(e) => { e.stopPropagation(); setOpenDirect(true); setOpenId(r.pr_id); }}
+                                className={cn("inline-flex h-8 w-8 items-center justify-center rounded-lg border transition", x.cls, !x.active && "cursor-default")}
+                              >
+                                <x.Icon className="h-4 w-4" />
+                              </button>
+                            ))}
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

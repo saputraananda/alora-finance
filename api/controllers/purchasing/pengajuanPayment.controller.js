@@ -148,18 +148,29 @@ function classificationLabel(classRows, splits, allocRows, targetsCount) {
   return classRows.map((c) => (splits[c.id] ? `${c.classification_name} (${rpFmt(splits[c.id])})` : c.classification_name)).join(', ');
 }
 
-// postings = { debit: id akun, credit: id akun } (dipilih Finance di modal Bayar)
+// postings = { debit: [{account_id, nominal}], credit: [{account_id, nominal}] } (dipilih Finance di modal Bayar)
+// Bentuk lama { debit: id, credit: id } tetap diterima (satu akun, nominal = seluruhnya).
+const parseSide = (v) => {
+  const list = Array.isArray(v) ? v : v == null || v === '' ? [] : [v];
+  const out = [];
+  for (const it of list) {
+    const id = Number(typeof it === 'object' && it ? it.account_id : it);
+    if (!Number.isInteger(id) || id <= 0 || out.some((x) => x.account_id === id)) continue;
+    const n = typeof it === 'object' && it ? Math.round(Number(it.nominal)) : NaN;
+    out.push({ account_id: id, nominal: Number.isFinite(n) && n > 0 ? n : null });
+  }
+  return out;
+};
 const parsePostings = (raw) => {
   const p = parseJson(raw);
-  const n = (v) => (Number.isInteger(Number(v)) && Number(v) > 0 ? Number(v) : null);
-  return { debit: n(p?.debit), credit: n(p?.credit) };
+  return { debit: parseSide(p?.debit), credit: parseSide(p?.credit) };
 };
 
 // Akun harus aktif dan bukan header. Mengembalikan pesan galat atau null.
 async function checkPostingAccounts(pk) {
-  const ids = [pk.debit, pk.credit].filter(Boolean);
+  const ids = [...pk.debit, ...pk.credit].map((x) => x.account_id);
   if (!ids.length) return null;
-  if (pk.debit && pk.credit && pk.debit === pk.credit) return 'Akun Debit dan Kredit tidak boleh sama.';
+  if (pk.debit.some((d) => pk.credit.some((c) => c.account_id === d.account_id))) return 'Akun Debit dan Kredit tidak boleh sama.';
   const [rows] = await alfiPool.query(
     `SELECT id, code, name FROM mst_coa WHERE id IN (?) AND (is_active IS NULL OR is_active = 1) AND (is_header IS NULL OR is_header = 0)`,
     [ids]
@@ -184,15 +195,16 @@ function parsePayAlloc(raw, targets, nominal) {
 }
 
 async function savePostingAccounts(prId, pk, allocRows, actorId) {
-  if (!pk.debit && !pk.credit && !allocRows.length) return;
+  if (!pk.debit.length && !pk.credit.length && !allocRows.length) return;
   await alfiPool.query(`DELETE FROM tr_purchase_pay_account WHERE pr_id = ?`, [prId]);
   await alfiPool.query(`DELETE FROM tr_purchase_pay_alloc WHERE pr_id = ?`, [prId]);
-  const rows = [];
-  if (pk.debit) rows.push([prId, 0, 'D', pk.debit, actorId]);
-  if (pk.credit) rows.push([prId, 0, 'K', pk.credit, actorId]);
+  const rows = [
+    ...pk.debit.map((x) => [prId, 0, 'D', x.account_id, x.nominal, actorId]),
+    ...pk.credit.map((x) => [prId, 0, 'K', x.account_id, x.nominal, actorId]),
+  ];
   if (rows.length) {
     await alfiPool.query(
-      `INSERT INTO tr_purchase_pay_account (pr_id, classification_id, side, account_id, created_by) VALUES ${rows.map(() => '(?, ?, ?, ?, ?)').join(', ')}`,
+      `INSERT INTO tr_purchase_pay_account (pr_id, classification_id, side, account_id, nominal, created_by) VALUES ${rows.map(() => '(?, ?, ?, ?, ?, ?)').join(', ')}`,
       rows.flat()
     );
   }
@@ -219,10 +231,21 @@ export async function payRequest(req, res) {
   const b = req.body || {};
   const classIds = parseClassificationIds(b.classification_ids ?? b.classification_id);
   const pk = parsePostings(b.postings);
-  if (!classIds.length && !(pk.debit && pk.credit)) return fail(400, 'Akun Debit dan Kredit wajib dipilih.');
+  if (!classIds.length && !(pk.debit.length && pk.credit.length)) return fail(400, 'Akun Debit dan Kredit wajib dipilih.');
   {
     const bad = await checkPostingAccounts(pk);
     if (bad) return fail(400, bad);
+  }
+  {
+    // banyak akun: nominal tiap akun wajib terisi dan jumlahnya = nominal bayar (satu akun = seluruhnya)
+    const total = Math.round(Number(b.nominal_bayar) || 0);
+    for (const [label, list] of [['Debit', pk.debit], ['Kredit', pk.credit]]) {
+      if (list.length === 1) { list[0].nominal = total || null; continue; }
+      if (list.length > 1) {
+        if (list.some((x) => !x.nominal)) return fail(400, `Isi nominal untuk setiap akun ${label}.`);
+        if (total && list.reduce((a, x) => a + x.nominal, 0) !== total) return fail(400, `Total nominal akun ${label} harus sama dengan nominal bayar.`);
+      }
+    }
   }
   const method = ['cash', 'kredit'].includes(b.payment_method) ? b.payment_method : null;
   if (!method) return fail(400, 'Metode pembayaran (Tunai/Kredit) wajib dipilih.');
@@ -287,9 +310,9 @@ export async function payRequest(req, res) {
     const splits = !cIds.length ? {} : parsed.rows.length ? splitsFromAllocations(cIds, parsed.rows) : parseClassificationSplits(b.classification_splits, cIds, nominal);
     let classLabel = classificationLabel(classRows, splits, parsed.rows, targets.length);
     if (!cIds.length) {
-      const [acc] = await alfiPool.query(`SELECT id, code, name FROM mst_coa WHERE id IN (?)`, [[pk.debit, pk.credit]]);
-      const nm = (id) => { const a = acc.find((x) => Number(x.id) === id); return a ? `${a.code} ${a.name}` : id; };
-      classLabel = `Debit ${nm(pk.debit)} / Kredit ${nm(pk.credit)}`;
+      const [acc] = await alfiPool.query(`SELECT id, code, name FROM mst_coa WHERE id IN (?)`, [[...pk.debit, ...pk.credit].map((x) => x.account_id)]);
+      const nm = (x) => { const a = acc.find((y) => Number(y.id) === x.account_id); return `${a ? `${a.code} ${a.name}` : x.account_id}${(pk.debit.length > 1 || pk.credit.length > 1) ? ` (${rpFmt(x.nominal)})` : ''}`; };
+      classLabel = `Debit ${pk.debit.map(nm).join(', ')} / Kredit ${pk.credit.map(nm).join(', ')}`;
     }
 
     const reimburse = pr.type === 'reimburse';

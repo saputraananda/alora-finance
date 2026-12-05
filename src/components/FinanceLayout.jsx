@@ -19,6 +19,7 @@ import {
   HiOutlineBanknotes,
   HiOutlineShoppingCart,
   HiOutlineCreditCard,
+  HiOutlineArrowUturnLeft,
   HiOutlineScale,
   HiOutlineReceiptPercent,
   HiOutlineDocumentChartBar,
@@ -65,8 +66,10 @@ const OPERATIONAL_SECTIONS = [
     icon: HiOutlineShoppingCart,
     items: [
       { to: "/finance-ho/pembelian/pengajuan", icon: HiOutlineShoppingCart, label: "Pengajuan", description: "Antrean & semua pengajuan", end: false },
-      { to: "/finance-ho/pembelian/pembayaran", icon: HiOutlineBanknotes, label: "Pembayaran", description: "Menunggu bayar", end: false },
-      { to: "/finance-ho/pembelian/kredit", icon: HiOutlineCreditCard, label: "Kredit & Cicilan", description: "Hutang & jatuh tempo", end: false },],
+      { to: "/finance-ho/pembelian/pembayaran", icon: HiOutlineBanknotes, label: "Pembayaran Vendor", description: "Kredit & sisa hutang", end: false },
+      { to: "/finance-ho/pembelian/faktur", icon: HiOutlineDocumentText, label: "Faktur Pembelian", description: "Disetujui SPV, tanpa GA", end: false },
+      { to: "/finance-ho/pembelian/retur", icon: HiOutlineArrowUturnLeft, label: "Retur Pembelian", description: "Retur ke vendor", end: false },
+    ],
   },
   {
     id: "aset",

@@ -44,9 +44,11 @@ export async function postPurchaseJournal(prId, actorId = null) {
   if (total <= 0) return { status: 'TANPA_NOMINAL', message: 'Nominal bayar belum terisi — belum bisa dijurnal.' };
   if (!pr.paid_date) return { status: 'TANPA_TANGGAL', message: 'Tanggal bayar belum terisi.' };
 
-  const [picks] = await alfiPool.query(`SELECT classification_id, side, account_id FROM tr_purchase_pay_account WHERE pr_id = ?`, [prId]);
-  const pickedDebit = picks.find((x) => x.side === 'D' && Number(x.classification_id) === 0);
-  const pickedCredit = picks.find((x) => x.side === 'K');
+  const [picks] = await alfiPool.query(`SELECT classification_id, side, account_id, nominal FROM tr_purchase_pay_account WHERE pr_id = ?`, [prId]);
+  const pickedDebits = picks.filter((x) => x.side === 'D' && Number(x.classification_id) === 0);
+  const pickedDebit = pickedDebits[0];
+  const pickedCredits = picks.filter((x) => x.side === 'K');
+  const pickedCredit = pickedCredits[0];
 
   // Baris biaya: alur baru = akun Debit pilihan (alokasi per outlet bila ada, jika tidak satu baris total);
   // alur lama = alokasi (klasifikasi × perusahaan × outlet); cadangan: klasifikasi saja
@@ -95,6 +97,8 @@ export async function postPurchaseJournal(prId, actorId = null) {
   const accOf = new Map(maps.map((m) => [Number(m.classification_id), Number(m.account_id)]));
   // Akun debit pilihan Finance berlaku untuk semua baris biaya
   if (pickedDebit) for (const r of inScope) accOf.set(Number(r.classification_id), Number(pickedDebit.account_id));
+  // Banyak akun debit: tiap baris biaya dipecah sebanding nominal akun (sisa pembulatan ke akun terakhir)
+  const splitDebit = pickedDebits.length > 1 && pickedDebits.every((x) => Number(x.nominal) > 0);
   const missing = [...new Set(inScope.filter((r) => !accOf.has(Number(r.classification_id))).map((r) => r.classification_name))];
   if (missing.length) {
     return { status: 'BELUM_DIPETAKAN', missing, message: `Klasifikasi belum dipetakan ke akun: ${missing.join(', ')}.` };
@@ -135,16 +139,32 @@ export async function postPurchaseJournal(prId, actorId = null) {
 
   // Susun baris: debit per (akun, outlet), lalu kredit
   const debit = new Map();
+  const addDebit = (acc, outlet, v) => { const key = `${acc}|${outlet || 0}`; debit.set(key, (debit.get(key) || 0) + v); };
   for (const r of inScope) {
-    const key = `${accOf.get(Number(r.classification_id))}|${r.outlet_id || 0}`;
-    debit.set(key, (debit.get(key) || 0) + Number(r.nominal));
+    if (!splitDebit) { addDebit(accOf.get(Number(r.classification_id)), r.outlet_id, Number(r.nominal)); continue; }
+    const sumAcc = pickedDebits.reduce((a, x) => a + Number(x.nominal), 0);
+    let left = Math.round(Number(r.nominal));
+    pickedDebits.forEach((x, i) => {
+      const part = i === pickedDebits.length - 1 ? left : Math.round((Number(r.nominal) * Number(x.nominal)) / sumAcc);
+      left -= part;
+      addDebit(Number(x.account_id), r.outlet_id, part);
+    });
   }
   const lines = [...debit.entries()].map(([k, v]) => {
     const [acc, out] = k.split('|');
     return { account_id: Number(acc), outlet_id: Number(out) || null, debit: v, credit: 0, memo: pr.nama_barang };
   });
   const debitSum = lines.reduce((s, l) => s + l.debit, 0);
-  lines.push({ account_id: fundId, outlet_id: null, debit: 0, credit: debitSum, memo: kredit ? 'Utang usaha' : 'Pembayaran pengajuan' });
+  if (pickedCredits.length > 1 && pickedCredits.every((x) => Number(x.nominal) > 0)) {
+    let left = debitSum;
+    pickedCredits.forEach((x, i) => {
+      const part = i === pickedCredits.length - 1 ? left : Math.min(left, Number(x.nominal));
+      left -= part;
+      lines.push({ account_id: Number(x.account_id), outlet_id: null, debit: 0, credit: part, memo: kredit ? 'Utang usaha' : 'Pembayaran pengajuan' });
+    });
+  } else {
+    lines.push({ account_id: fundId, outlet_id: null, debit: 0, credit: debitSum, memo: kredit ? 'Utang usaha' : 'Pembayaran pengajuan' });
+  }
   if (fee > 0) {
     lines.push({ account_id: feeAcc, outlet_id: null, debit: fee, credit: 0, memo: 'Biaya admin' });
     lines.push({ account_id: bankId, outlet_id: null, debit: 0, credit: fee, memo: 'Biaya admin' });
