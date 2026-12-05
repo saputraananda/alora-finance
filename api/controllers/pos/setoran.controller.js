@@ -126,7 +126,14 @@ export async function postSetoranSync(req, res) {
   }
 }
 
-// ── GET /pos/setoran?from=&to=&outlets=&search=&page= ─────────────────────
+// ── GET /pos/setoran?from=&to=&outlets=&search=&sstatus=&page= ─────────────────
+// Daftar CLOSING SHIFT (Final) beserta status bukti setor tunai. Batas upload = hari setelah tanggal closing.
+//   Tidak perlu setor = tunai 0 · Sudah upload = ada foto bukti · Terlambat = lewat batas & belum upload · Belum upload = belum lewat batas.
+const DAYMS = 86400000;
+const wibToday = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0, 10);
+const dayDiff = (a, b) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / DAYMS);
+const addDay = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAYMS).toISOString().slice(0, 10);
+
 export async function getSetoran(req, res) {
   try {
     const { from, to } = req.query;
@@ -140,63 +147,80 @@ export async function getSetoran(req, res) {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = 10;
     const outlets = String(req.query.outlets || "").split(",").map(Number).filter(Boolean);
-    const search = String(req.query.search || "").trim();
+    const search = String(req.query.search || "").trim().toLowerCase();
+    const sstatus = ["belum", "sudah", "terlambat"].includes(req.query.sstatus) ? req.query.sstatus : "semua";
 
-    // Jurnal setoran yang ada, diurutkan sesuai tanggal closing
-    const w = ["je.source_type = ?", "je.entry_date >= ?", "je.entry_date <= ?", "je.reverses_entry_id IS NULL"];
-    const p = [SOURCE, from, to];
-    if (outlets.length) { w.push("je.outlet_id IN (?)"); p.push(outlets); }
-    if (search) { w.push("(je.entry_no LIKE ? OR je.description LIKE ?)"); p.push(`%${search}%`, `%${search}%`); }
-    const base = `FROM tr_journal_entries je WHERE ${w.join(" AND ")}`;
-    const [[tot]] = await pool.query(`SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN je.status <> 'REVERSED' THEN je.total_amount END), 0) AS amt ${base}`, p);
-    const [rows] = await pool.query(
-      `SELECT je.id, je.entry_no, DATE_FORMAT(je.entry_date, '%Y-%m-%d') AS entry_date, je.description, je.status, je.total_amount, je.source_ref, je.outlet_id,
-              je.reversed_by_entry_id,
-              (SELECT SUM(jl.debit) FROM tr_journal_lines jl WHERE jl.entry_id = je.id) AS debit,
-              (SELECT SUM(jl.credit) FROM tr_journal_lines jl WHERE jl.entry_id = je.id) AS credit
-       ${base} ORDER BY je.entry_date DESC, je.id DESC LIMIT ? OFFSET ?`,
-      [...p, limit, (page - 1) * limit]
+    const p = [from, to];
+    let extra = "";
+    if (outlets.length) { extra = " AND s.outlet_id IN (?)"; p.push(outlets); }
+    const [shifts] = await myWaschenPool.query(
+      `SELECT s.id, s.outlet_id, s.shift_number, s.cashier_employee_id, s.closed_by_employee_id, DATE_FORMAT(s.closed_at, '%Y-%m-%d') AS d, DATE_FORMAT(s.closed_at, '%H.%i') AS hm,
+              s.deposit_proof_url, DATE_FORMAT(s.deposit_uploaded_at, '%Y-%m-%d %H:%i') AS up_at, s.deposit_uploaded_by, o.name AS outlet_name,
+              (SELECT COALESCE(SUM(l.amount), 0) FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
+                WHERE t.outlet_id = s.outlet_id AND t.is_delete_requested = 0 AND l.payment_method LIKE 'Tunai%'
+                  AND l.log_type IN ('DP', 'Lunas', 'Pelunasan') AND l.created_at >= DATE(s.closed_at) AND l.created_at <= s.closed_at) AS cash
+       FROM tr_cashier_shift s LEFT JOIN mst_outlet o ON o.id = s.outlet_id
+       WHERE s.status = 'Closed' AND s.close_type = 'Final' AND s.closed_at >= ? AND s.closed_at < DATE_ADD(?, INTERVAL 1 DAY)${extra}
+       ORDER BY s.closed_at DESC, s.id DESC`,
+      p
     );
-    const shiftIds = rows.map((r) => Number(String(r.source_ref || "").replace("SHIFT-", ""))).filter(Boolean);
-    const shiftBy = new Map();
-    if (shiftIds.length) {
-      const [sh] = await myWaschenPool.query(
-        `SELECT s.id, s.shift_number, s.cashier_employee_id, s.closed_by_employee_id, s.closed_at, s.deposit_proof_url, o.name AS outlet_name
-         FROM tr_cashier_shift s LEFT JOIN mst_outlet o ON o.id = s.outlet_id WHERE s.id IN (?)`,
-        [shiftIds]
+
+    // Jurnal setoran tiap closing (versi aktif; bila semua sudah dikoreksi, ambil yang terbaru)
+    const jBy = new Map();
+    if (shifts.length) {
+      const [js] = await pool.query(
+        `SELECT id, entry_no, source_ref, status FROM tr_journal_entries WHERE source_type = ? AND source_ref IN (?) AND reverses_entry_id IS NULL ORDER BY id`,
+        [SOURCE, shifts.map((x) => refOf(x.id))]
       );
-      sh.forEach((s) => shiftBy.set(Number(s.id), s));
+      js.forEach((j) => { const cur = jBy.get(j.source_ref); if (!cur || j.status !== "REVERSED" || cur.status === "REVERSED") jBy.set(j.source_ref, j); });
     }
-    const names = await employeeNames([...shiftBy.values()].flatMap((s) => [s.cashier_employee_id, s.closed_by_employee_id]));
+    const names = await employeeNames(shifts.flatMap((x) => [x.cashier_employee_id, x.closed_by_employee_id, x.deposit_uploaded_by]));
+    const today = wibToday();
 
-    // Closing shift yang belum punya jurnal (di periode yang sama)
-    const fin = await finalShifts(from, to, outlets);
-    const [haveAll] = fin.length ? await pool.query(`SELECT source_ref FROM tr_journal_entries WHERE source_type = ? AND source_ref IN (?)`, [SOURCE, fin.map((s) => refOf(s.id))]) : [[]];
-    const haveSet = new Set(haveAll.map((r) => r.source_ref));
-    const pending = fin.filter((s) => !haveSet.has(refOf(s.id))).length;
-
-    return res.json({
-      rows: rows.map((r) => {
-        const s = shiftBy.get(Number(String(r.source_ref || "").replace("SHIFT-", "")));
-        return {
-          id: Number(r.id),
-          entry_no: r.entry_no,
-          date: r.entry_date,
-          outlet_name: s?.outlet_name || "-",
-          cashier: s ? names.get(Number(s.closed_by_employee_id)) || names.get(Number(s.cashier_employee_id)) || null : null,
-          shift_number: s?.shift_number ?? null,
-          description: r.description,
-          debit: toFixed2(r.debit),
-          credit: toFixed2(r.credit),
-          status: r.status === "REVERSED" ? "Dikoreksi" : "Posted",
-          reversed: r.status === "REVERSED",
-          proof: assetUrl(s?.deposit_proof_url),
-          has_proof: Boolean(s?.deposit_proof_url),
-        };
-      }),
-      summary: { count: Number(tot.n), amount: toFixed2(tot.amt), pending },
-      pagination: { page, limit, total: Number(tot.n), totalPages: Math.max(1, Math.ceil(Number(tot.n) / limit)) },
+    let all = shifts.map((x) => {
+      const amount = toFixed2(x.cash);
+      const deadline = addDay(x.d, 1);
+      const hasProof = Boolean(x.deposit_proof_url);
+      const late = dayDiff(today, deadline);
+      const state = amount <= 0 && !hasProof ? "tidak_perlu" : hasProof ? "sudah" : late > 0 ? "terlambat" : "belum";
+      const j = jBy.get(refOf(x.id));
+      const system = !x.closed_by_employee_id;
+      return {
+        shift_id: Number(x.id),
+        journal_id: j ? Number(j.id) : null,
+        entry_no: j?.entry_no || null,
+        date: x.d,
+        time: x.hm,
+        shift_number: x.shift_number,
+        outlet_name: x.outlet_name || "-",
+        closed_by: system ? null : names.get(Number(x.closed_by_employee_id)) || names.get(Number(x.cashier_employee_id)) || null,
+        system_closed: system,
+        amount,
+        state,
+        deadline,
+        late_days: state === "terlambat" ? late : 0,
+        proof: assetUrl(x.deposit_proof_url),
+        has_proof: hasProof,
+        uploaded_at: x.up_at || null,
+        uploaded_by: names.get(Number(x.deposit_uploaded_by)) || null,
+      };
     });
+    if (search) all = all.filter((r) => r.outlet_name.toLowerCase().includes(search) || String(r.entry_no || "").toLowerCase().includes(search) || String(r.closed_by || "").toLowerCase().includes(search));
+
+    const counts = { semua: all.length, belum: 0, sudah: 0, terlambat: 0 };
+    all.forEach((r) => { if (counts[r.state] != null) counts[r.state] += 1; });
+    const list = sstatus === "semua" ? all : all.filter((r) => r.state === (sstatus === "belum" ? "belum" : sstatus));
+    const total = list.length;
+    const rows = list.slice((page - 1) * limit, page * limit);
+    // Ringkasan per tanggal untuk header grup (dari seluruh daftar yang sedang ditampilkan, bukan hanya halaman ini)
+    const days = {};
+    list.forEach((r) => {
+      const g = (days[r.date] ||= { closings: 0, amount: 0, unuploaded: 0 });
+      g.closings += 1;
+      g.amount = toFixed2(g.amount + r.amount);
+      if (r.state === "belum" || r.state === "terlambat") g.unuploaded += 1;
+    });
+    return res.json({ rows, counts, days, today, pagination: { page, limit, total, totalPages: Math.max(1, Math.ceil(total / limit)) } });
   } catch (err) {
     console.error("[getSetoran]", err);
     return res.status(500).json({ message: "Gagal memuat jurnal setoran", error: err.message });

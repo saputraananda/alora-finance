@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  HiOutlineCheckCircle,
+  HiOutlineClock,
   HiOutlineChevronLeft,
   HiOutlineChevronRight,
   HiOutlinePencilSquare,
@@ -141,25 +143,62 @@ function SetoranModal({ id, onClose, onSaved }) {
   );
 }
 
-// Halaman "Jurnal Setoran Kasir" (satu jurnal per closing shift Final, dibuat otomatis)
+const DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+const MON = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+const dayOf = (d) => new Date(`${d}T00:00:00Z`).getUTCDay();
+const short = (d) => `${DAYS[dayOf(d)].slice(0, 3)}, ${Number(d.slice(8, 10))} ${MON[Number(d.slice(5, 7)) - 1]}`;
+const longD = (d) => `${DAYS[dayOf(d)]}, ${Number(d.slice(8, 10))} ${MON[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
+const whenUp = (t) => (t ? `${Number(t.slice(8, 10))} ${MON[Number(t.slice(5, 7)) - 1]} ${t.slice(11, 13)}.${t.slice(14, 16)}` : "");
+const dayDiff = (a, b) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000);
+const SHIFT = { 1: "PAGI", 2: "SORE", 3: "MALAM" };
+
+const FILTERS = [
+  { id: "semua", label: "Semua", tone: "text-slate-800" },
+  { id: "belum", label: "Belum Upload", tone: "text-amber-600" },
+  { id: "sudah", label: "Sudah Upload", tone: "text-emerald-600" },
+  { id: "terlambat", label: "Terlambat", tone: "text-rose-600" },
+];
+
+const CARD = {
+  tidak_perlu: "border-slate-200 bg-white",
+  sudah: "border-slate-200 bg-white",
+  belum: "border-amber-200 bg-amber-50/60",
+  terlambat: "border-rose-200 bg-rose-50/70",
+};
+const TIME_BOX = {
+  tidak_perlu: "bg-indigo-50 text-indigo-800",
+  sudah: "bg-indigo-50 text-indigo-800",
+  belum: "bg-amber-100 text-amber-900",
+  terlambat: "bg-rose-100 text-rose-800",
+};
+
+function StatusBlock({ r, today }) {
+  if (r.state === "tidak_perlu") return <div className="flex items-start gap-2"><HiOutlineCheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" /><div><p className="text-sm font-extrabold text-emerald-700">Tidak Perlu Setor</p><p className="text-[11px] text-slate-500">Tidak ada pembayaran tunai</p></div></div>;
+  if (r.state === "sudah") return <div className="flex items-start gap-2"><HiOutlineCheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" /><div><p className="text-sm font-extrabold text-emerald-700">Bukti diupload{r.uploaded_at ? ` ${whenUp(r.uploaded_at)}` : ""}</p>{r.uploaded_by && <p className="text-[11px] text-slate-500">oleh {r.uploaded_by}</p>}</div></div>;
+  if (r.state === "terlambat") return <div className="flex items-start gap-2"><HiOutlineClock className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" /><div><p className="text-sm font-extrabold text-rose-700">Terlambat {dayDiff(today, r.deadline)} hari</p><p className="text-[11px] text-rose-600">Batas upload {short(r.deadline)}</p></div></div>;
+  return <div className="flex items-start gap-2"><HiOutlineClock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" /><div><p className="text-sm font-extrabold text-amber-800">Bukti setor belum ada</p><p className="text-[11px] text-amber-700">Batas {short(r.deadline)}</p></div></div>;
+}
+
+// Halaman "Jurnal Setoran Kasir": daftar closing shift per tanggal + status bukti setor tunai (hanya dilihat, upload dilakukan kasir di POS).
+// Klik satu closing membuka rincian jurnal setorannya.
 export default function SetoranKasir({ filter, q, tick }) {
   const [page, setPage] = useState(1);
+  const [sstatus, setSstatus] = useState("semua");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [open, setOpen] = useState(null);
-  const [note, setNote] = useState("");
+  const [img, setImg] = useState(null);
 
-  useEffect(() => { setPage(1); }, [q]);
   const rangeKey = JSON.stringify([rangeOf(filter), filter.outlets]);
-  useEffect(() => { setPage(1); }, [rangeKey]);
+  useEffect(() => { setPage(1); }, [q, rangeKey, sstatus]);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
     try {
       const r = rangeOf(filter);
-      const qs = new URLSearchParams({ from: r.from, to: r.to, page: String(page) });
+      const qs = new URLSearchParams({ from: r.from, to: r.to, page: String(page), sstatus });
       if (filter.outlets.length) qs.set("outlets", filter.outlets.join(","));
       if (q) qs.set("search", q);
       setData(await api(`/finance-ho/pos/setoran?${qs}`));
@@ -168,55 +207,78 @@ export default function SetoranKasir({ filter, q, tick }) {
     } finally {
       setLoading(false);
     }
-  }, [rangeKey, page, q, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rangeKey, page, q, sstatus, tick]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
+
+  // Kelompokkan baris halaman ini per tanggal closing
+  const groups = [];
+  (data?.rows || []).forEach((r) => {
+    const g = groups[groups.length - 1];
+    if (g && g.date === r.date) g.rows.push(r);
+    else groups.push({ date: r.date, rows: [r] });
+  });
+  const today = data?.today;
+  const yesterday = today ? new Date(Date.parse(`${today}T00:00:00Z`) - 86400000).toISOString().slice(0, 10) : "";
 
   return (
     <div className="space-y-4">
       {open && <SetoranModal id={open} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); load(); }} />}
-
-      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
-      {note && <p className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-xs text-sky-800">{note}</p>}
-
-      {data && (
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
-          <div className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Jurnal setoran</p><p className="mt-0.5 text-lg font-extrabold text-slate-800">{rp(data.summary.count)}</p></div>
-          <div className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total disetor ke Kas Sentral</p><p className="mt-0.5 text-lg font-extrabold text-slate-800">Rp {rp(data.summary.amount)}</p></div>
-          <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-3">
-            <div><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Closing shift belum dijurnal</p><p className={cn("mt-0.5 text-lg font-extrabold", data.summary.pending ? "text-amber-600" : "text-slate-800")}>{rp(data.summary.pending)}</p></div>
-          </div>
+      {img && (
+        <div className="fixed inset-0 z-[9995] flex items-center justify-center bg-black/70 p-4" onClick={() => setImg(null)}>
+          <img src={img} alt="Bukti setor" className="max-h-full max-w-full rounded-xl" />
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b border-slate-100 bg-slate-50">
-              <tr><th className={th}>Tanggal</th><th className={th}>No. jurnal</th><th className={th}>Jenis</th><th className={th}>Outlet</th><th className={th}>Kasir · Shift</th><th className={th}>Keterangan</th><th className={cn(th, "text-right")}>Debit</th><th className={cn(th, "text-right")}>Kredit</th><th className={th}>Status</th><th className={th} /></tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {!data || data.rows.length === 0 ? (
-                <tr><td colSpan={10} className="py-10 text-center text-slate-400">{loading ? "Memuat..." : "Belum ada jurnal setoran pada periode ini. Jurnal dibuat otomatis saat kasir menutup shift terakhir."}</td></tr>
-              ) : data.rows.map((r) => (
-                <tr key={r.id} onClick={() => setOpen(r.id)} className={cn("cursor-pointer hover:bg-emerald-50/40", r.reversed && "opacity-60")}>
-                  <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-slate-500">{dmy(r.date)}</td>
-                  <td className="px-3 py-2.5 font-mono font-bold text-emerald-700">{r.entry_no}</td>
-                  <td className="px-3 py-2.5"><span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-[10px] font-bold text-sky-700">Setoran Kasir</span></td>
-                  <td className="px-3 py-2.5 font-semibold text-slate-700">{r.outlet_name}</td>
-                  <td className="px-3 py-2.5 text-slate-600">{r.cashier || "-"}{r.shift_number ? ` · Shift ${r.shift_number}` : ""}</td>
-                  <td className="max-w-[260px] truncate px-3 py-2.5 text-slate-700" title={r.description}>{r.description}</td>
-                  <td className="px-3 py-2.5 text-right font-bold tabular-nums text-slate-800">Rp {rp(r.debit)}</td>
-                  <td className="px-3 py-2.5 text-right font-bold tabular-nums text-slate-800">Rp {rp(r.credit)}</td>
-                  <td className="px-3 py-2.5"><span className={cn("rounded-full border px-2.5 py-0.5 text-[10px] font-bold", r.reversed ? "border-slate-300 bg-slate-100 text-slate-600" : "border-emerald-200 bg-emerald-50 text-emerald-700")}>{r.status}</span></td>
-                  <td className="px-3 py-2.5 text-slate-400">{r.has_proof && (r.proof ? <a href={r.proof} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title="Lihat foto bukti setor" className="inline-flex rounded-md p-1 text-emerald-600 hover:bg-emerald-50"><HiOutlinePhoto className="h-4 w-4" /></a> : <HiOutlinePhoto className="h-4 w-4 text-slate-300" title="Ada foto bukti, tapi alamat server foto belum diatur (POS_ASSET_BASE_URL)" />)}</td>
-                </tr>
+      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {FILTERS.map((f) => (
+          <button key={f.id} type="button" onClick={() => setSstatus(f.id)} className={cn("rounded-2xl border bg-white px-4 py-3 text-left transition", sstatus === f.id ? "border-[#5f1340] ring-1 ring-[#5f1340]" : "border-slate-200 hover:border-slate-300")}>
+            <p className="text-[11px] font-semibold text-slate-500">{f.label}</p>
+            <p className={cn("mt-0.5 text-2xl font-extrabold", f.tone)}>{rp(data?.counts?.[f.id])}</p>
+          </button>
+        ))}
+      </div>
+
+      <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4">
+        {groups.length === 0 && <p className="py-10 text-center text-sm text-slate-400">{loading ? "Memuat..." : "Tidak ada closing shift pada filter ini."}</p>}
+        {groups.map((g) => {
+          const sum = data.days?.[g.date];
+          return (
+            <section key={g.date} className="space-y-2.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h4 className="text-xs font-extrabold text-slate-800">{longD(g.date)}{g.date === yesterday ? <span className="font-medium text-slate-400"> · Kemarin</span> : g.date === today ? <span className="font-medium text-slate-400"> · Hari ini</span> : null}</h4>
+                {sum && <p className="text-[11px] text-slate-500">{sum.closings} closing · <strong className="text-slate-800">Rp {rp(sum.amount)}</strong>{sum.unuploaded > 0 && <span className="font-bold text-amber-700"> · {sum.unuploaded} belum upload</span>}</p>}
+              </div>
+              {g.rows.map((r) => (
+                <div key={r.shift_id} onClick={() => r.journal_id && setOpen(r.journal_id)} className={cn("flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border px-3 py-3", CARD[r.state], r.journal_id && "cursor-pointer hover:shadow-sm")}>
+                  <div className={cn("flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl", TIME_BOX[r.state])}>
+                    <span className="text-sm font-black leading-none tabular-nums">{r.time}</span>
+                    <span className="mt-1 text-[9px] font-bold uppercase tracking-wider">{SHIFT[r.shift_number] || `SHIFT ${r.shift_number ?? "-"}`}</span>
+                  </div>
+                  <div className="min-w-[140px] flex-1">
+                    <p className="text-sm font-extrabold text-slate-900">{r.outlet_name}</p>
+                    <p className="text-[11px] text-slate-500">{r.system_closed ? "Closing oleh Sistem (otomatis Ganti Hari)" : `Closing oleh ${r.closed_by || "-"}`}</p>
+                  </div>
+                  <div className="w-[150px] shrink-0 text-right">
+                    <p className="text-[10px] font-semibold text-slate-400">Tunai disetor</p>
+                    <p className="text-base font-extrabold tabular-nums text-slate-900">Rp {rp(r.amount)}</p>
+                  </div>
+                  <div className="w-[230px] shrink-0 border-l border-slate-200 pl-4"><StatusBlock r={r} today={today} /></div>
+                  <div className="ml-auto flex w-[120px] justify-end">
+                    {r.has_proof && (r.proof
+                      ? <button type="button" onClick={(e) => { e.stopPropagation(); setImg(r.proof); }} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 hover:bg-slate-50"><HiOutlinePhoto className="h-4 w-4" /> Lihat bukti</button>
+                      : <span className="text-[10px] text-slate-400" title="Alamat server foto belum diatur (POS_ASSET_BASE_URL)">Foto tidak tersedia</span>)}
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
-        {data?.pagination && (
-          <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-xs text-slate-500">
-            <span>Menampilkan {data.rows.length ? (data.pagination.page - 1) * data.pagination.limit + 1 : 0}–{(data.pagination.page - 1) * data.pagination.limit + data.rows.length} dari {data.pagination.total} jurnal</span>
+            </section>
+          );
+        })}
+
+        {data?.pagination && data.pagination.total > 0 && (
+          <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+            <span>{data.pagination.total} closing</span>
             <div className="flex items-center gap-1.5">
               <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white disabled:opacity-40"><HiOutlineChevronLeft className="h-4 w-4" /></button>
               <span className="px-1 font-bold text-slate-700">{page} / {data.pagination.totalPages}</span>
@@ -225,7 +287,7 @@ export default function SetoranKasir({ filter, q, tick }) {
           </div>
         )}
       </div>
-      <p className="text-[11px] text-slate-400">Dibuat otomatis dari closing shift POS: Dr Kas Sentral, Cr Kas cabang. Nominal = penerimaan tunai hari itu. Bila setoran aktual berbeda, buka jurnal lalu Edit.</p>
+      <p className="text-[11px] text-slate-400">Satu baris = satu closing shift POS. Batas upload bukti setor = hari setelah closing. Klik baris untuk melihat jurnal setorannya (Dr Kas Sentral, Cr Kas cabang); bila setoran aktual berbeda, buka lalu Edit.</p>
     </div>
   );
 }
