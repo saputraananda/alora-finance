@@ -11,6 +11,7 @@ import financeJournalRoutes from './api/routes/journal/journal.routes.js';
 import financeGeneralLedgerRoutes from './api/routes/ledger/ledger.routes.js';
 
 import financePosRoutes from './api/routes/pos/pos.routes.js';
+import { getBuktiFile } from './api/controllers/pos/refund.controller.js';
 import financeRekonRoutes from './api/routes/rekon/rekon.routes.js';
 import financeSettingsRoutes from './api/routes/settings/settings.routes.js';
 import financeReportsRoutes from './api/routes/reports/reports.routes.js';
@@ -38,6 +39,9 @@ app.use(express.json({ limit: "2mb" }));
 
 // Lampiran jurnal (nama file acak, tidak bisa ditebak)
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+
+// Foto bukti refund dipakai <img> (tanpa token, nama file acak). Harus di atas router finance-ho yang memeriksa token.
+app.get('/api/finance-ho/pos/refunds/bukti/:file', getBuktiFile);
 
 // API Routes
 app.use('/api/auth', authRoutes);

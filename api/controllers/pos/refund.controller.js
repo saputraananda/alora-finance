@@ -1,0 +1,491 @@
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import multer from "multer";
+import PDFDocument from "pdfkit";
+import { pool as alfiPool, myWaschenPool, mainPool } from "../../db/pool.js";
+import { toFixed2 } from "../../utils/currencyHelpers.js";
+import { loadMe } from "../../utils/pengajuanAccess.js";
+import { employeeNames, assetUrl, posNotaUrl } from "./nota.controller.js";
+
+// ════════════════════════════════════════════════════════════════════════════
+// REFUND PENDAPATAN (Frontliner Kasir › Refund Pendapatan)
+// Pengajuan refund dibuat di POS (myWaschen.tr_transaction_refund, HANYA DIBACA di sini).
+// Keputusan Finance (setujui/tolak), kronologi, rekening penerima, nomor surat, dan bukti refund
+// disimpan di database alfi (tr_refund_review). Status di POS/SuperApp TIDAK ikut berubah.
+// ════════════════════════════════════════════════════════════════════════════
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const UPLOAD_DIR = path.resolve(__dirname, "../../../uploads/refunds");
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+
+const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ""));
+const nums = (v) => (v == null || v === "" ? [] : String(v).split(",").map(Number).filter((n) => Number.isFinite(n) && n > 0));
+const toId = (v) => { const n = Number(v); return Number.isInteger(n) && n > 0 ? n : 0; };
+
+const MONTHS_ID = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII"];
+const idr = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
+
+// Tanggal hari ini menurut WIB (YYYY-MM-DD), tidak bergantung zona waktu server
+const todayWib = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const hourWib = () => Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", hour12: false }).format(new Date())) % 24;
+const longDate = (d) => {
+  const s = typeof d === "string" ? d : new Date(d).toISOString();
+  return `${Number(s.slice(8, 10))} ${MONTHS_ID[Number(s.slice(5, 7)) - 1]} ${s.slice(0, 4)}`;
+};
+const longDatePad = (s) => `${s.slice(8, 10)} ${MONTHS_ID[Number(s.slice(5, 7)) - 1]} ${s.slice(0, 4)}`;
+
+// ── Nomor surat: 003/REFUND/OPS/WDOP/XII/2026 ───────────────────────────────
+// urutan per bulan / kategori / OPS atau HO / W + kode cabang / bulan romawi / tahun
+function branchCode(outletName) {
+  const name = String(outletName || "");
+  if (/transyogi|drop/i.test(name)) return "DOP"; // satu-satunya Drop Off Point saat ini
+  const rest = name.replace(/^waschen\s+(laundry\s+)?/i, "").replace(/[^A-Za-z]/g, "");
+  return (rest.slice(0, 3) || "XXX").toUpperCase();
+}
+const buildLetterNo = ({ seq, group, outletName, ym }) =>
+  `${String(seq).padStart(3, "0")}/REFUND/${group}/W${branchCode(outletName)}/${ROMAN[Number(ym.slice(4, 6)) - 1]}/${ym.slice(0, 4)}`;
+
+// OPS = karyawan cabang laundry (departemen "Waschen Laundry ..."), selain itu HO (manajemen)
+async function requesterGroup(employeeId) {
+  const id = toId(employeeId);
+  if (!id) return "OPS";
+  try {
+    const [rows] = await mainPool.query(
+      "SELECT d.department_name FROM mst_employee e JOIN mst_department d ON d.department_id = e.department_id WHERE e.employee_id = ? LIMIT 1",
+      [id]
+    );
+    const dep = String(rows[0]?.department_name || "");
+    if (!dep) return "OPS";
+    return /waschen\s+laundry/i.test(dep) ? "OPS" : "HO";
+  } catch (err) {
+    console.error("[refund] grup pengaju gagal dibaca:", err.message);
+    return "OPS";
+  }
+}
+
+async function outletMap() {
+  const [rows] = await myWaschenPool.query("SELECT id, name FROM mst_outlet");
+  return new Map(rows.map((o) => [Number(o.id), o.name]));
+}
+
+const FROMQ = "FROM tr_transaction_refund r JOIN tr_transaction t ON t.id = r.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id";
+
+async function reviewRows(ids = null) {
+  const [rows] = ids
+    ? await alfiPool.query("SELECT * FROM tr_refund_review WHERE pos_refund_id IN (?)", [ids.length ? ids : [0]])
+    : await alfiPool.query("SELECT * FROM tr_refund_review");
+  return rows;
+}
+
+const reviewState = (rv) => {
+  if (!rv) return "PENDING";
+  if (rv.status === "REJECTED") return "REJECTED";
+  return rv.letter_saved_at && rv.proof_url ? "DONE" : "APPROVED";
+};
+
+// ── GET /pos/refunds?rstatus=pending|approved|rejected&from&to&outlets&search&page ──
+export async function listRefunds(req, res) {
+  try {
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = 25;
+    const where = ["1=1"];
+    const p = [];
+    if (isDate(req.query.from)) { where.push("r.requested_at >= ?"); p.push(req.query.from); }
+    if (isDate(req.query.to)) { where.push("r.requested_at < DATE_ADD(?, INTERVAL 1 DAY)"); p.push(req.query.to); }
+    const outlets = nums(req.query.outlets);
+    if (outlets.length) { where.push("t.outlet_id IN (?)"); p.push(outlets); }
+    const s = String(req.query.search || "").trim();
+    if (s) { where.push("(t.order_no LIKE ? OR c.name LIKE ? OR c.phone LIKE ? OR r.reason LIKE ?)"); p.push(`%${s}%`, `%${s}%`, `%${s}%`, `%${s}%`); }
+    const baseWhere = where.join(" AND ");
+
+    const decided = await reviewRows();
+    const approvedIds = decided.filter((r) => r.status === "APPROVED").map((r) => Number(r.pos_refund_id));
+    const rejectedIds = decided.filter((r) => r.status === "REJECTED").map((r) => Number(r.pos_refund_id));
+    const countIn = async (ids) => (ids.length
+      ? Number((await myWaschenPool.query(`SELECT COUNT(*) AS n ${FROMQ} WHERE ${baseWhere} AND r.id IN (?)`, [...p, ids]))[0][0].n)
+      : 0);
+    const [[all]] = await myWaschenPool.query(`SELECT COUNT(*) AS n ${FROMQ} WHERE ${baseWhere}`, p);
+    const [nApproved, nRejected] = await Promise.all([countIn(approvedIds), countIn(rejectedIds)]);
+    const counts = { all: Number(all.n), approved: nApproved, rejected: nRejected, pending: Number(all.n) - nApproved - nRejected };
+
+    const rstatus = String(req.query.rstatus || "").toLowerCase();
+    const w2 = [baseWhere];
+    const p2 = [...p];
+    const decidedIds = [...approvedIds, ...rejectedIds];
+    if (rstatus === "pending" && decidedIds.length) { w2.push("r.id NOT IN (?)"); p2.push(decidedIds); }
+    if (rstatus === "approved") { w2.push(approvedIds.length ? "r.id IN (?)" : "1=0"); if (approvedIds.length) p2.push(approvedIds); }
+    if (rstatus === "rejected") { w2.push(rejectedIds.length ? "r.id IN (?)" : "1=0"); if (rejectedIds.length) p2.push(rejectedIds); }
+    const w2sql = w2.join(" AND ");
+
+    const [[sum]] = await myWaschenPool.query(`SELECT COUNT(*) AS n, COALESCE(SUM(r.amount), 0) AS total ${FROMQ} WHERE ${w2sql}`, p2);
+    const [rows] = await myWaschenPool.query(
+      `SELECT r.id, r.transaction_id, t.order_no, t.order_date, t.outlet_id, t.paid_amount, t.payment_method,
+              c.name AS customer_name, c.phone AS customer_phone, r.refund_type, r.source, r.amount, r.reason, r.requested_at,
+              (SELECT GROUP_CONCAT(DISTINCT l.payment_method SEPARATOR ', ') FROM tr_payment_log l WHERE l.transaction_id = t.id AND l.log_type IN ('DP','Lunas','Pelunasan')) AS methods
+       ${FROMQ} WHERE ${w2sql} ORDER BY r.requested_at DESC, r.id DESC LIMIT ? OFFSET ?`,
+      [...p2, limit, (page - 1) * limit]
+    );
+    const rv = new Map((await reviewRows(rows.map((r) => Number(r.id)))).map((x) => [Number(x.pos_refund_id), x]));
+    const om = await outletMap();
+    return res.json({
+      rows: rows.map((r) => {
+        const v = rv.get(Number(r.id));
+        return {
+          id: Number(r.id), transaction_id: Number(r.transaction_id), order_no: r.order_no, order_date: r.order_date,
+          outlet_name: om.get(Number(r.outlet_id)) || "-",
+          customer_name: r.customer_name || "-", customer_phone: r.customer_phone || null,
+          refund_type: r.refund_type, source: r.source, amount: toFixed2(r.amount), reason: r.reason, requested_at: r.requested_at,
+          paid_amount: toFixed2(r.paid_amount), methods: r.methods || r.payment_method || null,
+          state: reviewState(v), letter_saved: Boolean(v?.letter_saved_at), has_proof: Boolean(v?.proof_url),
+        };
+      }),
+      counts,
+      summary: { count: Number(sum.n), total: toFixed2(sum.total) },
+      pagination: { page, limit, total: Number(sum.n), totalPages: Math.max(1, Math.ceil(Number(sum.n) / limit)) },
+    });
+  } catch (err) {
+    console.error("[listRefunds]", err);
+    return res.status(500).json({ message: "Gagal memuat refund", error: err.message });
+  }
+}
+
+// Data refund + nota untuk modal, surat, dan teks chat
+async function loadRefund(id) {
+  const [rows] = await myWaschenPool.query(
+    `SELECT r.id, r.transaction_id, r.refund_type, r.source, r.amount, r.reason, r.status AS pos_status, r.payment_proof_url, r.attachment_url,
+            r.requested_at, t.order_no, t.order_date, t.outlet_id, t.grand_total, t.paid_amount, t.payment_method, t.cashier_employee_id,
+            c.name AS customer_name, c.phone AS customer_phone,
+            (SELECT GROUP_CONCAT(DISTINCT l.payment_method SEPARATOR ', ') FROM tr_payment_log l WHERE l.transaction_id = t.id AND l.log_type IN ('DP','Lunas','Pelunasan')) AS methods
+     ${FROMQ} WHERE r.id = ? LIMIT 1`,
+    [id]
+  );
+  const r = rows[0];
+  if (!r) return null;
+  const om = await outletMap();
+  const names = await employeeNames([r.cashier_employee_id]);
+  const [review] = await reviewRows([id]);
+  return {
+    r, review: review || null,
+    outlet_name: om.get(Number(r.outlet_id)) || "-",
+    cashier: names.get(Number(r.cashier_employee_id)) || null,
+  };
+}
+
+const orderDay = (d) => (typeof d === "string" ? d : new Date(d).toISOString()).slice(0, 10);
+
+const defaultKronologi = ({ r, outlet_name }) =>
+  `Diketahui terdapat cancel layanan terhadap laundry nota ${r.order_no} atas nama ${r.customer_name || "-"} dengan nominal transaksi sebesar Rp. ${idr(r.grand_total)},- pada tanggal ${longDate(orderDay(r.order_date))} di cabang ${outlet_name}.`;
+
+const refundParagraph = (r) =>
+  `Maka bersamaan dengan ini saya ingin mengajukan pengembalian dana sebesar Rp. ${idr(r.amount)},- kepada tamu dengan detail informasi tujuan refund sebagai berikut:`;
+
+function chatText({ r, outlet_name, review }) {
+  const h = hourWib();
+  const salam = h < 11 ? "Pagi" : h < 15 ? "Siang" : h < 18 ? "Sore" : "Malam";
+  return [
+    `${salam} Bu Rahmi, saya izin submit surat berita refund ya bu.`,
+    "",
+    "Summary Permohonan:",
+    "📌 *REFUND CANCEL LAUNDRY*",
+    `_${outlet_name}_`,
+    "",
+    review.kronologi || defaultKronologi({ r, outlet_name }),
+    "",
+    refundParagraph(r),
+    "",
+    "Surat dan lampiran lengkapnya sudah saya attach di PDF berikut ya Bu.",
+    "",
+    "💸 *Detail Transfer Refund:*",
+    `Nama Pemilik\t: ${review.recipient_name || ""}`,
+    `No Rekening\t\t: ${[review.recipient_bank, review.recipient_account].filter(Boolean).join(" ")}`,
+    `Nominal Refund\t: Rp. ${idr(r.amount)}`,
+    "",
+    "Terima Kasih Bu",
+  ].join("\n");
+}
+
+const proofLocalUrl = (v) => (v?.proof_url ? `/api/finance-ho/pos/refunds/bukti/${path.basename(v.proof_url)}` : null);
+
+// ── GET /pos/refunds/:id ────────────────────────────────────────────────────
+export async function getRefund(req, res) {
+  try {
+    const d = await loadRefund(toId(req.params.id));
+    if (!d) return res.status(404).json({ message: "Refund tidak ditemukan." });
+    const { r, review } = d;
+    const group = review?.requester_group || (await requesterGroup(r.cashier_employee_id));
+    const saved = Boolean(review?.letter_saved_at);
+    return res.json({
+      id: Number(r.id), transaction_id: Number(r.transaction_id), order_no: r.order_no, order_date: r.order_date, requested_at: r.requested_at,
+      outlet_name: d.outlet_name, cashier: d.cashier, customer_name: r.customer_name || "-", customer_phone: r.customer_phone || null,
+      refund_type: r.refund_type, source: r.source, amount: toFixed2(r.amount), grand_total: toFixed2(r.grand_total), reason: r.reason,
+      paid_amount: toFixed2(r.paid_amount), methods: r.methods || r.payment_method || null, pos_status: r.pos_status,
+      proof_image: assetUrl(r.payment_proof_url) || assetUrl(r.attachment_url),
+      state: reviewState(review),
+      review: review ? {
+        status: review.status, reviewed_by_name: review.reviewed_by_name, reviewed_at: review.reviewed_at,
+        kronologi: review.kronologi, recipient_name: review.recipient_name, recipient_bank: review.recipient_bank, recipient_account: review.recipient_account,
+        requester_group: group, letter_no: review.letter_no, letter_date: review.letter_date ? String(review.letter_date).slice(0, 10) : null,
+        letter_saved: saved, proof_url: proofLocalUrl(review), proof_uploaded_at: review.proof_uploaded_at, reject_reason: review.reject_reason, pos_synced: Boolean(review.pos_synced_at),
+      } : null,
+      default_kronologi: defaultKronologi(d),
+      chat_text: review && saved ? chatText({ r, outlet_name: d.outlet_name, review }) : null,
+    });
+  } catch (err) {
+    console.error("[getRefund]", err);
+    return res.status(500).json({ message: "Gagal memuat detail refund", error: err.message });
+  }
+}
+
+// ── POST /pos/refunds/:id/approve | reject ──────────────────────────────────
+async function decide(req, res, status) {
+  try {
+    const id = toId(req.params.id);
+    const d = await loadRefund(id);
+    if (!d) return res.status(404).json({ message: "Refund tidak ditemukan." });
+    if (d.review) return res.status(409).json({ message: "Refund ini sudah diputuskan." });
+    if (d.r.pos_status !== "Pending") return res.status(409).json({ message: `Refund ini sudah berstatus ${d.r.pos_status} di POS/SuperApp, jadi tidak bisa diputuskan lagi di alfi.` });
+    const rejecting = status === "REJECTED";
+    const note = String(req.body?.note || "").trim().slice(0, 500);
+    if (status === "APPROVED" && d.r.refund_type === "Deposit") return res.status(409).json({ message: "Refund jenis Deposit diproses di SuperApp karena menambah saldo member." });
+    if (rejecting && !note) return res.status(422).json({ message: "Alasan penolakan wajib diisi." });
+    const me = await loadMe(req);
+    if (!me?.employee_id) return res.status(403).json({ message: "Data karyawan Anda tidak ditemukan, keputusan tidak bisa diteruskan ke POS." });
+    const group = rejecting ? null : await requesterGroup(d.r.cashier_employee_id);
+
+    // Tolak langsung diteruskan ke POS/SuperApp (hanya bila di sana masih Pending); Approve diteruskan saat refund selesai
+    let synced = false;
+    if (rejecting) {
+      const [u] = await myWaschenPool.query(
+        "UPDATE tr_transaction_refund SET status = 'Rejected', reviewed_by_employee_id = ?, reviewed_at = NOW(), decline_notes = ? WHERE id = ? AND status = 'Pending'",
+        [me.employee_id, note, id]
+      );
+      if (!u.affectedRows) return res.status(409).json({ message: "Refund ini baru saja diproses di POS/SuperApp. Muat ulang daftar." });
+      synced = true;
+    }
+    await alfiPool.query(
+      "INSERT INTO tr_refund_review (pos_refund_id, status, reviewed_by, reviewed_employee_id, reviewed_by_name, reviewed_by_position, requester_group, reject_reason, pos_synced_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [id, status, req.user?.id ?? null, me.employee_id, me.full_name || null, me.position_name || null, group, rejecting ? note : null, synced ? new Date() : null]
+    );
+    return res.json({ message: rejecting ? "Refund ditolak dan statusnya sudah diteruskan ke POS/SuperApp." : "Refund disetujui. Status di POS/SuperApp ikut berubah setelah surat tersimpan dan bukti diunggah." });
+  } catch (err) {
+    if (err.code === "ER_DUP_ENTRY") return res.status(409).json({ message: "Refund ini sudah diputuskan." });
+    console.error("[refund decide]", err);
+    return res.status(500).json({ message: "Gagal menyimpan keputusan", error: err.message });
+  }
+}
+export const approveRefund = (req, res) => decide(req, res, "APPROVED");
+export const rejectRefund = (req, res) => decide(req, res, "REJECTED");
+
+// Refund selesai (surat tersimpan + bukti diunggah) → teruskan Disetujui ke POS/SuperApp, hanya bila di sana masih Pending.
+// Tidak pernah melempar error: kegagalan dilaporkan lewat teks agar simpan surat / unggah bukti tidak ikut gagal.
+async function syncApprovedToPos(id, fallbackEmployeeId = null) {
+  try {
+    const [[rv]] = await alfiPool.query("SELECT * FROM tr_refund_review WHERE pos_refund_id = ?", [id]);
+    if (!rv || rv.status !== "APPROVED" || !rv.letter_saved_at || !rv.proof_url) return "";
+    if (rv.pos_synced_at) return "";
+    const reviewer = rv.reviewed_employee_id || fallbackEmployeeId; // baris lama (sebelum kolom ini ada) memakai pengguna yang sedang menyimpan
+    if (!reviewer) return " Status di POS/SuperApp belum diubah: data karyawan penyetuju tidak ada.";
+    const base = String(process.env.ALFI_PUBLIC_URL || "").trim().replace(/\/+$/, "");
+    const proofLink = base ? `${base}/api/finance-ho/pos/refunds/bukti/${path.basename(rv.proof_url)}` : null;
+    const [u] = await myWaschenPool.query(
+      "UPDATE tr_transaction_refund SET status = 'Approved', reviewed_by_employee_id = ?, reviewed_at = NOW(), approve_path = ?, approve_notes = ? WHERE id = ? AND status = 'Pending'",
+      [reviewer, proofLink, "Disetujui melalui Alora Finance", id]
+    );
+    if (!u.affectedRows) return " Status di POS/SuperApp tidak diubah karena di sana refund ini sudah diproses.";
+    await alfiPool.query("UPDATE tr_refund_review SET pos_synced_at = NOW() WHERE pos_refund_id = ?", [id]);
+    return " Status di POS/SuperApp sudah ikut berubah menjadi Disetujui." + (proofLink ? "" : " (Link bukti belum terkirim: ALFI_PUBLIC_URL belum diisi.)");
+  } catch (err) {
+    console.error("[syncApprovedToPos]", err);
+    return " Status di POS/SuperApp gagal diubah, coba simpan ulang.";
+  }
+}
+
+// ── PUT /pos/refunds/:id/surat {kronologi, recipient_name, recipient_account} ──
+// Nomor surat dibuat sekali saat pertama kali disimpan; simpan ulang hanya mengubah isi surat.
+export async function saveSurat(req, res) {
+  const id = toId(req.params.id);
+  const kronologi = String(req.body?.kronologi || "").trim();
+  const name = String(req.body?.recipient_name || "").trim();
+  const bank = String(req.body?.recipient_bank || "").trim();
+  const account = String(req.body?.recipient_account || "").trim();
+  if (!kronologi) return res.status(422).json({ message: "Kronologi wajib diisi." });
+  if (!name) return res.status(422).json({ message: "Nama pemilik rekening wajib diisi." });
+  if (!bank) return res.status(422).json({ message: "Nama bank wajib diisi." });
+  if (!account) return res.status(422).json({ message: "Nomor rekening wajib diisi." });
+  if (kronologi.length > 2000 || name.length > 120 || bank.length > 60 || account.length > 120) return res.status(422).json({ message: "Isian terlalu panjang." });
+  try {
+    const d = await loadRefund(id);
+    if (!d) return res.status(404).json({ message: "Refund tidak ditemukan." });
+    if (d.review?.status !== "APPROVED") return res.status(409).json({ message: "Surat hanya bisa dibuat untuk refund yang sudah disetujui." });
+    const group = d.review.requester_group || (await requesterGroup(d.r.cashier_employee_id));
+
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const conn = await alfiPool.getConnection();
+      try {
+        await conn.beginTransaction();
+        const [[cur]] = await conn.query("SELECT letter_no FROM tr_refund_review WHERE pos_refund_id = ? FOR UPDATE", [id]);
+        if (cur.letter_no) {
+          await conn.query(
+            "UPDATE tr_refund_review SET kronologi = ?, recipient_name = ?, recipient_bank = ?, recipient_account = ?, requester_group = ?, letter_saved_at = COALESCE(letter_saved_at, NOW()) WHERE pos_refund_id = ?",
+            [kronologi, name, bank, account, group, id]
+          );
+        } else {
+          const date = todayWib();
+          const ym = date.slice(0, 4) + date.slice(5, 7);
+          const [[m]] = await conn.query("SELECT COALESCE(MAX(letter_seq), 0) AS s FROM tr_refund_review WHERE letter_ym = ? FOR UPDATE", [ym]);
+          const seq = Number(m.s) + 1;
+          const letterNo = buildLetterNo({ seq, group, outletName: d.outlet_name, ym });
+          await conn.query(
+            `UPDATE tr_refund_review SET kronologi = ?, recipient_name = ?, recipient_bank = ?, recipient_account = ?, requester_group = ?,
+               letter_no = ?, letter_ym = ?, letter_seq = ?, letter_date = ?, letter_saved_at = NOW() WHERE pos_refund_id = ?`,
+            [kronologi, name, bank, account, group, letterNo, ym, seq, date, id]
+          );
+        }
+        await conn.commit();
+        return res.json({ message: "Surat tersimpan." + (await syncApprovedToPos(id, (await loadMe(req))?.employee_id)) });
+      } catch (err) {
+        await conn.rollback().catch(() => {});
+        if (err.code === "ER_DUP_ENTRY" && attempt < 2) continue; // nomor urut bentrok dengan pengguna lain → ambil ulang
+        throw err;
+      } finally {
+        conn.release();
+      }
+    }
+    return res.status(409).json({ message: "Nomor surat bentrok, coba simpan lagi." });
+  } catch (err) {
+    console.error("[saveSurat]", err);
+    return res.status(500).json({ message: "Gagal menyimpan surat", error: err.message });
+  }
+}
+
+// ── GET /pos/refunds/:id/surat.pdf ──────────────────────────────────────────
+const KOP_IMAGE = path.resolve(__dirname, "../../assets/kop-surat.png"); // gambar kop surat resmi (lebar penuh halaman)
+const KOP_RATIO = 230 / 1328; // tinggi / lebar gambar kop
+
+export function buildPdf(res, { d, review }) {
+  const { r } = d;
+  const doc = new PDFDocument({ size: "A4", margins: { top: 40, bottom: 50, left: 62, right: 62 } });
+  doc.pipe(res);
+  const W = doc.page.width;
+  const contentW = W - 124;
+
+  // Kop surat: gambar resmi selebar halaman. Bila file hilang, tampilkan teks sederhana agar surat tetap bisa dibuat.
+  let top = 40;
+  if (fs.existsSync(KOP_IMAGE)) {
+    doc.image(KOP_IMAGE, 0, 0, { width: W });
+    top = W * KOP_RATIO;
+  } else {
+    doc.fillColor("#000000").font("Times-Bold").fontSize(16).text("Waschen Alora Indonesia", 62, 40, { width: contentW, align: "center" });
+    top = 70;
+  }
+  top += 28;
+
+  doc.fillColor("#000000");
+  doc.y = top;
+  doc.font("Times-Bold").fontSize(12).text(review.letter_no, 62, top, { width: contentW, align: "center" });
+  doc.moveDown(1.2);
+  doc.font("Times-Roman").fontSize(11.5);
+  const ld = String(review.letter_date).slice(0, 10);
+  doc.text(`Bogor, ${longDatePad(ld)}`, 62, doc.y, { width: contentW });
+  doc.moveDown(1.2);
+  doc.text("Perihal: Permintaan Pengajuan Refund Dana");
+  doc.moveDown(0.8);
+  doc.text("Saya yang bertandatangan di bawah ini:");
+  doc.moveDown(0.6);
+  const row = (k, v) => { const y = doc.y; doc.text(k, 62, y, { width: 70 }); doc.text(`: ${v}`, 132, y, { width: contentW - 70 }); };
+  row("Nama", review.reviewed_by_name || "-");
+  row("Jabatan", String(review.reviewed_by_position || "-").replace(/accountiing/gi, "Accounting"));
+  doc.moveDown(0.8);
+  doc.text("Refund Kronologi:", 62, doc.y);
+  doc.moveDown(0.4);
+  String(review.kronologi || "").split(/\n+/).forEach((para) => { doc.text(para, 62, doc.y, { width: contentW, align: "justify" }); doc.moveDown(0.5); });
+  doc.moveDown(0.3);
+  doc.text(refundParagraph(r), 62, doc.y, { width: contentW, align: "justify" });
+  doc.moveDown(0.8);
+  doc.font("Times-Bold");
+  const kv = (k, v) => { const y = doc.y; doc.text(k, 62, y, { width: 100 }); doc.text(`: ${v}`, 162, y, { width: contentW - 100 }); };
+  kv("Nama Pemilik", review.recipient_name);
+  kv("No Rekening", [review.recipient_bank, review.recipient_account].filter(Boolean).join(" "));
+  kv("Nominal Refund", `Rp. ${idr(r.amount)},-`);
+  doc.font("Times-Roman").moveDown(0.8);
+  doc.text("Demikian saya sampaikan sebenar benarnya.", 62, doc.y);
+  doc.moveDown(0.8);
+
+  const link = (label, url) => {
+    const y = doc.y;
+    if (!url) { doc.fillColor("#000000").text(`${label}: -`, 62, y); return; }
+    doc.fillColor("#000000").text(`${label}: `, 62, y, { continued: true });
+    doc.fillColor("#1155cc").text("Lampiran", { link: url, underline: true });
+    doc.fillColor("#000000");
+  };
+  link("Lampiran nota dan bukti payment", posNotaUrl(r.order_no));
+
+  doc.moveDown(2.5);
+  doc.text("Dibuat Oleh,", 62, doc.y, { width: contentW, align: "left" });
+  doc.text(review.reviewed_by_name || "-", 62, doc.y, { width: contentW, align: "left" });
+  doc.end();
+}
+
+export async function getSuratPdf(req, res) {
+  try {
+    const d = await loadRefund(toId(req.params.id));
+    if (!d) return res.status(404).json({ message: "Refund tidak ditemukan." });
+    const review = d.review;
+    if (!review?.letter_saved_at || !review.letter_no) return res.status(409).json({ message: "Simpan kronologi dan rekening terlebih dulu sebelum mengunduh surat." });
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="Surat Refund ${review.letter_no.replace(/\//g, "-")}.pdf"`);
+    buildPdf(res, { d, review });
+  } catch (err) {
+    console.error("[getSuratPdf]", err);
+    if (!res.headersSent) res.status(500).json({ message: "Gagal membuat PDF", error: err.message });
+  }
+}
+
+// ── Bukti refund (foto) ─────────────────────────────────────────────────────
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, "");
+      cb(null, `${Date.now()}-${Math.random().toString(36).slice(2, 10)}${ext}`);
+    },
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ok = /\.(jpe?g|png|webp)$/i.test(file.originalname);
+    cb(ok ? null : new Error("Bukti harus berupa gambar JPG, PNG, atau WEBP (maks. 5 MB)."), ok);
+  },
+});
+export const buktiMiddleware = (req, res, next) =>
+  upload.single("file")(req, res, (err) => (err ? res.status(422).json({ message: err.message }) : next()));
+
+// POST /pos/refunds/:id/bukti (multipart: file) — menggantikan bukti sebelumnya
+export async function uploadBukti(req, res) {
+  try {
+    const id = toId(req.params.id);
+    if (!req.file) return res.status(422).json({ message: "File bukti tidak ditemukan." });
+    const [[cur]] = await alfiPool.query("SELECT status, proof_url FROM tr_refund_review WHERE pos_refund_id = ?", [id]);
+    if (cur?.status !== "APPROVED") {
+      fs.unlink(req.file.path, () => {});
+      return res.status(409).json({ message: "Bukti hanya bisa diunggah untuk refund yang sudah disetujui." });
+    }
+    await alfiPool.query("UPDATE tr_refund_review SET proof_url = ?, proof_uploaded_at = NOW() WHERE pos_refund_id = ?", [`/uploads/refunds/${req.file.filename}`, id]);
+    if (cur.proof_url) fs.unlink(path.join(UPLOAD_DIR, path.basename(cur.proof_url)), () => {});
+    return res.status(201).json({ message: "Bukti refund tersimpan." + (await syncApprovedToPos(id, (await loadMe(req))?.employee_id)) });
+  } catch (err) {
+    console.error("[uploadBukti]", err);
+    return res.status(500).json({ message: "Gagal menyimpan bukti", error: err.message });
+  }
+}
+
+// GET /pos/refunds/bukti/:file — tanpa token (dipakai <img>; nama file acak)
+export function getBuktiFile(req, res) {
+  const file = path.basename(String(req.params.file || ""));
+  if (!/^[\w\-.]+$/.test(file)) return res.status(404).end();
+  const full = path.join(UPLOAD_DIR, file);
+  if (!fs.existsSync(full)) return res.status(404).end();
+  res.setHeader("Cache-Control", "public, max-age=86400");
+  return res.sendFile(full);
+}

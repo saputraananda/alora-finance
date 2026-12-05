@@ -23,6 +23,7 @@
     "lucide-react": "^0.378.0",
     "multer": "^2.2.0",
     "mysql2": "^3.9.7",
+    "pdfkit": "^0.21.0",
     "postcss": "^8.5.16",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
