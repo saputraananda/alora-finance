@@ -10,7 +10,7 @@ const WASCHEN_COMPANY_ID = 5;
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 const inputCls =
-  "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+  "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 
 const nowLocal = () => {
   const d = new Date(Date.now() + 7 * 3600 * 1000);
@@ -173,7 +173,7 @@ export default function PayModal({ pr, scope, onClose, onDone }) {
                 multiple
                 accept=".jpg,.jpeg,.png,.webp,.pdf"
                 onChange={(e) => setFiles(Array.from(e.target.files || []).slice(0, 5))}
-                className="mt-1 block w-full rounded-lg border border-slate-200 bg-white p-1.5 text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-emerald-700"
+                className="mt-1 block w-full rounded-lg border border-slate-200 bg-white p-1.5 text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-brand-700"
               />
             </label>
             <label className={lbl}>{method === "kredit" ? "Total tagihan (Rp)" : "Nominal bayar (Rp)"}
@@ -214,7 +214,7 @@ export default function PayModal({ pr, scope, onClose, onDone }) {
                   </tbody>
                 </table>
               </div>
-              <p className={cn("mt-1 text-[11px] font-semibold", Math.round(gridSum) === Math.round(nominalNum) ? "text-emerald-700" : "text-amber-600")}>
+              <p className={cn("mt-1 text-[11px] font-semibold", Math.round(gridSum) === Math.round(nominalNum) ? "text-brand-700" : "text-amber-600")}>
                 Total alokasi Rp {rp(gridSum)} dari Rp {rp(nominalNum)}
               </p>
             </div>
@@ -231,7 +231,7 @@ export default function PayModal({ pr, scope, onClose, onDone }) {
 
         <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 p-4">
           <button type="button" onClick={onClose} disabled={busy} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-500">Batal</button>
-          <button type="button" onClick={submit} disabled={busy} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60">
+          <button type="button" onClick={submit} disabled={busy} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700 disabled:opacity-60">
             {busy ? "Memproses..." : "Catat pembayaran"}
           </button>
         </div>

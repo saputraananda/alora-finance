@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { HiOutlineDocumentText, HiOutlineEye, HiOutlinePlus, HiOutlineXMark } from "react-icons/hi2";
 import { api } from "../../lib/api";
+import { brandColor } from "../../lib/theme";
 import DateFilter, { useDateFilter } from "../../components/DateFilter";
 import PageHeader, { PrimaryButton, RefreshButton, SearchBox } from "../../components/ui/PageHeader";
 import FinanceOnly from "./components/FinanceOnly";
@@ -9,7 +10,7 @@ import AccountSelect from "./components/AccountSelect";
 import VendorField from "./components/VendorField";
 import { cn, dmy, rp, thCls } from "./utils/format";
 
-const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 const lbl = "text-[11px] font-bold text-slate-500";
 const today = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 
@@ -67,7 +68,7 @@ function FakturForm({ onClose, onDone }) {
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 p-4">
           <button type="button" onClick={onClose} disabled={busy} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-500">Batal</button>
-          <button type="button" onClick={submit} disabled={busy} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60">{busy ? "Menyimpan..." : "Simpan"}</button>
+          <button type="button" onClick={submit} disabled={busy} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700 disabled:opacity-60">{busy ? "Menyimpan..." : "Simpan"}</button>
         </div>
       </div>
     </div>,
@@ -93,7 +94,7 @@ function SuratModal({ id, onClose }) {
     const rows = lines.map((l, i) => `<tr><td>${i + 1}</td><td>${esc(l.invoice_no)}</td><td>${esc(l.item_name || "-")}</td><td>${esc(dmy(l.invoice_date))}</td><td class="r">${rp(l.total)}</td><td class="r">${rp(l.discount)}</td><td class="r"><b>${rp(l.pay_amount)}</b></td></tr>`).join("");
     w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(v.voucher_no)}</title><style>
       body{font-family:Arial,sans-serif;color:#0f172a;margin:32px;font-size:12px} h1{font-size:18px;margin:0} .top{display:flex;justify-content:space-between;border-bottom:2px solid #0f172a;padding-bottom:12px;margin-bottom:16px}
-      .t{font-weight:700;letter-spacing:.08em;color:#0f766e;text-align:right} .g{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px;margin-bottom:16px} .k{font-size:9px;color:#94a3b8;text-transform:uppercase;letter-spacing:.08em}
+      .t{font-weight:700;letter-spacing:.08em;color:${brandColor(700)};text-align:right} .g{display:grid;grid-template-columns:1fr 1fr;gap:10px 24px;margin-bottom:16px} .k{font-size:9px;color:#94a3b8;text-transform:uppercase;letter-spacing:.08em}
       table{width:100%;border-collapse:collapse} th{background:#f1f5f9;text-align:left;font-size:10px;text-transform:uppercase;padding:6px} td{padding:6px;border-bottom:1px solid #e2e8f0} .r{text-align:right}
       .sum{text-align:right;margin-top:12px;font-size:14px} .sig{display:flex;gap:80px;margin-top:48px} .sig div{width:180px;border-top:1px solid #0f172a;padding-top:4px;font-size:11px}
     </style></head><body>
@@ -115,7 +116,7 @@ function SuratModal({ id, onClose }) {
         <div className="flex items-center justify-between border-b border-slate-100 p-5">
           <div><h3 className="text-base font-bold text-slate-800">Surat Faktur Pembelian</h3><p className="text-xs text-slate-400">{v?.voucher_no}</p></div>
           <div className="flex items-center gap-2">
-            <button type="button" disabled={!v} onClick={print} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">Cetak / Save PDF</button>
+            <button type="button" disabled={!v} onClick={print} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">Cetak / Save PDF</button>
             <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Tutup"><HiOutlineXMark className="h-5 w-5" /></button>
           </div>
         </div>
@@ -126,7 +127,7 @@ function SuratModal({ id, onClose }) {
             <div className="rounded-2xl border border-slate-200 p-6">
               <div className="flex justify-between border-b-2 border-slate-900 pb-3">
                 <div><p className="text-xl font-extrabold text-slate-900">PT WASCHEN ALORA INDONESIA</p><p className="text-sm text-slate-400">Alora Group Indonesia</p></div>
-                <div className="text-right"><p className="text-sm font-extrabold tracking-widest text-emerald-700">FAKTUR PEMBELIAN</p><p className="font-bold">{v.voucher_no}</p><p className="text-xs text-slate-400">{dmy(v.pay_date)}</p></div>
+                <div className="text-right"><p className="text-sm font-extrabold tracking-widest text-brand-700">FAKTUR PEMBELIAN</p><p className="font-bold">{v.voucher_no}</p><p className="text-xs text-slate-400">{dmy(v.pay_date)}</p></div>
               </div>
               <div className="mt-4 grid gap-3 text-xs sm:grid-cols-2">
                 <div><p className="text-[10px] font-bold uppercase text-slate-400">Pembayaran ke</p><p className="font-bold text-slate-800">{v.vendor_name}</p></div>
@@ -144,7 +145,7 @@ function SuratModal({ id, onClose }) {
                   </tbody>
                 </table>
               </div>
-              <p className="mt-3 text-right text-sm">Nilai pembayaran <b className="ml-2 text-lg text-emerald-700">Rp {rp(v.amount)}</b></p>
+              <p className="mt-3 text-right text-sm">Nilai pembayaran <b className="ml-2 text-lg text-brand-700">Rp {rp(v.amount)}</b></p>
               {v.note && <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-600">{v.note}</p>}
             </div>
           )}
@@ -166,7 +167,7 @@ export default function Faktur() {
   const [suratId, setSuratId] = useState(null);
   const [notice, setNotice] = useState("");
 
-  useEffect(() => { document.title = "Faktur Pembelian | HO Finance"; }, []);
+  useEffect(() => { document.title = "Faktur Pembelian | Alora Finance"; }, []);
   useEffect(() => { const t = setTimeout(() => setSearch(searchInput.trim()), 400); return () => clearTimeout(t); }, [searchInput]);
 
   const load = useCallback(async () => {
@@ -195,17 +196,19 @@ export default function Faktur() {
         <PageHeader
           title="Faktur Pembelian"
           subtitle="Pembayaran ke vendor atas faktur pembelian. Tersimpan di alfi dan dijurnal otomatis."
-          search={<SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari nama item..." />}
         >
           <PrimaryButton icon={HiOutlinePlus} onClick={() => setCreating(true)}>Buat Faktur</PrimaryButton>
           <RefreshButton onClick={load} spinning={loading} />
         </PageHeader>
 
-        <DateFilter f={date} />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari nama item..." />
+          <DateFilter f={date} />
+        </div>
 
         {notice && (
-          <p className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-700">{notice}
-            <button type="button" onClick={() => setNotice("")} className="text-emerald-500 hover:text-emerald-700">Tutup</button></p>
+          <p className="flex items-center justify-between rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-semibold text-brand-700">{notice}
+            <button type="button" onClick={() => setNotice("")} className="text-brand-500 hover:text-brand-700">Tutup</button></p>
         )}
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
 
@@ -215,9 +218,9 @@ export default function Faktur() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-100 bg-[#5b6f8a] text-white"><tr>
+                <thead className="border-b border-slate-100 bg-slate-50"><tr>
                   {["No. Faktur", "Tgl Faktur", "Total Faktur", "Terutang", "Bayar", "Diskon", "Pembayaran"].map((h, i) => (
-                    <th key={h} className={cn("px-3 py-2.5 text-center text-[11px] font-semibold", i === 0 && "text-left")}>{h}</th>
+                    <th key={h} className={cn(thCls, i === 0 ? "text-left" : "text-center")}>{h}</th>
                   ))}
                 </tr></thead>
                 <tbody className="divide-y divide-slate-100">
@@ -232,7 +235,7 @@ export default function Faktur() {
                       <td className="px-3 py-2.5 text-right tabular-nums text-slate-400">{n(r.outstanding) ? rp(r.outstanding) : "-"}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-slate-400">-</td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-slate-400">{n(r.discount) ? rp(r.discount) : "-"}</td>
-                      <td className="px-3 py-2.5 text-right font-bold tabular-nums text-emerald-700">{rp(r.pay_amount)}</td>
+                      <td className="px-3 py-2.5 text-right font-bold tabular-nums text-brand-700">{rp(r.pay_amount)}</td>
                     </tr>
                   ))}
                 </tbody>

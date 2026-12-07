@@ -75,7 +75,7 @@ function Section({ title, badge, open, onToggle, children }) {
   );
 }
 
-const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-emerald-500";
+const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-brand-500";
 
 export default function VendorFilterModal({ value, departments = [], companies = [], onApply, onClose }) {
   const [f, setF] = useState(value);
@@ -104,7 +104,7 @@ export default function VendorFilterModal({ value, departments = [], companies =
             <div className="space-y-1.5">
               {SORTS.map(([v, l]) => (
                 <label key={v} className="flex cursor-pointer items-center gap-2.5 text-xs text-slate-700">
-                  <input type="radio" name="vsort" checked={f.sort === v} onChange={() => set("sort", v)} className="h-4 w-4 accent-emerald-600" /> {l}
+                  <input type="radio" name="vsort" checked={f.sort === v} onChange={() => set("sort", v)} className="h-4 w-4 accent-brand-600" /> {l}
                 </label>
               ))}
             </div>
@@ -154,7 +154,7 @@ export default function VendorFilterModal({ value, departments = [], companies =
 
         <div className="grid grid-cols-2 gap-3 border-t border-slate-100 p-4">
           <button type="button" onClick={() => setF(defaultVendorFilter())} className="rounded-xl border border-slate-300 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50">Reset</button>
-          <button type="button" onClick={() => onApply(f)} className="rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700">Terapkan</button>
+          <button type="button" onClick={() => onApply(f)} className="rounded-xl bg-brand-600 py-2.5 text-xs font-bold text-white hover:bg-brand-700">Terapkan</button>
         </div>
       </div>
     </div>,

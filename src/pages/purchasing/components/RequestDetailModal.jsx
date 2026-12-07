@@ -158,7 +158,7 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
         <div className="space-y-5 overflow-auto p-5">
           {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
           {!d && !error && <p className="py-10 text-center text-xs text-slate-400">Memuat...</p>}
-          {d && !(canDecide || canPay || paidNoJournal) && notice && <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700">{notice}</p>}
+          {d && !(canDecide || canPay || paidNoJournal) && notice && <p className="rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs text-brand-700">{notice}</p>}
           {d && !(canDecide || canPay || paidNoJournal) && actionError && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{actionError}</p>}
 
           {pr && (
@@ -221,7 +221,7 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
                   <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Jurnal di alfi</p>
                   <ul className="space-y-1 text-xs">
                     {d.journals.map((j, i) => (
-                      <li key={i} className="text-slate-600"><span className="font-semibold text-emerald-700">{j.entry_no}</span> · Rp {rp(j.amount)}</li>
+                      <li key={i} className="text-slate-600"><span className="font-semibold text-brand-700">{j.entry_no}</span> · Rp {rp(j.amount)}</li>
                     ))}
                   </ul>
                 </div>
@@ -256,7 +256,7 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
                       const name = a.original_name || a.file_path;
                       return (
                         <li key={a.attachment_id} className="truncate text-slate-600">
-                          {url ? <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-emerald-700 hover:underline">{name}</a> : name}
+                          {url ? <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-brand-700 hover:underline">{name}</a> : name}
                         </li>
                       );
                     })}
@@ -269,13 +269,13 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
                     multiple
                     accept=".jpg,.jpeg,.png,.webp,.pdf"
                     onChange={(e) => setNewFiles(Array.from(e.target.files || []).slice(0, 10))}
-                    className="min-w-0 flex-1 text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-emerald-700"
+                    className="min-w-0 flex-1 text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-brand-700"
                   />
                   <button
                     type="button"
                     disabled={!newFiles.length || uploading}
                     onClick={uploadFiles}
-                    className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
+                    className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
                   >
                     <HiOutlineArrowUpTray className="h-4 w-4" /> {uploading ? "Mengunggah..." : "Unggah lampiran"}
                   </button>
@@ -301,7 +301,7 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
 
         {(canDecide || canPay || paidNoJournal || notice) && (
           <div className="border-t border-slate-100 bg-slate-50 p-4">
-            {notice && <p className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-700">{notice}</p>}
+            {notice && <p className="mb-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs text-brand-700">{notice}</p>}
             {actionError && <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{actionError}</p>}
             {(paidNoJournal || /belum dipetakan/i.test(`${notice} ${actionError}`)) && (
               <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
@@ -336,16 +336,16 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
                   {(canDecide || canPay) && (
                     <>
                       {canDecide ? (
-                        <button type="button" onClick={() => setConfirmApprove(true)} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700">1. Setujui</button>
+                        <button type="button" onClick={() => setConfirmApprove(true)} className="rounded-xl bg-success-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-success-700">1. Setujui</button>
                       ) : (
-                        <button type="button" disabled title="Sudah disetujui" className="cursor-default rounded-xl border border-emerald-600 bg-emerald-600 px-4 py-2 text-xs font-bold text-white">1. Disetujui ✓</button>
+                        <button type="button" disabled title="Sudah disetujui" className="cursor-default rounded-xl border border-success-600 bg-success-600 px-4 py-2 text-xs font-bold text-white">1. Disetujui ✓</button>
                       )}
                       <button
                         type="button"
                         disabled={!canPay}
                         title={canPay ? "Catat pembayaran" : "Setujui dulu sebelum membayar"}
                         onClick={() => setPaying(true)}
-                        className={canPay ? "rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700" : "cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-300"}
+                        className={canPay ? "rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700" : "cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-300"}
                       >
                         2. Bayar
                       </button>
@@ -384,7 +384,7 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
         onClose={() => { setConfirmApprove(false); if (hideMain) onClose(); }}
         onConfirm={() => (direct && autoMode ? approveThenPay() : act("approve"))}
         loading={busy}
-        tone="warning"
+        tone="success"
         title="Setujui pengajuan ini?"
         desc={`${pr?.pr_code || ""} akan masuk ke daftar menunggu pembayaran dan statusnya berubah di SuperApp juga.`}
         confirmLabel="Ya, setujui"

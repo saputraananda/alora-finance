@@ -13,7 +13,7 @@ export default function Pengajuan() {
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    document.title = "Pengajuan | HO Finance";
+    document.title = "Pengajuan | Alora Finance";
     api("/finance-ho/purchasing/me").then(setMe).catch(() => setMe(null));
   }, []);
 
@@ -32,9 +32,9 @@ export default function Pengajuan() {
         )}
 
         {notice && (
-          <p className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-700">
+          <p className="flex items-center justify-between rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-semibold text-brand-700">
             {notice}
-            <button type="button" onClick={() => setNotice("")} className="text-emerald-500 hover:text-emerald-700">Tutup</button>
+            <button type="button" onClick={() => setNotice("")} className="text-brand-500 hover:text-brand-700">Tutup</button>
           </p>
         )}
 

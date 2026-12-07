@@ -14,7 +14,7 @@ export default function Klasifikasi({ embedded = false }) {
   const [onlyEmpty, setOnlyEmpty] = useState(false);
 
   useEffect(() => {
-    if (!embedded) document.title = "Klasifikasi | HO Finance";
+    if (!embedded) document.title = "Klasifikasi | Alora Finance";
   }, [embedded]);
 
   const load = useCallback(async () => {
@@ -71,7 +71,7 @@ export default function Klasifikasi({ embedded = false }) {
         {rows && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
             <p className="flex items-center gap-2 text-xs font-semibold text-slate-600">
-              <HiOutlineCheckCircle className={cn("h-5 w-5", mapped === active.length ? "text-emerald-600" : "text-slate-300")} />
+              <HiOutlineCheckCircle className={cn("h-5 w-5", mapped === active.length ? "text-success-600" : "text-slate-300")} />
               {mapped} dari {active.length} klasifikasi aktif sudah dipetakan
             </p>
             <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
@@ -101,7 +101,7 @@ export default function Klasifikasi({ embedded = false }) {
                     <td className="px-3 py-2 font-semibold text-slate-700">{r.classification_name}</td>
                     <td className="px-3 py-2 text-right tabular-nums text-slate-500">{rp(r.usage_count)}×</td>
                     <td className="px-3 py-2">
-                      <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", r.is_active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500")}>
+                      <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", r.is_active ? "bg-brand-50 text-brand-700" : "bg-slate-100 text-slate-500")}>
                         {r.is_active ? "Aktif" : "Nonaktif"}
                       </span>
                     </td>

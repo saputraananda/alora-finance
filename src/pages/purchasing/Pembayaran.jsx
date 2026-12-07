@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { HiOutlineCreditCard } from "react-icons/hi2";
 import { api } from "../../lib/api";
-import PageHeader, { FilterButton, RefreshButton, SearchBox, SegmentedTabs } from "../../components/ui/PageHeader";
+import PageHeader, { FilterButton, RefreshButton, SearchBox } from "../../components/ui/PageHeader";
 import FinanceOnly from "./components/FinanceOnly";
 import RequestDetailModal from "./components/RequestDetailModal";
 import VendorFilterModal, { defaultVendorFilter, sortVendor, vendorActiveCount, vendorPeriodLabel, vendorRange } from "./components/VendorFilterModal";
-import { cn, dmy, rp } from "./utils/format";
+import { cn, dmy, rp, thCls } from "./utils/format";
 
 const todayStr = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 const dayDiff = (a, b) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000);
@@ -34,7 +34,7 @@ export default function Pembayaran() {
   const [openId, setOpenId] = useState(null);
 
   useEffect(() => {
-    document.title = "Pembayaran Vendor | HO Finance";
+    document.title = "Pembayaran Vendor | Alora Finance";
     api("/finance-ho/purchasing/departments").then((r) => setDepartments(r.data)).catch(() => {});
     api("/finance-ho/purchasing/companies").then((r) => setCompanies(r.data)).catch(() => {});
   }, []);
@@ -79,83 +79,95 @@ export default function Pembayaran() {
           <VendorFilterModal value={filter} departments={departments} companies={companies} onClose={() => setFilterOpen(false)} onApply={(f) => { setFilter(f); setFilterOpen(false); }} />
         )}
 
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 flex-1">
-            <PageHeader
-              title="Pembayaran Vendor"
-              subtitle={`${deptName || "Semua Departemen"} · ${vendorPeriodLabel(filter)} · Klik pengajuan untuk melihat detail`}
-              search={<SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari kode PR, barang, atau pengaju..." />}
-            >
-              <FilterButton count={vendorActiveCount(filter)} onClick={() => setFilterOpen(true)} />
-              <RefreshButton onClick={load} spinning={loading} />
-            </PageHeader>
-          </div>
-          {s && (
-            <div className="flex items-center gap-6 pt-1">
-              <Sum label="Total target" value={s.target} />
-              <Sum label="Sudah bayar" value={s.paid} tone="text-emerald-700" />
-              <Sum label="Sisa" value={s.sisa} tone="text-rose-600" />
-            </div>
-          )}
-        </div>
+        <PageHeader
+          title="Pembayaran Vendor"
+          subtitle={`${deptName || "Semua Departemen"} · ${vendorPeriodLabel(filter)} · Klik baris untuk melihat detail pengajuan`}
+        >
+          <FilterButton count={vendorActiveCount(filter)} onClick={() => setFilterOpen(true)} />
+          <RefreshButton onClick={load} spinning={loading} />
+        </PageHeader>
 
-        <SegmentedTabs
-          label="Status pelunasan"
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { id: "unpaid", label: `Belum Lunas (${s?.count_unpaid ?? 0})` },
-            { id: "paid", label: `Lunas (${s?.count_paid ?? 0})` },
-            { id: "all", label: `Semua (${s?.count_all ?? 0})` },
-          ]}
-        />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari kode PR, barang, atau pengaju..." />
+          <div className="flex gap-1.5">
+            {[["unpaid", `Belum Lunas (${s?.count_unpaid ?? 0})`], ["paid", `Lunas (${s?.count_paid ?? 0})`], ["all", `Semua (${s?.count_all ?? 0})`]].map(([k, l]) => (
+              <button key={k} type="button" onClick={() => setTab(k)}
+                className={cn("rounded-xl px-3.5 py-1.5 text-xs font-bold transition", tab === k ? "bg-brand-600 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-600 hover:border-brand-400")}>{l}</button>
+            ))}
+          </div>
+        </div>
 
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
 
-        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
+        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-lg shadow-slate-300/40">
           {loading && !data ? (
-            <p className="py-14 text-center text-xs text-slate-400">Memuat...</p>
+            <div className="flex items-center justify-center py-16">
+              <div className="h-7 w-7 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
+            </div>
           ) : rows.length === 0 ? (
-            <p className="py-14 text-center text-xs text-slate-400">Tidak ada pengajuan kredit pada filter ini.</p>
+            <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+              <HiOutlineCreditCard className="h-10 w-10 text-slate-300" />
+              <p className="text-sm text-slate-400">Tidak ada pengajuan kredit pada filter ini.</p>
+            </div>
           ) : (
-            <div className="divide-y divide-slate-100">
-              {rows.map((r) => {
-                const pct = r.amount > 0 ? Math.min(100, Math.round((r.total_paid / r.amount) * 100)) : 0;
-                const jt = r.jatuh_tempo ? String(r.jatuh_tempo).slice(0, 10) : "";
-                const late = !r.is_lunas && jt && jt < today;
-                const left = jt ? dayDiff(jt, today) : null;
-                return (
-                  <div key={r.pr_id} onClick={() => setOpenId(r.pr_id)} className="cursor-pointer px-5 py-4 hover:bg-slate-50/60">
-                    <div className="flex items-start gap-3">
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><HiOutlineCreditCard className="h-5 w-5" /></span>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <p className="text-sm font-extrabold text-slate-900">{r.nama_barang}</p>
-                          <span className={cn("rounded-full border px-3 py-0.5 text-[11px] font-bold", r.is_lunas ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-700")}>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-slate-100 bg-slate-50">
+                  <tr>
+                    <th className={thCls}>Kode</th>
+                    <th className={thCls}>Pengaju</th>
+                    <th className={thCls}>Barang / keperluan</th>
+                    <th className={thCls}>Jatuh tempo</th>
+                    <th className={cn(thCls, "text-right")}>Target</th>
+                    <th className={cn(thCls, "text-right")}>Sudah bayar</th>
+                    <th className={cn(thCls, "text-right")}>Sisa</th>
+                    <th className={thCls}>Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {rows.map((r) => {
+                    const jt = r.jatuh_tempo ? String(r.jatuh_tempo).slice(0, 10) : "";
+                    const late = !r.is_lunas && jt && jt < today;
+                    const left = jt ? dayDiff(jt, today) : null;
+                    return (
+                      <tr key={r.pr_id} onClick={() => setOpenId(r.pr_id)} className="cursor-pointer hover:bg-slate-50/70">
+                        <td className="whitespace-nowrap px-3 py-2.5 font-semibold text-slate-700">{r.pr_code}</td>
+                        <td className="px-3 py-2.5 text-slate-600">
+                          <p className="max-w-[160px] truncate">{r.pengaju_name || "-"}</p>
+                          <p className="max-w-[160px] truncate text-[10px] text-slate-400">{r.department_name || ""}</p>
+                        </td>
+                        <td className="max-w-[240px] truncate px-3 py-2.5 text-slate-700" title={r.nama_barang}>{r.nama_barang}</td>
+                        <td className="whitespace-nowrap px-3 py-2.5">
+                          <p className={cn("tabular-nums", late ? "font-semibold text-rose-600" : "text-slate-500")}>{jt ? dmy(jt) : "-"}</p>
+                          <p className="text-[10px] text-slate-400">
+                            {r.termin_value ? `${r.termin_value} ${r.termin_unit}` : ""}
+                            {!r.is_lunas && left != null ? `${r.termin_value ? " · " : ""}${late ? `lewat ${-left} hari` : `${left} hari lagi`}` : ""}
+                          </p>
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums">Rp {rp(r.amount)}</td>
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums text-success-700">Rp {rp(r.total_paid)}</td>
+                        <td className="whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums text-rose-600">Rp {rp(r.sisa)}</td>
+                        <td className="px-3 py-2.5">
+                          <span className={cn("inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[10px] font-bold", r.is_lunas ? "border-success-200 bg-success-50 text-success-700" : "border-amber-200 bg-amber-50 text-amber-700")}>
                             {r.is_lunas ? "Lunas" : "Belum Terbayar"}
                           </span>
-                        </div>
-                        <p className="mt-0.5 text-xs text-slate-500"><b className="text-slate-700">{r.pr_code}</b> · {r.pengaju_name || "-"}{r.department_name ? ` · ${r.department_name}` : ""}</p>
-                        <p className="mt-0.5 text-[11px] text-slate-400">
-                          Jatuh tempo: <b className={cn(late ? "text-rose-600" : "text-slate-500")}>{jt ? dmy(jt) : "-"}</b>
-                          {r.termin_value ? ` (${r.termin_value} ${r.termin_unit})` : ""}
-                          {!r.is_lunas && left != null ? (late ? ` · lewat ${-left} hari` : ` · ${left} hari lagi`) : ""}
-                        </p>
-                        <div className="mt-3 grid grid-cols-3 gap-4 text-xs">
-                          <div><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Target</p><p className="font-bold tabular-nums text-slate-800">Rp {rp(r.amount)}</p></div>
-                          <div><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Sudah bayar</p><p className="font-bold tabular-nums text-emerald-700">Rp {rp(r.total_paid)}</p></div>
-                          <div><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Sisa</p><p className="font-bold tabular-nums text-rose-600">Rp {rp(r.sisa)}</p></div>
-                        </div>
-                        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} /></div>
-                        <button type="button" onClick={(e) => { e.stopPropagation(); setOpenId(r.pr_id); }} className="mt-3 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-emerald-400 hover:text-emerald-700">Detail PR</button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
+
+        {s && (
+          <div className="ml-auto grid w-full max-w-xl grid-cols-3 divide-x divide-slate-200 rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="px-4 py-2.5"><Sum label="Total target" value={s.target} /></div>
+            <div className="px-4 py-2.5"><Sum label="Sudah bayar" value={s.paid} tone="text-success-700" /></div>
+            <div className="px-4 py-2.5"><Sum label="Sisa" value={s.sisa} tone="text-rose-600" /></div>
+          </div>
+        )}
       </div>
     </FinanceOnly>
   );

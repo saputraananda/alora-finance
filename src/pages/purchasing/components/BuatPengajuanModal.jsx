@@ -8,7 +8,7 @@ import MultiSelect from "./MultiSelect";
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 const inputCls =
-  "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+  "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 const lbl = "text-[11px] font-bold text-slate-500";
 
 const todayWib = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
@@ -179,7 +179,7 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
                   </label>
                   <label className={lbl}>Estimasi Harga Satuan (Rp)
                     <input inputMode="numeric" value={f.harga ? rp(Number(digits(f.harga))) : ""} onChange={(e) => setF((p) => ({ ...p, harga: digits(e.target.value) }))} className={cn(inputCls, "mt-1 tabular-nums")} placeholder="0" />
-                    {harga > 0 && qty > 1 && <span className="mt-1 block text-[11px] font-semibold text-emerald-700">Estimasi Total: Rp {rp(harga * qty)} ({qty} × {rp(harga)})</span>}
+                    {harga > 0 && qty > 1 && <span className="mt-1 block text-[11px] font-semibold text-brand-700">Estimasi Total: Rp {rp(harga * qty)} ({qty} × {rp(harga)})</span>}
                   </label>
                   <label className={lbl}>Jumlah / Qty
                     <input type="number" min="0" step="0.01" value={f.qty} onChange={set("qty")} className={cn(inputCls, "mt-1")} />
@@ -210,7 +210,7 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
                   <div className="flex flex-wrap gap-4">
                     {[["", "Belum ada"], ["vendor", "Vendor"], ["link", "Link"], ["offline", "Offline"]].map(([v, text]) => (
                       <label key={v || "none"} className="flex cursor-pointer items-center gap-1.5 text-xs text-slate-700">
-                        <input type="radio" name="vendor_mode" checked={f.vendor_mode === v} onChange={() => setF((p) => ({ ...p, vendor_mode: v, vendor: "", vendor_id: "", offline_desc: "" }))} className="accent-emerald-600" />
+                        <input type="radio" name="vendor_mode" checked={f.vendor_mode === v} onChange={() => setF((p) => ({ ...p, vendor_mode: v, vendor: "", vendor_id: "", offline_desc: "" }))} className="accent-brand-600" />
                         {text}
                       </label>
                     ))}
@@ -250,7 +250,7 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
                   multiple
                   accept=".jpg,.jpeg,.png,.webp,.pdf"
                   onChange={(e) => setFiles(Array.from(e.target.files || []).slice(0, 10))}
-                  className="mt-1 block w-full rounded-lg border border-slate-200 bg-white p-1.5 text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-emerald-700"
+                  className="mt-1 block w-full rounded-lg border border-slate-200 bg-white p-1.5 text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-brand-700"
                 />
               </label>
             </>
@@ -261,7 +261,7 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
 
         <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 p-4">
           <button type="button" onClick={onClose} disabled={busy} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-500">Batal</button>
-          <button type="button" onClick={submit} disabled={busy || !opt} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60">
+          <button type="button" onClick={submit} disabled={busy || !opt} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700 disabled:opacity-60">
             {busy ? "Menyimpan..." : "Ajukan"}
           </button>
         </div>

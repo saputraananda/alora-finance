@@ -26,7 +26,7 @@ export default function Kredit() {
   const [openId, setOpenId] = useState(null);
 
   useEffect(() => {
-    document.title = "Kredit & Cicilan | HO Finance";
+    document.title = "Kredit & Cicilan | Alora Finance";
   }, []);
 
   const load = useCallback(async () => {
@@ -117,7 +117,7 @@ export default function Kredit() {
                         <td className="px-3 py-2 text-right tabular-nums text-slate-500">{rp(r.total_paid)}</td>
                         <td className="px-3 py-2 text-right font-semibold tabular-nums">{rp(r.sisa)}</td>
                         <td className="px-3 py-2">
-                          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", r.is_lunas ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700")}>
+                          <span className={cn("rounded-full border px-2.5 py-0.5 text-[10px] font-bold", r.is_lunas ? "border-success-200 bg-success-50 text-success-700" : "border-amber-200 bg-amber-50 text-amber-700")}>
                             {r.is_lunas ? "Lunas" : "Belum lunas"}
                           </span>
                         </td>

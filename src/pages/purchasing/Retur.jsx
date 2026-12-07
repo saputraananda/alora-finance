@@ -8,7 +8,7 @@ import FinanceOnly from "./components/FinanceOnly";
 import VendorField from "./components/VendorField";
 import { cn, dmy, thCls } from "./utils/format";
 
-const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 const lbl = "text-[11px] font-bold text-slate-500";
 const blank = { vendor: { vendor_id: null, vendor_name: "" }, qty: "", item_name: "", reason: "", pr_code: "", pr_date: "", po_no: "", po_date: "" };
 
@@ -67,7 +67,7 @@ function ReturForm({ onClose, onDone }) {
             {hits.length > 0 && (
               <div className="absolute left-0 right-0 top-full z-10 mt-1 max-h-56 overflow-auto rounded-xl border border-slate-200 bg-white shadow-xl">
                 {hits.map((p) => (
-                  <button key={p.pr_id} type="button" onClick={() => pick(p)} className="block w-full px-3 py-2 text-left text-xs hover:bg-emerald-50">
+                  <button key={p.pr_id} type="button" onClick={() => pick(p)} className="block w-full px-3 py-2 text-left text-xs hover:bg-brand-50">
                     <b className="text-slate-700">{p.pr_code}</b> · {p.nama_barang} <span className="text-slate-400">· {dmy(p.pr_date)}{p.vendor_name ? ` · ${p.vendor_name}` : ""}</span>
                   </button>
                 ))}
@@ -90,7 +90,7 @@ function ReturForm({ onClose, onDone }) {
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 p-4">
           <button type="button" onClick={onClose} disabled={busy} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-500">Batal</button>
-          <button type="button" onClick={submit} disabled={busy} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60">{busy ? "Menyimpan..." : "Simpan"}</button>
+          <button type="button" onClick={submit} disabled={busy} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700 disabled:opacity-60">{busy ? "Menyimpan..." : "Simpan"}</button>
         </div>
       </div>
     </div>,
@@ -108,7 +108,7 @@ export default function Retur() {
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState("");
 
-  useEffect(() => { document.title = "Retur Pembelian | HO Finance"; }, []);
+  useEffect(() => { document.title = "Retur Pembelian | Alora Finance"; }, []);
   useEffect(() => { const t = setTimeout(() => setSearch(searchInput.trim()), 400); return () => clearTimeout(t); }, [searchInput]);
 
   const load = useCallback(async () => {
@@ -136,17 +136,19 @@ export default function Retur() {
         <PageHeader
           title="Retur Pembelian"
           subtitle="Retur barang ke vendor. PO diisi Finance setelah menerima PR."
-          search={<SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari item, vendor, no PR, atau no PO..." />}
         >
           <PrimaryButton icon={HiOutlinePlus} onClick={() => setCreating(true)}>Buat Retur</PrimaryButton>
           <RefreshButton onClick={load} spinning={loading} />
         </PageHeader>
 
-        <DateFilter f={date} />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari item, vendor, no PR, atau no PO..." />
+          <DateFilter f={date} />
+        </div>
 
         {notice && (
-          <p className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-700">{notice}
-            <button type="button" onClick={() => setNotice("")} className="text-emerald-500 hover:text-emerald-700">Tutup</button></p>
+          <p className="flex items-center justify-between rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-semibold text-brand-700">{notice}
+            <button type="button" onClick={() => setNotice("")} className="text-brand-500 hover:text-brand-700">Tutup</button></p>
         )}
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
 

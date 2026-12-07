@@ -97,7 +97,7 @@ export default function AccountSelect({ accounts, value, onChange, placeholder =
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          "flex w-full items-center justify-between gap-2 rounded-lg border bg-white px-2.5 py-1.5 text-left text-xs outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10",
+          "flex w-full items-center justify-between gap-2 rounded-lg border bg-white px-2.5 py-1.5 text-left text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10",
           invalid ? "border-rose-300" : "border-slate-200"
         )}
       >
@@ -107,7 +107,7 @@ export default function AccountSelect({ accounts, value, onChange, placeholder =
       {open && pos && createPortal(
         <div ref={panelRef} style={{ position: "fixed", left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom }} className="z-[10050] rounded-xl border border-slate-200 bg-white shadow-xl">
           <div className="border-b border-slate-100 p-2">
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari kode atau nama akun…" className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-emerald-500" />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari kode atau nama akun…" className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-brand-500" />
           </div>
           <div role="listbox" style={{ maxHeight: Math.max(120, pos.maxH - 56) }} className="overflow-auto p-1">
             {!visible.length && <p className="px-3 py-2 text-xs text-slate-400">Akun tidak ditemukan.</p>}
@@ -122,9 +122,9 @@ export default function AccountSelect({ accounts, value, onChange, placeholder =
                   aria-selected={String(r.id) === String(value)}
                   onClick={() => { onChange(String(r.id)); setOpen(false); setQ(""); }}
                   className={cn(
-                    "block w-full truncate rounded-lg py-1.5 pr-2.5 text-left text-xs hover:bg-emerald-50",
+                    "block w-full truncate rounded-lg py-1.5 pr-2.5 text-left text-xs hover:bg-brand-50",
                     r.depth ? "pl-6" : "pl-2.5",
-                    String(r.id) === String(value) ? "bg-emerald-50 font-bold text-emerald-700" : "text-slate-700",
+                    String(r.id) === String(value) ? "bg-brand-50 font-bold text-brand-700" : "text-slate-700",
                     r.depth === 0 && accounts.some((x) => Number(x.parent_id) === Number(r.id)) && "font-semibold"
                   )}
                 >

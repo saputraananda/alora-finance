@@ -81,7 +81,7 @@ export default function MultiAccountSelect({ accounts, value, onChange, total = 
         aria-label={ariaLabel}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left text-xs outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10"
+        className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
       >
         <span className={cn("truncate", !value.length && "text-slate-400")}>{label}</span>
         <HiOutlineChevronDown className={cn("h-4 w-4 shrink-0 text-slate-400 transition", open && "rotate-180")} />
@@ -98,12 +98,12 @@ export default function MultiAccountSelect({ accounts, value, onChange, total = 
                 value={v.nominal}
                 onChange={(e) => setNominal(v.id, e.target.value)}
                 placeholder="Nominal"
-                className="w-28 rounded-md border border-slate-200 bg-white px-2 py-1 text-right text-xs outline-none focus:border-emerald-500"
+                className="w-28 rounded-md border border-slate-200 bg-white px-2 py-1 text-right text-xs outline-none focus:border-brand-500"
               />
               <button type="button" onClick={() => toggle(v.id)} className="text-slate-400 hover:text-rose-500" aria-label="Hapus akun"><HiOutlineXMark className="h-4 w-4" /></button>
             </div>
           ))}
-          <p className={cn("text-[11px] font-semibold", total && Math.round(sum) === Math.round(total) ? "text-emerald-700" : "text-amber-600")}>
+          <p className={cn("text-[11px] font-semibold", total && Math.round(sum) === Math.round(total) ? "text-brand-700" : "text-amber-600")}>
             Total Rp {rp(sum)} dari Rp {rp(total)}
           </p>
         </div>
@@ -112,7 +112,7 @@ export default function MultiAccountSelect({ accounts, value, onChange, total = 
       {open && pos && createPortal(
         <div ref={panelRef} style={{ position: "fixed", left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom }} className="z-[10050] rounded-xl border border-slate-200 bg-white shadow-xl">
           <div className="border-b border-slate-100 p-2">
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari kode atau nama akun…" className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-emerald-500" />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari kode atau nama akun…" className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-brand-500" />
           </div>
           <div role="listbox" aria-multiselectable="true" style={{ maxHeight: Math.max(120, pos.maxH - 56) }} className="overflow-auto p-1">
             {!visible.length && <p className="px-3 py-2 text-xs text-slate-400">Akun tidak ditemukan.</p>}
@@ -120,15 +120,15 @@ export default function MultiAccountSelect({ accounts, value, onChange, total = 
               r.kind === "header" ? (
                 <p key={r.id} className="mt-1 px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">{r.code} · {r.name}</p>
               ) : (
-                <label key={r.id} className={cn("flex cursor-pointer items-center gap-2 truncate rounded-lg py-1.5 pr-2.5 text-xs hover:bg-emerald-50", r.depth ? "pl-6" : "pl-2.5", picked(r.id) ? "bg-emerald-50 font-bold text-emerald-700" : "text-slate-700")}>
-                  <input type="checkbox" checked={picked(r.id)} onChange={() => toggle(r.id)} className="h-3.5 w-3.5 accent-emerald-600" />
+                <label key={r.id} className={cn("flex cursor-pointer items-center gap-2 truncate rounded-lg py-1.5 pr-2.5 text-xs hover:bg-brand-50", r.depth ? "pl-6" : "pl-2.5", picked(r.id) ? "bg-brand-50 font-bold text-brand-700" : "text-slate-700")}>
+                  <input type="checkbox" checked={picked(r.id)} onChange={() => toggle(r.id)} className="h-3.5 w-3.5 accent-brand-600" />
                   <span className="truncate"><span className="tabular-nums text-slate-400">{r.code}</span> · {r.name}</span>
                 </label>
               )
             )}
           </div>
           <div className="flex justify-end border-t border-slate-100 p-1.5">
-            <button type="button" onClick={() => { setOpen(false); setQ(""); }} className="rounded-lg bg-emerald-600 px-3 py-1 text-[11px] font-bold text-white">Selesai</button>
+            <button type="button" onClick={() => { setOpen(false); setQ(""); }} className="rounded-lg bg-brand-600 px-3 py-1 text-[11px] font-bold text-white">Selesai</button>
           </div>
         </div>,
         document.body

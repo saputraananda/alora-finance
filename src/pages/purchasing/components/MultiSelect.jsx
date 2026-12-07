@@ -59,7 +59,7 @@ export default function MultiSelect({ options, value, onChange, placeholder = "P
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left text-xs outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10"
+        className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-left text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
       >
         <span className={cn("truncate", !chosen.length && "text-slate-400")} title={chosen.length ? text : undefined}>{text}</span>
         <HiOutlineChevronDown className={cn("h-4 w-4 shrink-0 text-slate-400 transition", open && "rotate-180")} />
@@ -67,15 +67,15 @@ export default function MultiSelect({ options, value, onChange, placeholder = "P
       {open && pos && createPortal(
         <div ref={panelRef} style={{ position: "fixed", left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom }} className="z-[10050] rounded-xl border border-slate-200 bg-white shadow-xl">
           <div className="border-b border-slate-100 p-2">
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={searchPlaceholder} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-emerald-500" />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={searchPlaceholder} className="w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-brand-500" />
           </div>
           <div role="listbox" aria-multiselectable="true" style={{ maxHeight: Math.max(120, pos.maxH - 56) }} className="overflow-auto p-1">
             {!visible.length && <p className="px-3 py-2 text-xs text-slate-400">Tidak ditemukan.</p>}
             {visible.map((o) => {
               const on = value.includes(String(o.value));
               return (
-                <label key={o.value} role="option" aria-selected={on} className={cn("flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs hover:bg-emerald-50", on ? "font-semibold text-emerald-700" : "text-slate-700")}>
-                  <input type="checkbox" checked={on} onChange={() => toggle(o.value)} className="accent-emerald-600" />
+                <label key={o.value} role="option" aria-selected={on} className={cn("flex cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs hover:bg-brand-50", on ? "font-semibold text-brand-700" : "text-slate-700")}>
+                  <input type="checkbox" checked={on} onChange={() => toggle(o.value)} className="accent-brand-600" />
                   <span className="truncate">{o.label}</span>
                 </label>
               );

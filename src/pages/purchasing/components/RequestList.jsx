@@ -100,12 +100,15 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
   const aksi = (r) => {
     const st = Number(r.status);
     const decideAt = r.type === "reimburse" ? 2 : 4;
-    const act = "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100";
-    const done = "border-emerald-600 bg-emerald-600 text-white";
+    const act = "border-brand-300 bg-brand-50 text-brand-700 hover:bg-brand-100";
+    const done = "border-brand-600 bg-brand-600 text-white";
+    // Ikon Setujui hijau (arti sukses), ikon Bayar mengikuti warna tema
+    const actOk = "border-success-300 bg-success-50 text-success-700 hover:bg-success-100";
+    const doneOk = "border-success-600 bg-success-600 text-white";
     const off = "border-slate-200 bg-slate-50 text-slate-300";
     const approve =
-      st === decideAt ? { title: "Setujui", cls: act, Icon: HiOutlineCheck, active: true }
-        : st >= 5 && st !== 9 ? { title: "Sudah disetujui", cls: done, Icon: HiOutlineCheck, active: false }
+      st === decideAt ? { title: "Setujui", cls: actOk, Icon: HiOutlineCheck, active: true }
+        : st >= 5 && st !== 9 ? { title: "Sudah disetujui", cls: doneOk, Icon: HiOutlineCheck, active: false }
         : st === 9 ? { title: "Ditolak", cls: "border-rose-300 bg-rose-50 text-rose-600", Icon: HiOutlineXMark, active: false }
         : { title: "Belum sampai tahap persetujuan Finance", cls: off, Icon: HiOutlineCheck, active: false };
     const pay =
@@ -114,6 +117,10 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
         : { title: st === 9 ? "Ditolak, tidak bisa dibayar" : "Belum bisa dibayar (menunggu persetujuan)", cls: off, Icon: HiOutlineArrowUpTray, active: false };
     return [{ key: "a", ...approve }, { key: "p", ...pay }];
   };
+
+  const dateDefault = isAll ? "cutoff" : "all";
+  const activeFilters = [type, status, company, method, dept].filter(Boolean).length + (date.mode !== dateDefault ? 1 : 0);
+  const resetAll = () => { setType(""); setStatus(""); setCompany(""); setMethod(""); setDept(""); date.setMode(dateDefault); setPage(1); };
 
   const rows = data?.data || [];
   const total = data?.total || 0;
@@ -127,37 +134,38 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
     <div className="space-y-4">
       {openId && <RequestDetailModal direct={openDirect} id={openId} onClose={() => { setOpenId(null); setOpenDirect(false); }} onChanged={() => load()} />}
 
-      <PageHeader crumb="Pembelian" {...headerProps} search={<SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari nama barang, kode, atau nama pengaju..." />}>
-        <FieldSelect value={type} onChange={reset(setType)} title="Tipe">
-          <option value="">Semua Tipe</option>
-          <option value="pengajuan">Pengajuan</option>
-          <option value="reimburse">Reimburse</option>
-        </FieldSelect>
-        {isAll && !isFaktur && (
-          <FieldSelect value={status} onChange={reset(setStatus)} title="Status">
-            <option value="">Semua Status</option>
-            {Object.entries(STATUS_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+      <PageHeader crumb="Pembelian" {...headerProps} search={isFaktur ? undefined : <SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari nama barang, kode, atau nama pengaju..." />}>
+        <MoreFilters drawer count={activeFilters} onReset={resetAll}>
+          <DateFilter f={date} />
+          <FieldSelect label="Tipe" value={type} onChange={reset(setType)}>
+            <option value="">Semua Tipe</option>
+            <option value="pengajuan">Pengajuan</option>
+            <option value="reimburse">Reimburse</option>
           </FieldSelect>
-        )}
-        <FieldSelect value={company} onChange={reset(setCompany)} title="Kategori">
-          <option value="">Semua Kategori</option>
-          {companies.map((c) => <option key={c.company_id} value={c.company_id}>{c.company_name}</option>)}
-        </FieldSelect>
-        {isAll && (
-          <FieldSelect value={method} onChange={reset(setMethod)} title="Metode">
-            <option value="">Semua Metode</option>
-            <option value="cash">Cash</option>
-            <option value="kredit">Kredit</option>
+          {isAll && !isFaktur && (
+            <FieldSelect label="Status" value={status} onChange={reset(setStatus)}>
+              <option value="">Semua Status</option>
+              {Object.entries(STATUS_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+            </FieldSelect>
+          )}
+          <FieldSelect label="Kategori" value={company} onChange={reset(setCompany)}>
+            <option value="">Semua Kategori</option>
+            {companies.map((c) => <option key={c.company_id} value={c.company_id}>{c.company_name}</option>)}
           </FieldSelect>
-        )}
-        {isAll && (
-          <MoreFilters count={dept ? 1 : 0} onReset={() => reset(setDept)("")}>
+          {isAll && (
+            <FieldSelect label="Metode" value={method} onChange={reset(setMethod)}>
+              <option value="">Semua Metode</option>
+              <option value="cash">Cash</option>
+              <option value="kredit">Kredit</option>
+            </FieldSelect>
+          )}
+          {isAll && (
             <FieldSelect label="Departemen" value={dept} onChange={reset(setDept)}>
               <option value="">Semua Departemen</option>
               {departments.map((d) => <option key={d.department_id} value={d.department_id}>{d.department_name}</option>)}
             </FieldSelect>
-          </MoreFilters>
-        )}
+          )}
+        </MoreFilters>
         {headerAction}
         <RefreshButton onClick={() => load()} spinning={loading} />
       </PageHeader>
@@ -165,14 +173,15 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
 
       {extra}
 
-      <DateFilter f={date} />
-
       {isFaktur && (
-        <div className="flex gap-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+         <SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari nama barang, kode, atau nama pengaju..." />
+         <div className="flex gap-1.5">
           {[["", "Semua"], ["disetujui", "Disetujui"], ["ditolak", "Ditolak"]].map(([k, l]) => (
             <button key={k} type="button" onClick={() => { setDecision(k); setPage(1); }}
-              className={cn("rounded-xl px-3.5 py-1.5 text-xs font-bold transition", decision === k ? "bg-emerald-600 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-600 hover:border-emerald-400")}>{l}</button>
+              className={cn("rounded-xl px-3.5 py-1.5 text-xs font-bold transition", decision === k ? "bg-brand-600 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-600 hover:border-brand-400")}>{l}</button>
           ))}
+         </div>
         </div>
       )}
 
@@ -181,7 +190,7 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-lg shadow-slate-300/40">
         {loading && !data ? (
           <div className="flex items-center justify-center py-16">
-            <div className="h-7 w-7 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
+            <div className="h-7 w-7 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
           </div>
         ) : rows.length === 0 ? (
           <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
@@ -238,7 +247,7 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
                                 onClick={(e) => { e.stopPropagation(); setOpenDirect(true); setOpenId(r.pr_id); }}
                                 className={cn("inline-flex h-8 w-8 items-center justify-center rounded-lg border transition", x.cls, !x.active && "cursor-default")}
                               >
-                                <x.Icon className="h-4 w-4" />
+                                <x.Icon className={x.Icon === HiOutlineCheck ? "h-3.5 w-3.5" : "h-4 w-4"} />
                               </button>
                             ))}
                           </div>
@@ -268,7 +277,7 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
                     setLimit(v === "all" ? "all" : Number(v));
                     setPage(1);
                   }}
-                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30"
+                  className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/30"
                 >
                   <option value={10}>10</option>
                   <option value={25}>25</option>
