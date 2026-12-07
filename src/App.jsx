@@ -2,7 +2,9 @@ import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.jsx';
 import Login from './pages/auth/login.jsx';
-import { ProtectedRoute, GuestRoute } from './components/RouteGuards.jsx';
+import { ProtectedRoute, GuestRoute, BusinessGate } from './components/RouteGuards.jsx';
+import PilihBisnis from './pages/business/PilihBisnis';
+import CleanoxSoon from './pages/business/CleanoxSoon';
 import FinanceLayout from './components/FinanceLayout.jsx';
 import DashboardFinance from './pages/dashboard';
 import Rekonsiliasi from './pages/rekonsiliasi';
@@ -22,8 +24,11 @@ import Pembayaran from './pages/purchasing/Pembayaran';
 import Faktur from './pages/purchasing/Faktur';
 import Retur from './pages/purchasing/Retur';
 import PettyCash from './pages/petty-cash';
+import DashboardInventory from './pages/inventory/DashboardInventory';
+import ManajemenInventory from './pages/inventory/ManajemenInventory';
+import StoreRequest from './pages/inventory/StoreRequest';
 
-// Halaman HO Finance. Path RELATIF terhadap "/finance-ho/*": dirender oleh FinanceLayout sebagai tab
+// Halaman Alora Finance. Path RELATIF terhadap "/finance-ho/*": dirender oleh FinanceLayout sebagai tab
 // (tiap tab membawa alamatnya sendiri), sehingga halaman yang tidak aktif tetap hidup di belakang layar.
 const FINANCE_ROUTES = [
   { path: 'dashboard', element: <DashboardFinance /> },
@@ -40,6 +45,9 @@ const FINANCE_ROUTES = [
   { path: 'pembelian/retur', element: <Retur /> },
   { path: 'pembelian/kredit', element: <Navigate to="/finance-ho/pembelian/pembayaran" replace /> },
   { path: 'petty-cash', element: <PettyCash /> },
+  { path: 'inventory/dashboard', element: <DashboardInventory /> },
+  { path: 'inventory/manajemen', element: <ManajemenInventory /> },
+  { path: 'inventory/store-request', element: <StoreRequest /> },
   { path: 'aset-tetap', element: <AsetTetap /> },
   { path: 'rekonsiliasi', element: <Rekonsiliasi /> },
   { path: 'general-ledger', element: <GeneralLedgerHub /> },
@@ -54,17 +62,22 @@ function App() {
     <Router>
       <AuthProvider>
         <Routes>
-          {/* Guest routes (diarahkan ke HO Finance bila sudah login) */}
+          {/* Guest routes (diarahkan ke Alora Finance bila sudah login) */}
           <Route element={<GuestRoute />}>
             <Route path="/login" element={<Login />} />
           </Route>
 
-          {/* HO Finance (wajib login) */}
+          {/* Alora Finance (wajib login) */}
           <Route element={<ProtectedRoute />}>
+            <Route path="/pilih-bisnis" element={<PilihBisnis />} />
+            <Route path="/cleanox" element={<CleanoxSoon />} />
+            <Route element={<BusinessGate />}>
             <Route path="/" element={<Navigate to="/finance-ho/dashboard" replace />} />
             <Route path="/finance-ho" element={<Navigate to="/" replace />} />
             <Route path="/finance-ho/pembelian" element={<Navigate to="/finance-ho/pembelian/pengajuan" replace />} />
+            <Route path="/finance-ho/inventory" element={<Navigate to="/finance-ho/inventory/dashboard" replace />} />
             <Route path="/finance-ho/*" element={<FinanceLayout routes={FINANCE_ROUTES} />} />
+            </Route>
           </Route>
 
           <Route path="*" element={<Navigate to="/login" replace />} />

@@ -27,7 +27,7 @@ const MENU_ITEMS = [
   { key: 'pelanggan', group: 'front-office', path: '/finance-ho/pelanggan/daftar', label: 'Pelanggan', hint: 'Daftar & Riwayat Deposit', status: 'ready', icon: HiOutlineUsers, iconWrap: 'bg-rose-50 text-rose-700 group-hover:bg-rose-100/70', labelHover: 'group-hover:text-rose-700' },
   { key: 'kas-kecil', group: 'front-office', path: '/finance-ho/petty-cash', label: 'Kas Kecil', hint: 'Pengajuan POS & Approve', status: 'ready', icon: HiOutlineWallet, iconWrap: 'bg-amber-50 text-amber-700 group-hover:bg-amber-100/70', labelHover: 'group-hover:text-amber-700' },
   { key: 'pembelian', group: 'purchasing', path: '/finance-ho/pembelian/pengajuan', label: 'Pembelian', hint: 'Faktur, Pembayaran Vendor', status: 'ready', icon: HiOutlineShoppingCart, iconWrap: 'bg-orange-50 text-orange-700 group-hover:bg-orange-100/70', labelHover: 'group-hover:text-orange-700' },
-  { key: 'persediaan', group: 'inventory', path: '/finance-ho/persediaan', label: 'Persediaan', hint: 'Stok, Transfer & Opname', status: 'soon', icon: HiOutlineCube, iconWrap: 'bg-lime-50 text-lime-700 group-hover:bg-lime-100/70', labelHover: 'group-hover:text-lime-700' },
+  { key: 'persediaan', group: 'inventory', path: '/finance-ho/inventory/dashboard', label: 'Inventory', hint: 'Dashboard, Stock Opname & Store Request', status: 'ready', icon: HiOutlineCube, iconWrap: 'bg-lime-50 text-lime-700 group-hover:bg-lime-100/70', labelHover: 'group-hover:text-lime-700' },
   { key: 'aset-tetap', group: 'fixed-asset', path: '/finance-ho/aset-tetap', label: 'Aset Tetap', hint: 'Daftar & Penyusutan', status: 'ready', icon: HiOutlineBuildingOffice2, iconWrap: 'bg-violet-50 text-violet-700 group-hover:bg-violet-100/70', labelHover: 'group-hover:text-violet-700' },
   { key: 'laporan', group: 'report-setup', path: '/finance-ho/laporan', label: 'Laporan', hint: 'Laba Rugi, Neraca & Arus Kas', status: 'ready', icon: HiOutlineDocumentChartBar, iconWrap: 'bg-cyan-50 text-cyan-700 group-hover:bg-cyan-100/70', labelHover: 'group-hover:text-cyan-700' },
   { key: 'pengaturan', group: 'report-setup', path: '/finance-ho/pengaturan', label: 'Pengaturan', hint: 'Cabang, Metode Bayar & Akun', status: 'ready', icon: HiOutlineCog6Tooth, iconWrap: 'bg-slate-100 text-slate-700 group-hover:bg-slate-200/70', labelHover: 'group-hover:text-slate-700' },
@@ -56,7 +56,7 @@ const SLOGANS = [
   'Satu pintu untuk seluruh keuangan HO',
 ];
 
-// embedded: dipakai sebagai isi "tab baru" di dalam layout HO Finance (tanpa kepala halaman sendiri)
+// embedded: dipakai sebagai isi "tab baru" di dalam layout Alora Finance (tanpa kepala halaman sendiri)
 export default function Home({ embedded = false }) {
   const navigate = useNavigate();
   const { user: authUser, logout } = useAuth();
@@ -70,7 +70,7 @@ export default function Home({ embedded = false }) {
   });
 
   useEffect(() => {
-    if (!embedded) document.title = 'Menu | HO Finance';
+    if (!embedded) document.title = 'Menu | Alora Finance';
     const t = setInterval(() => setSloganIndex((i) => (i + 1) % SLOGANS.length), 4500);
     return () => clearInterval(t);
   }, []);
@@ -83,7 +83,7 @@ export default function Home({ embedded = false }) {
   return (
     <div className={`relative flex flex-col overflow-x-hidden bg-slate-50 font-sans text-slate-800 antialiased ${embedded ? "min-h-[70vh]" : "min-h-screen"}`}>
       {/* Brand glow halus */}
-      <div className="pointer-events-none absolute -left-64 -top-64 h-[500px] w-[500px] rounded-full bg-emerald-600/5 blur-[150px]" />
+      <div className="pointer-events-none absolute -left-64 -top-64 h-[500px] w-[500px] rounded-full bg-brand-600/5 blur-[150px]" />
       <div className="pointer-events-none absolute bottom-0 right-0 h-[500px] w-[500px] rounded-full bg-teal-500/5 blur-[150px]" />
 
       {/* Top navbar */}
@@ -91,11 +91,11 @@ export default function Home({ embedded = false }) {
         <header className="relative z-30 border-b border-slate-200/70 bg-white">
           <div className="flex items-center justify-between gap-3 px-3 py-2.5 sm:px-6">
             <div className="flex min-w-0 items-center gap-2.5">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-teal-500 shadow-md shadow-emerald-600/20">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-brand-600 to-teal-500 shadow-md shadow-brand-600/20">
                 <HiOutlineBanknotes className="h-5 w-5 text-white" />
               </div>
               <div className="min-w-0 leading-tight">
-                <p className="truncate text-sm font-extrabold tracking-tight text-slate-800">HO Finance</p>
+                <p className="truncate text-sm font-extrabold tracking-tight text-slate-800">Alora Finance</p>
                 <p className="truncate text-[11px] text-slate-400">Alora SuperApp</p>
               </div>
             </div>
@@ -120,24 +120,26 @@ export default function Home({ embedded = false }) {
 
       <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-grow flex-col gap-5 p-3 sm:p-4 lg:gap-6 lg:p-6">
         {/* Banner */}
-        <div
-          className="group relative overflow-hidden rounded-2xl border border-emerald-900/40 p-5 text-white shadow-xl shadow-emerald-900/20 sm:rounded-3xl sm:p-8"
-          style={{
-            backgroundImage: `
-              radial-gradient(rgba(255, 255, 255, 0.08) 1.5px, transparent 1.5px),
-              radial-gradient(rgba(255, 255, 255, 0.04) 1.5px, transparent 1.5px),
-              linear-gradient(to right, #022c22, #065f46, #064e3b)
-            `,
-            backgroundSize: '28px 28px, 14px 14px, 100% 100%',
-            backgroundPosition: '0 0, 14px 14px, 0 0',
-          }}
-        >
-          <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-emerald-400/10 blur-3xl transition-transform duration-700 group-hover:scale-125" />
-          <p className="relative text-[11px] font-semibold uppercase tracking-widest text-emerald-100/70">{today}</p>
-          <h1 className="relative mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
-            {greeting()} <span className="text-emerald-300">{fullName}</span>
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-r from-white to-white p-5 shadow-[0_10px_24px_-14px_rgb(var(--brand-700)/0.35),inset_0_-4px_0_rgb(var(--gold-400))] sm:rounded-3xl sm:p-8">
+          {/* Ilustrasi gedung bank, dibuat samar seperti bayangan */}
+          <svg aria-hidden="true" viewBox="0 0 260 150" fill="none" className="pointer-events-none absolute -bottom-3 right-4 hidden h-[88%] w-auto text-brand-700 sm:block">
+            <path d="M130 14 L218 52 H42Z" fill="currentColor" opacity=".08" />
+            <circle cx="130" cy="36" r="8" fill="rgb(var(--gold-400))" opacity=".35" />
+            <g fill="currentColor" opacity=".07">
+              <rect x="56" y="60" width="22" height="58" rx="3" />
+              <rect x="95" y="60" width="22" height="58" rx="3" />
+              <rect x="134" y="60" width="22" height="58" rx="3" />
+              <rect x="173" y="60" width="22" height="58" rx="3" />
+            </g>
+            <rect x="40" y="118" width="180" height="10" rx="3" fill="currentColor" opacity=".09" />
+            <rect x="30" y="128" width="200" height="8" rx="3" fill="rgb(var(--gold-400))" opacity=".3" />
+          </svg>
+          <p className="relative text-[11px] font-semibold uppercase tracking-widest text-slate-400">{today}</p>
+          <h1 className="relative mt-2 tracking-tight">
+            <span className="block text-base font-bold text-slate-600 sm:text-lg">{greeting()}</span>
+            <span className="mt-0.5 block text-2xl font-extrabold text-brand-700 sm:text-4xl">{fullName}</span>
           </h1>
-          <p key={sloganIndex} className="relative mt-2 text-xs text-emerald-100/80 sm:text-sm">
+          <p key={sloganIndex} className="relative mt-2 text-xs text-slate-500 sm:text-sm">
             {SLOGANS[sloganIndex]}
           </p>
         </div>
@@ -145,7 +147,7 @@ export default function Home({ embedded = false }) {
         {/* Menu cepat */}
         <div>
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Menu Utama Finance HO</h3>
+            <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Menu Utama Alora Finance</h3>
           </div>
           <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
             {MENU_ITEMS.map((item) => {
@@ -158,8 +160,8 @@ export default function Home({ embedded = false }) {
                   disabled={soon}
                   onClick={() => navigate(item.path)}
                   className={`group flex flex-col items-center rounded-2xl border border-slate-200/80 bg-white p-4 text-center transition-all duration-300 ${soon
-                      ? 'cursor-not-allowed opacity-70'
-                      : 'cursor-pointer transform hover:-translate-y-1 hover:border-emerald-600/60 hover:shadow-md'
+                    ? 'cursor-not-allowed opacity-70'
+                    : 'cursor-pointer transform hover:-translate-y-1 hover:border-brand-600/60 hover:shadow-md'
                     }`}
                 >
                   <div className={`mb-2.5 rounded-2xl p-3 transition-all duration-200 ${soon ? '' : 'group-hover:scale-110'} ${item.iconWrap}`}>

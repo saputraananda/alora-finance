@@ -27,7 +27,7 @@ function formatSaldo(num) {
 }
 
 const TYPE_CONFIG = {
-  ASET: { label: "Aset", color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  ASET: { label: "Aset", color: "bg-brand-50 text-brand-700 border-brand-200" },
   KEWAJIBAN: { label: "Kewajiban", color: "bg-rose-50 text-rose-700 border-rose-200" },
   EKUITAS: { label: "Ekuitas", color: "bg-purple-50 text-purple-700 border-purple-200" },
   PENDAPATAN: { label: "Pendapatan", color: "bg-blue-50 text-blue-700 border-blue-200" },
@@ -145,7 +145,7 @@ export default function COA() {
             type="button"
             onClick={handleSeedDefault}
             disabled={seeding || loading}
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 hover:border-emerald-400 hover:text-emerald-700 disabled:opacity-40"
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700 disabled:opacity-40"
           >
             <HiOutlineSparkles className="h-4 w-4" /> {seeding ? "Memuat..." : "Muat Akun Standar"}
           </button>
@@ -168,7 +168,7 @@ export default function COA() {
           className={cn(
             "flex items-center justify-between rounded-xl p-3.5 text-xs font-medium shadow-xs",
             message.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+              ? "bg-brand-50 text-brand-800 border border-brand-200"
               : "bg-rose-50 text-rose-800 border border-rose-200"
           )}
         >
@@ -201,7 +201,7 @@ export default function COA() {
                   className={cn(
                     "px-4 py-1.5 rounded-full text-xs font-medium transition shrink-0 border",
                     active
-                      ? "border-[#0d5c46] bg-[#e6f4ea] text-[#0d5c46] font-bold shadow-xs"
+                      ? "border-brand-800 bg-brand-50 text-brand-800 font-bold shadow-xs"
                       : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                   )}
                 >
@@ -257,7 +257,7 @@ export default function COA() {
                           className={cn(
                             "cursor-pointer transition border-b border-slate-100",
                             isSelected
-                              ? "bg-[#e6f4ea] text-emerald-950 font-bold"
+                              ? "bg-brand-50 text-brand-950 font-bold"
                               : "hover:bg-slate-50/60 font-bold text-slate-900"
                           )}
                         >
@@ -280,11 +280,11 @@ export default function COA() {
                         className={cn(
                           "cursor-pointer transition border-b border-slate-50",
                           isSelected
-                            ? "bg-[#e6f4ea] text-emerald-950"
+                            ? "bg-brand-50 text-brand-950"
                             : "hover:bg-slate-50/70 text-slate-700"
                         )}
                       >
-                        <td className={cn("py-3 px-3 font-mono text-xs", isSelected ? "font-semibold text-[#0d5c46]" : "text-slate-600")}>
+                        <td className={cn("py-3 px-3 font-mono text-xs", isSelected ? "font-semibold text-brand-800" : "text-slate-600")}>
                           {acc.code}
                         </td>
                         <td
@@ -295,7 +295,7 @@ export default function COA() {
                               : level >= 2
                               ? "pl-10 font-normal text-slate-700"
                               : "font-medium text-slate-800",
-                            isSelected && "font-bold text-[#0d5c46]"
+                            isSelected && "font-bold text-brand-800"
                           )}
                         >
                           {acc.name}
@@ -305,7 +305,7 @@ export default function COA() {
                         <td
                           className={cn(
                             "py-3 px-3 text-right font-mono text-xs",
-                            isSelected ? "font-bold text-[#0d5c46]" : "font-medium text-slate-800"
+                            isSelected ? "font-bold text-brand-800" : "font-medium text-slate-800"
                           )}
                         >
                           {formatSaldo(acc.balance)}
@@ -395,7 +395,7 @@ export default function COA() {
                     className={cn(
                       "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium",
                       selectedAccount.is_active === 1
-                        ? "bg-[#e6f4ea] text-[#0d5c46]"
+                        ? "bg-brand-50 text-brand-800"
                         : "bg-slate-100 text-slate-500"
                     )}
                   >
@@ -414,7 +414,7 @@ export default function COA() {
                 <div className="pt-3">
                   <Link
                     to={`/finance-ho/general-ledger?tab=ledger&account_id=${selectedAccount.id}`}
-                    className="flex w-full items-center justify-center rounded-lg border border-[#0d5c46] bg-white py-2.5 px-4 text-xs sm:text-sm font-semibold text-[#0d5c46] hover:bg-[#e6f4ea]/40 transition shadow-xs"
+                    className="flex w-full items-center justify-center rounded-lg border border-brand-800 bg-white py-2.5 px-4 text-xs sm:text-sm font-semibold text-brand-800 hover:bg-brand-50/40 transition shadow-xs"
                   >
                     <span>Lihat di buku besar</span>
                   </Link>

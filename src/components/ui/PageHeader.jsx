@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { HiOutlineArrowPath, HiOutlineChevronDown, HiOutlineFunnel, HiOutlineMagnifyingGlass } from "react-icons/hi2";
+import { HiOutlineArrowPath, HiOutlineChevronDown, HiOutlineFunnel, HiOutlineMagnifyingGlass, HiOutlineXMark } from "react-icons/hi2";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 
@@ -20,7 +20,7 @@ export function SegmentedTabs({ tabs, value, onChange, label = "Sub halaman" }) 
       {tabs.map(({ id, label: text, icon: Icon, title }) => {
         const on = value === id;
         return (
-          <button key={id} type="button" role="tab" aria-selected={on} title={title} onClick={() => onChange(id)} className={cn("flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold transition", on ? "bg-white text-emerald-700 shadow-sm" : "text-slate-500 hover:text-slate-800")}>
+          <button key={id} type="button" role="tab" aria-selected={on} title={title} onClick={() => onChange(id)} className={cn("flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold transition", on ? "bg-white text-brand-700 shadow-sm" : "text-slate-500 hover:text-slate-800")}>
             {Icon && <Icon className="h-4 w-4" />} {text}
           </button>
         );
@@ -51,13 +51,13 @@ export default function PageHeader({ title, subtitle, subnav, search, children }
 // Kolom cari ditaruh di kartu alat header, sejajar dengan filter: <PageHeader search={<SearchBox .../>}>. Di tab Account Receivable: <HeaderActions><SearchBox/>...
 export function SearchBox({ value, onChange, placeholder = "Cari", className }) {
   return (
-    <div className={cn("relative w-full max-w-xs", className)}>
+    <div className={cn("relative w-full sm:w-80 sm:shrink-0", className)}>
       <HiOutlineMagnifyingGlass className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
       <input
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-xs outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10"
+        className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10"
       />
     </div>
   );
@@ -65,8 +65,8 @@ export function SearchBox({ value, onChange, placeholder = "Cari", className }) 
 
 export function FilterButton({ count = 0, onClick }) {
   return (
-    <button type="button" onClick={onClick} className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 hover:border-emerald-400 hover:text-emerald-700">
-      <HiOutlineFunnel className="h-4 w-4" /> Filter{count > 0 && <span className="rounded-full bg-emerald-600 px-1.5 text-[10px] text-white">{count}</span>}
+    <button type="button" onClick={onClick} className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700">
+      <HiOutlineFunnel className="h-4 w-4" /> Filter{count > 0 && <span className="rounded-full bg-brand-600 px-1.5 text-[10px] text-white">{count}</span>}
     </button>
   );
 }
@@ -75,7 +75,7 @@ export function FieldSelect({ label, value, onChange, children, title, selectCla
   return (
     <label className="flex h-9 items-center gap-1.5 text-xs font-semibold text-slate-500" title={title}>
       {label}
-      <select value={value} onChange={(e) => onChange(e.target.value)} className={cn("h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10", selectClassName)}>
+      <select value={value} onChange={(e) => onChange(e.target.value)} className={cn("h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10", selectClassName)}>
         {children}
       </select>
     </label>
@@ -84,7 +84,7 @@ export function FieldSelect({ label, value, onChange, children, title, selectCla
 
 export function PrimaryButton({ onClick, disabled, icon: Icon, children }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className="flex h-9 items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 disabled:opacity-60">
+    <button type="button" onClick={onClick} disabled={disabled} className="flex h-9 items-center gap-1.5 rounded-lg bg-gold-400 px-3.5 text-xs font-bold text-gold-ink shadow-sm shadow-gold-400/30 hover:bg-gold-500 disabled:opacity-60">
       {Icon && <Icon className="h-4 w-4" />} {children}
     </button>
   );
@@ -92,7 +92,7 @@ export function PrimaryButton({ onClick, disabled, icon: Icon, children }) {
 
 export function RefreshButton({ onClick, spinning }) {
   return (
-    <button type="button" onClick={onClick} title="Muat ulang" aria-label="Muat ulang" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-emerald-400 hover:text-emerald-700">
+    <button type="button" onClick={onClick} title="Muat ulang" aria-label="Muat ulang" className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 hover:border-brand-400 hover:text-brand-700">
       <HiOutlineArrowPath className={cn("h-4 w-4", spinning && "animate-spin")} />
     </button>
   );
@@ -102,14 +102,14 @@ export function FieldDate({ label, value, onChange, min, max }) {
   return (
     <label className="flex h-9 items-center gap-1.5 text-xs font-semibold text-slate-500">
       {label}
-      <input type="date" value={value} min={min} max={max} onChange={(e) => e.target.value && onChange(e.target.value)} className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10" />
+      <input type="date" value={value} min={min} max={max} onChange={(e) => e.target.value && onChange(e.target.value)} className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10" />
     </label>
   );
 }
 
 // Periode standar semua halaman: "Dari [tanggal] – [tanggal]". onChange(from, to) dipanggil dengan pasangan baru.
 export function FieldDateRange({ label = "Periode", from, to, onChange, min, max }) {
-  const cls = "h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+  const cls = "h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
   return (
     <div className="flex h-9 items-center gap-1.5 text-xs font-semibold text-slate-500">
       {label}
@@ -122,7 +122,7 @@ export function FieldDateRange({ label = "Periode", from, to, onChange, min, max
 
 // Filter tambahan (lebih dari 4 di header): tombol "Filter" + dialog. Isi dialog langsung berlaku (tanpa tombol Terapkan).
 // count = jumlah filter di dalam dialog yang tidak bernilai default; onReset mengembalikan semuanya ke default.
-export function MoreFilters({ count = 0, onReset, title = "Filter", summary, children }) {
+export function MoreFilters({ count = 0, onReset, title = "Filter", summary, drawer = false, children }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return undefined;
@@ -132,9 +132,26 @@ export function MoreFilters({ count = 0, onReset, title = "Filter", summary, chi
   }, [open]);
   return (
     <>
-      {summary && <span className="hidden rounded-full bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-800 lg:inline">{summary}</span>}
+      {summary && <span className="hidden rounded-full bg-brand-50 px-3 py-1.5 text-[11px] font-bold text-brand-800 lg:inline">{summary}</span>}
       <FilterButton count={count} onClick={() => setOpen(true)} />
-      {open && createPortal(
+      {open && drawer && createPortal(
+        <div className="fixed inset-0 z-[9980] flex justify-end">
+          <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
+          <div role="dialog" aria-label={title} className="relative flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+              <h3 className="text-base font-extrabold text-slate-800">{title}</h3>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Tutup" className="text-slate-400 hover:text-slate-700"><HiOutlineXMark className="h-5 w-5" /></button>
+            </div>
+            <div className="flex-1 space-y-4 overflow-y-auto p-5 [&>label]:justify-between [&>div]:justify-between [&_select]:min-w-[180px]">{children}</div>
+            <div className="grid grid-cols-2 gap-3 border-t border-slate-100 p-4">
+              <button type="button" onClick={onReset} disabled={!onReset || !count} className="rounded-xl border border-slate-300 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40">Reset</button>
+              <button type="button" onClick={() => setOpen(false)} className="rounded-xl bg-brand-600 py-2.5 text-xs font-bold text-white hover:bg-brand-700">Terapkan</button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+      {open && !drawer && createPortal(
         <div className="fixed inset-0 z-[80] flex items-start justify-center bg-slate-900/30 p-4 pt-24" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
           <div role="dialog" aria-label={title} className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
@@ -183,7 +200,7 @@ export function FieldMultiSelect({ label, options, value, onChange, allLabel = "
   return (
     <div ref={box} className="relative flex h-9 items-center gap-1.5 text-xs font-semibold text-slate-500">
       {label}
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="listbox" aria-expanded={open} className="flex h-9 min-w-[110px] items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-emerald-400">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-haspopup="listbox" aria-expanded={open} className="flex h-9 min-w-[110px] items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-brand-400">
         <span className="truncate">{summary}</span>
         <HiOutlineChevronDown className={cn("h-3.5 w-3.5 shrink-0 text-slate-400 transition", open && "rotate-180")} />
       </button>
@@ -191,7 +208,7 @@ export function FieldMultiSelect({ label, options, value, onChange, allLabel = "
         <div role="listbox" aria-multiselectable="true" className="absolute left-0 top-full z-30 mt-1 min-w-[190px] rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg">
           {options.map(([v, l]) => (
             <label key={v} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">
-              <input type="checkbox" checked={value.includes(v)} onChange={() => toggle(v)} className="h-4 w-4 rounded border-slate-300 accent-emerald-600" />
+              <input type="checkbox" checked={value.includes(v)} onChange={() => toggle(v)} className="h-4 w-4 rounded border-slate-300 accent-brand-600" />
               {l}
             </label>
           ))}

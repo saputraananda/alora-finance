@@ -41,7 +41,7 @@ function ProfitLoss({ d, compare, glLink }) {
         {list.map((a) => (
           <tr key={a.id} className="hover:bg-slate-50/60">
             <td className="px-3 py-2">
-              <Link to={glLink(a.id)} className="hover:text-emerald-700 hover:underline" title="Telusuri di Buku Besar">
+              <Link to={glLink(a.id)} className="hover:text-brand-700 hover:underline" title="Telusuri di Buku Besar">
                 <span className="font-mono text-slate-400">{a.code}</span> <span className="font-semibold text-slate-800">{a.name}</span>
               </Link>
             </td>
@@ -73,7 +73,7 @@ function ProfitLoss({ d, compare, glLink }) {
         <tbody className="divide-y divide-slate-100">
           {section("PENDAPATAN", "Pendapatan")}
           {section("BEBAN", "Beban")}
-          <tr className="border-t-2 border-slate-300 bg-emerald-50/50 font-extrabold">
+          <tr className="border-t-2 border-slate-300 bg-brand-50/50 font-extrabold">
             <td className="px-3 py-3">Laba (rugi) bersih</td>
             {showCols && cols.map((c) => <td key={c.key} className={cn("px-3 py-3 text-right tabular-nums", d.totals.profit[c.key] < 0 && "text-rose-600")}>{rpMinus(d.totals.profit[c.key])}</td>)}
             <td className={cn("px-3 py-3 text-right tabular-nums", d.totals.profit.total < 0 && "text-rose-600")}>{rpMinus(d.totals.profit.total)}</td>
@@ -123,7 +123,7 @@ function BalanceSheet({ d }) {
           <div className="flex justify-between border-t-2 border-slate-300 bg-slate-50 px-3 py-2.5 text-xs font-extrabold"><span>Total kewajiban + ekuitas</span><span className="tabular-nums">{rpMinus(d.totals.pasiva)}</span></div>
         </div>
       </div>
-      <p className={cn("rounded-xl border p-3 text-xs font-semibold", d.balanced ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800")}>
+      <p className={cn("rounded-xl border p-3 text-xs font-semibold", d.balanced ? "border-success-200 bg-success-50 text-success-800" : "border-amber-200 bg-amber-50 text-amber-800")}>
         {d.balanced ? "Neraca seimbang: total aset sama dengan kewajiban + ekuitas." : `Neraca tidak seimbang (selisih Rp ${rp(Math.abs(d.totals.aset - d.totals.pasiva))}).`} {d.note}
       </p>
     </div>
@@ -290,7 +290,7 @@ function CashFlow({ d, compare, glLink }) {
                 {s.rows.map((r) => (
                   <tr key={r.id} className="hover:bg-slate-50/60">
                     <td className="px-3 py-2">
-                      <Link to={glLink(r.id)} className="hover:text-emerald-700 hover:underline" title="Telusuri di Buku Besar">
+                      <Link to={glLink(r.id)} className="hover:text-brand-700 hover:underline" title="Telusuri di Buku Besar">
                         <span className="font-mono text-slate-400">{r.code}</span> <span className="font-semibold text-slate-800">{r.name}</span>
                       </Link>
                     </td>
@@ -322,12 +322,12 @@ function CashFlow({ d, compare, glLink }) {
               </>
             ) : null}
             {strong("Kenaikan (penurunan) kas bersih", d.net, d.prev.net, "border-t-2 border-slate-300")}
-            {strong("Saldo kas & bank akhir periode", d.closing, d.prev.closing, "bg-emerald-50/50")}
+            {strong("Saldo kas & bank akhir periode", d.closing, d.prev.closing, "bg-brand-50/50")}
           </tbody>
         </table>
       </div>
 
-      <p className={cn("rounded-xl border p-3 text-xs font-semibold", Math.abs(d.check_diff) < 1 ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800")}>
+      <p className={cn("rounded-xl border p-3 text-xs font-semibold", Math.abs(d.check_diff) < 1 ? "border-brand-200 bg-brand-50 text-brand-800" : "border-amber-200 bg-amber-50 text-amber-800")}>
         {Math.abs(d.check_diff) < 1
           ? `Saldo akhir sama dengan saldo Kas + Bank di Neraca per ${dmy(d.period.to)}.`
           : `Saldo akhir berbeda Rp ${rp(Math.abs(d.check_diff))} dari saldo awal + arus kas. Laporkan ke tim IT.`}
@@ -341,7 +341,7 @@ function CashFlow({ d, compare, glLink }) {
           </span>
         ))}
         . Piutang QRIS/EDC baru dihitung saat uangnya masuk ke rekening. Ubah kelompok akun di{" "}
-        <Link to="/finance-ho/coa" className="font-bold text-emerald-700 hover:underline">Master COA</Link>.
+        <Link to="/finance-ho/coa" className="font-bold text-brand-700 hover:underline">Master COA</Link>.
       </p>
     </div>
   );
@@ -365,7 +365,7 @@ export default function LaporanKeuangan() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    document.title = "Laporan Keuangan | HO Finance";
+    document.title = "Laporan Keuangan | Alora Finance";
     api("/finance-ho/journals/meta").then((r) => setOutlets(r.outlets || [])).catch(() => {});
   }, []);
 
@@ -463,7 +463,7 @@ export default function LaporanKeuangan() {
                 setExporting(false);
               }
             }}
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 hover:border-emerald-400 hover:text-emerald-700 disabled:opacity-40">
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700 disabled:opacity-40">
             <HiOutlineTableCells className="h-4 w-4" /> {exporting ? "Menyusun…" : "Excel"}
           </button>
           <PrimaryButton icon={HiOutlinePrinter} disabled={!ready || printing} onClick={() => setPrinting(true)}>PDF</PrimaryButton>
@@ -481,7 +481,7 @@ export default function LaporanKeuangan() {
               onClick={() => setType(r.id)}
               className={cn(
                 "w-full rounded-xl border px-3 py-2.5 text-left transition",
-                type === r.id ? "border-emerald-500 bg-emerald-50/60" : "border-slate-200 bg-white hover:border-emerald-300",
+                type === r.id ? "border-brand-500 bg-brand-50/60" : "border-slate-200 bg-white hover:border-brand-300",
                 r.disabled && "cursor-not-allowed opacity-50 hover:border-slate-200"
               )}
             >

@@ -12,14 +12,14 @@ export default function PerluTindakan() {
       <State entry={entry}>
         {a &&
           (a.items.length === 0 ? (
-            <div className="flex items-center gap-2 rounded-xl bg-emerald-50 p-4 text-xs font-semibold text-emerald-800">
-              <HiOutlineCheckCircle className="h-5 w-5 text-emerald-600" /> Semua beres.
+            <div className="flex items-center gap-2 rounded-xl bg-brand-50 p-4 text-xs font-semibold text-brand-800">
+              <HiOutlineCheckCircle className="h-5 w-5 text-success-600" /> Semua beres.
             </div>
           ) : (
             <ul className="space-y-1.5">
               {a.items.map((x, i) => (
                 <li key={i}>
-                  <Link to={x.link} className="flex items-start gap-2 rounded-xl border border-slate-100 px-3 py-2 text-xs text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50/40">
+                  <Link to={x.link} className="flex items-start gap-2 rounded-xl border border-slate-100 px-3 py-2 text-xs text-slate-700 transition hover:border-brand-300 hover:bg-brand-50/40">
                     <span className={cn("mt-1 h-2 w-2 shrink-0 rounded-full", x.severity >= 3 ? "bg-rose-500" : x.severity === 2 ? "bg-amber-500" : "bg-slate-400")} />
                     <span className="flex-1">{x.text}</span>
                     <HiOutlineArrowRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-300" />

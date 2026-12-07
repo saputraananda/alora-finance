@@ -6,7 +6,7 @@ import { api } from "../../../lib/api";
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
 const dm = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "-");
-const inputCls = "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+const inputCls = "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 const thCls = "px-2 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-500";
 const TOL = 1;
 const keyOf = (it) => `${it.ref_type}:${it.ref_key}`;
@@ -31,8 +31,8 @@ function ConfirmDeposit({ notas, deps, totals, onConfirm, onClose, busy, error }
         </div>
         <div className="flex-1 space-y-4 overflow-y-auto p-6 text-xs">
           <div className="grid gap-3 md:grid-cols-2">
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
-              <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-emerald-800">Nama di nota</p>
+            <div className="rounded-xl border border-brand-200 bg-brand-50/60 p-3">
+              <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-brand-800">Nama di nota</p>
               <p className="break-words text-sm font-extrabold text-slate-800">{customers.length ? customers.join(", ") : "-"}</p>
             </div>
             <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3">
@@ -79,14 +79,14 @@ function ConfirmDeposit({ notas, deps, totals, onConfirm, onClose, busy, error }
           <div className="overflow-hidden rounded-xl border border-slate-200">
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5"><p className="font-bold text-slate-700">Total nota</p><p className="text-sm font-extrabold tabular-nums text-slate-800">Rp {rp(totals.nota)}</p></div>
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5"><p className="font-bold text-slate-700">Deposit dipilih (sisa)</p><p className="text-sm font-extrabold tabular-nums text-slate-800">Rp {rp(totals.dep)}</p></div>
-            <div className="flex items-center justify-between border-b border-slate-100 bg-emerald-50/60 px-4 py-2.5"><p className="font-bold text-slate-700">Akan terpakai</p><p className="text-base font-extrabold tabular-nums text-emerald-700">Rp {rp(totals.used)}</p></div>
+            <div className="flex items-center justify-between border-b border-slate-100 bg-brand-50/60 px-4 py-2.5"><p className="font-bold text-slate-700">Akan terpakai</p><p className="text-base font-extrabold tabular-nums text-brand-700">Rp {rp(totals.used)}</p></div>
             <div className="flex items-center justify-between px-4 py-2.5"><p className="font-bold text-slate-700">Sisa deposit setelahnya</p><p className="text-sm font-extrabold tabular-nums text-slate-800">Rp {rp(totals.after)}</p></div>
           </div>
           {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 font-semibold text-rose-700">{error}</p>}
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/50 px-6 py-4">
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-          <button type="button" disabled={busy} onClick={onConfirm} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">{busy ? "Menyimpan..." : "Cocokkan"}</button>
+          <button type="button" disabled={busy} onClick={onConfirm} className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">{busy ? "Menyimpan..." : "Cocokkan"}</button>
         </div>
       </div>
     </div>,
@@ -173,14 +173,14 @@ export default function DepositMode({ from, to, outlet, onExit, onMatched }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/60 px-4 py-2.5">
-        <p className="text-xs font-semibold text-emerald-900">Mode Deposit: pilih nota di kiri dan deposit di kanan, lalu cocokkan.</p>
-        <button type="button" onClick={onExit} className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50">‹ Kembali ke mutasi bank</button>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-brand-200 bg-brand-50/60 px-4 py-2.5">
+        <p className="text-xs font-semibold text-success-900">Mode Deposit: pilih nota di kiri dan deposit di kanan, lalu cocokkan.</p>
+        <button type="button" onClick={onExit} className="rounded-lg border border-brand-300 bg-white px-3 py-1.5 text-xs font-bold text-brand-800 hover:bg-brand-50">‹ Kembali ke mutasi bank</button>
       </div>
       {error && <p className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700"><HiOutlineExclamationTriangle className="h-4 w-4" /> {error} <button type="button" onClick={load} className="ml-auto underline">Coba lagi</button></p>}
 
       <div className="flex rounded-xl border border-slate-200 bg-white p-0.5 xl:hidden">
-        {[["L", "Nota"], ["R", "Deposit tersedia"]].map(([k, l]) => <button key={k} type="button" onClick={() => setPane(k)} className={cn("flex-1 rounded-[10px] px-3 py-2 text-xs font-semibold", pane === k ? "bg-emerald-600 text-white" : "text-slate-600")}>{l}</button>)}
+        {[["L", "Nota"], ["R", "Deposit tersedia"]].map(([k, l]) => <button key={k} type="button" onClick={() => setPane(k)} className={cn("flex-1 rounded-[10px] px-3 py-2 text-xs font-semibold", pane === k ? "bg-brand-600 text-white" : "text-slate-600")}>{l}</button>)}
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -198,8 +198,8 @@ export default function DepositMode({ from, to, outlet, onExit, onMatched }) {
                 ) : items.map((x) => {
                   const k = keyOf(x);
                   return (
-                    <tr key={k} onClick={() => toggle(setSelL, k)} className={cn("cursor-pointer hover:bg-slate-50", selL.has(k) && "bg-emerald-50")}>
-                      <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="h-4 w-4 accent-emerald-600" aria-label={`Pilih ${x.nota}`} checked={selL.has(k)} onChange={() => toggle(setSelL, k)} /></td>
+                    <tr key={k} onClick={() => toggle(setSelL, k)} className={cn("cursor-pointer hover:bg-slate-50", selL.has(k) && "bg-brand-50")}>
+                      <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="h-4 w-4 accent-brand-600" aria-label={`Pilih ${x.nota}`} checked={selL.has(k)} onChange={() => toggle(setSelL, k)} /></td>
                       <td className="max-w-[240px] px-2 py-2.5">
                         <div className="font-mono text-[11px] font-semibold text-slate-700">{x.nota}</div>
                         <div className="truncate text-slate-500" title={x.customer}>{x.customer || "-"}</div>
@@ -229,8 +229,8 @@ export default function DepositMode({ from, to, outlet, onExit, onMatched }) {
                 {loading && !data ? Array.from({ length: 5 }).map((_, i) => <tr key={i}>{Array.from({ length: 4 }).map((__, j) => <td key={j} className="px-3 py-3"><div className="h-3 animate-pulse rounded bg-slate-100" /></td>)}</tr>) : R.length === 0 ? (
                   <tr><td colSpan={4} className="px-4 py-14 text-center text-xs text-slate-400">Belum ada deposit yang bisa dipakai.</td></tr>
                 ) : R.map((d) => (
-                  <tr key={d.deposit_match_id} onClick={() => toggle(setSelR, d.deposit_match_id)} className={cn("cursor-pointer hover:bg-slate-50", selR.has(d.deposit_match_id) && "bg-emerald-50")}>
-                    <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="h-4 w-4 accent-emerald-600" aria-label={`Pilih ${d.code}`} checked={selR.has(d.deposit_match_id)} onChange={() => toggle(setSelR, d.deposit_match_id)} /></td>
+                  <tr key={d.deposit_match_id} onClick={() => toggle(setSelR, d.deposit_match_id)} className={cn("cursor-pointer hover:bg-slate-50", selR.has(d.deposit_match_id) && "bg-brand-50")}>
+                    <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="h-4 w-4 accent-brand-600" aria-label={`Pilih ${d.code}`} checked={selR.has(d.deposit_match_id)} onChange={() => toggle(setSelR, d.deposit_match_id)} /></td>
                     <td className="max-w-[260px] px-2 py-2.5">
                       <div className="flex flex-wrap items-center gap-1">
                         <span className="font-mono text-[11px] font-semibold text-slate-700">{d.code}</span>
@@ -253,14 +253,14 @@ export default function DepositMode({ from, to, outlet, onExit, onMatched }) {
         </section>
       </div>
 
-      <div className="sticky bottom-3 z-20 rounded-2xl border border-emerald-200 bg-white p-3 shadow-xl">
+      <div className="sticky bottom-3 z-20 rounded-2xl border border-brand-200 bg-white p-3 shadow-xl">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
           <div><span className="text-slate-400">Nota dipilih</span> <b className="tabular-nums text-slate-800">{notas.length} · Rp {rp(totals.nota)}</b></div>
           <div><span className="text-slate-400">Deposit dipilih</span> <b className="tabular-nums text-slate-800">{deps.length} · sisa Rp {rp(totals.dep)}</b></div>
-          <div><span className="text-slate-400">Akan terpakai</span> <b className="tabular-nums text-emerald-700">Rp {rp(totals.used)}</b><span className="ml-1.5 text-[10px] font-semibold text-slate-400">sisa deposit setelahnya Rp {rp(totals.after)}</span></div>
+          <div><span className="text-slate-400">Akan terpakai</span> <b className="tabular-nums text-brand-700">Rp {rp(totals.used)}</b><span className="ml-1.5 text-[10px] font-semibold text-slate-400">sisa deposit setelahnya Rp {rp(totals.after)}</span></div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
             <button type="button" onClick={clear} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal pilih</button>
-            <button type="button" disabled={!canMatch} onClick={() => { setDlgErr(""); setDlg(true); }} className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">Cocokkan</button>
+            <button type="button" disabled={!canMatch} onClick={() => { setDlgErr(""); setDlg(true); }} className="rounded-lg bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">Cocokkan</button>
           </div>
         </div>
         {tooMuch && deps.length > 0 && <p className="mt-1.5 text-[11px] font-bold text-rose-600">Nominal nota lebih besar dari sisa deposit</p>}

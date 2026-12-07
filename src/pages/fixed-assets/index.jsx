@@ -24,11 +24,11 @@ import PageHeader, { FieldSelect, PrimaryButton, RefreshButton, SearchBox } from
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
 const dmy = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "-");
-const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 disabled:bg-slate-50 disabled:text-slate-400";
+const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 disabled:bg-slate-50 disabled:text-slate-400";
 const th = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400";
-const COND_CLS = { Baik: "border-emerald-200 bg-emerald-50 text-emerald-700", "Rusak Ringan": "border-amber-200 bg-amber-50 text-amber-700", "Rusak Berat": "border-rose-200 bg-rose-50 text-rose-700", "Dalam Perbaikan": "border-sky-200 bg-sky-50 text-sky-700", "Tidak Layak Pakai": "border-slate-200 bg-slate-100 text-slate-500" };
+const COND_CLS = { Baik: "border-brand-200 bg-brand-50 text-brand-700", "Rusak Ringan": "border-amber-200 bg-amber-50 text-amber-700", "Rusak Berat": "border-rose-200 bg-rose-50 text-rose-700", "Dalam Perbaikan": "border-sky-200 bg-sky-50 text-sky-700", "Tidak Layak Pakai": "border-slate-200 bg-slate-100 text-slate-500" };
 const MT_TIPE = { perawatan_rutin: "Perawatan rutin", perbaikan: "Perbaikan", penggantian_part: "Ganti part", kalibrasi: "Kalibrasi", lainnya: "Lainnya" };
-const MT_STATUS = { dijadwalkan: "bg-slate-100 text-slate-600", dalam_proses: "bg-sky-50 text-sky-700", selesai: "bg-emerald-50 text-emerald-700", dibatalkan: "bg-rose-50 text-rose-600" };
+const MT_STATUS = { dijadwalkan: "bg-slate-100 text-slate-600", dalam_proses: "bg-sky-50 text-sky-700", selesai: "bg-brand-50 text-brand-700", dibatalkan: "bg-rose-50 text-rose-600" };
 
 function Modal({ title, subtitle, onClose, footer, wide, children }) {
   return createPortal(
@@ -175,14 +175,14 @@ function DetailModal({ id, categories, onClose, onChanged }) {
               {a.photos.length > 1 && (
                 <div className="mt-2 flex gap-1.5 overflow-x-auto">
                   {a.photos.map((p, i) => (
-                    <button key={p.id} type="button" onClick={() => setShot(i)} className={cn("h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2", i === shot ? "border-emerald-500" : "border-transparent")}>
+                    <button key={p.id} type="button" onClick={() => setShot(i)} className={cn("h-12 w-12 shrink-0 overflow-hidden rounded-lg border-2", i === shot ? "border-brand-500" : "border-transparent")}>
                       <Photo src={p.url} thumb alt="" className="h-full w-full" />
                     </button>
                   ))}
                 </div>
               )}
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <label className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-600 hover:border-emerald-400 hover:text-emerald-700", upBusy && "pointer-events-none opacity-60")}>
+                <label className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-bold text-slate-600 hover:border-brand-400 hover:text-brand-700", upBusy && "pointer-events-none opacity-60")}>
                   <HiOutlineCamera className="h-4 w-4" /> {upBusy ? "Mengunggah..." : "Tambah foto"}
                   <input type="file" accept="image/*" capture="environment" disabled={upBusy} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; upload(f); }} />
                 </label>
@@ -211,7 +211,7 @@ function DetailModal({ id, categories, onClose, onChanged }) {
                     {(categories || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
                   </select>
                   {catMsg && (
-                    <p className={cn("mt-1.5 flex items-start gap-1.5 text-[11px] font-semibold", catMsg.type === "ok" ? "text-emerald-700" : "text-rose-700")}>
+                    <p className={cn("mt-1.5 flex items-start gap-1.5 text-[11px] font-semibold", catMsg.type === "ok" ? "text-success-700" : "text-rose-700")}>
                       {catMsg.type === "ok" ? <HiOutlineCheckCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> : <HiOutlineExclamationTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />}{catMsg.text}
                     </p>
                   )}
@@ -255,13 +255,13 @@ function DetailModal({ id, categories, onClose, onChanged }) {
               <label className="space-y-1 font-semibold text-slate-500">Akumulasi awal (Rp)<input disabled={locked} type="number" className={cn(inputCls, "text-right")} value={fin.opening_accum} onChange={(e) => setF({ opening_accum: e.target.value })} /></label>
             </div>
             {msg && (
-              <p className={cn("mt-3 flex items-start gap-1.5 rounded-lg border p-2.5 font-semibold", msg.type === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700")}>
+              <p className={cn("mt-3 flex items-start gap-1.5 rounded-lg border p-2.5 font-semibold", msg.type === "ok" ? "border-success-200 bg-success-50 text-success-700" : "border-rose-200 bg-rose-50 text-rose-700")}>
                 {msg.type === "ok" ? <HiOutlineCheckCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <HiOutlineExclamationTriangle className="mt-0.5 h-4 w-4 shrink-0" />}{msg.text}
               </p>
             )}
             {!locked && (
               <div className="mt-3 flex justify-end">
-                <button type="button" disabled={busy || !fin.cost || !fin.acquisition_date} onClick={save} className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">{busy ? "Menyimpan..." : "Simpan data penyusutan"}</button>
+                <button type="button" disabled={busy || !fin.cost || !fin.acquisition_date} onClick={save} className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">{busy ? "Menyimpan..." : "Simpan data penyusutan"}</button>
               </div>
             )}
           </div>
@@ -318,7 +318,7 @@ function Depreciation() {
             </FieldSelect>
             <p className="text-[11px] text-slate-400">Jurnal: Dr Beban Penyusutan · Cr Akumulasi Penyusutan, cabang mengikuti lokasi aset.</p>
           </div>
-          {msg && <p className={cn("rounded-lg border p-2.5 font-semibold", msg.type === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700")}>{msg.text}</p>}
+          {msg && <p className={cn("rounded-lg border p-2.5 font-semibold", msg.type === "ok" ? "border-success-200 bg-success-50 text-success-700" : "border-rose-200 bg-rose-50 text-rose-700")}>{msg.text}</p>}
           {!dep ? <p className="py-4 text-center text-slate-400">Memuat...</p> : (
             <>
               <table className="w-full"><tbody className="divide-y divide-slate-100">
@@ -327,10 +327,10 @@ function Depreciation() {
                 <tr className="font-extrabold"><td className="py-2">Total</td><td className="py-2 text-right tabular-nums">{rp(dep.total)}</td></tr>
               </tbody></table>
               {dep.journal?.status === "POSTED" ? (
-                <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 font-semibold text-emerald-800">Sudah diposting: {dep.journal.entry_no}. Untuk mengulang, balik jurnalnya di menu Jurnal.</p>
+                <p className="rounded-xl border border-success-200 bg-success-50 p-3 font-semibold text-success-800">Sudah diposting: {dep.journal.entry_no}. Untuk mengulang, balik jurnalnya di menu Jurnal.</p>
               ) : (
                 <div className="flex justify-end">
-                  <button type="button" disabled={!dep.can_run || busy} onClick={run} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300">{busy ? "Memproses..." : `Jalankan penyusutan ${cutoffMonthLabel(month).split(" ")[0]}`}</button>
+                  <button type="button" disabled={!dep.can_run || busy} onClick={run} className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300">{busy ? "Memproses..." : `Jalankan penyusutan ${cutoffMonthLabel(month).split(" ")[0]}`}</button>
                 </div>
               )}
             </>
@@ -355,7 +355,7 @@ export default function AsetTetap() {
   const [detailId, setDetailId] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
 
-  useEffect(() => { document.title = "Aset Tetap | HO Finance"; }, []);
+  useEffect(() => { document.title = "Aset Tetap | Alora Finance"; }, []);
   useEffect(() => { try { localStorage.setItem("alfi_asset_view", view); } catch { /* abaikan */ } }, [view]);
   useEffect(() => {
     const t = setTimeout(() => { setQ(search); setPage(1); }, 350);
@@ -382,7 +382,7 @@ export default function AsetTetap() {
 
   const reset = (setter) => (v) => { setter(v); setPage(1); };
   const rows = data?.data || [];
-  const toggleCls = (on) => cn("flex h-9 w-9 items-center justify-center", on ? "bg-emerald-600 text-white" : "bg-white text-slate-500 hover:text-emerald-700");
+  const toggleCls = (on) => cn("flex h-9 w-9 items-center justify-center", on ? "bg-brand-600 text-white" : "bg-white text-slate-500 hover:text-brand-700");
 
   return (
     <div className="space-y-4 p-4 sm:p-6">
@@ -419,7 +419,7 @@ export default function AsetTetap() {
       ) : view === "gallery" ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
           {rows.map((a) => (
-            <button key={a.id} type="button" onClick={() => setDetailId(a.id)} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white text-left transition hover:border-emerald-400 hover:shadow-md">
+            <button key={a.id} type="button" onClick={() => setDetailId(a.id)} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white text-left transition hover:border-brand-400 hover:shadow-md">
               <Photo src={a.photo} thumb alt={a.name} className="aspect-[4/3] w-full transition duration-300 group-hover:scale-105" />
               <div className="space-y-1 p-3">
                 <p className="flex items-center gap-1.5 truncate font-mono text-[10px] font-bold text-slate-400"><span className="truncate">{a.code}</span>{a.source === "EXCEL" && <ExcelBadge />}</p>
@@ -464,8 +464,8 @@ export default function AsetTetap() {
         <div className="flex items-center justify-between text-xs text-slate-500">
           <span>{data.total} aset · halaman {data.page} dari {data.pages}</span>
           <div className="flex gap-1.5">
-            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} aria-label="Sebelumnya" className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white hover:border-emerald-400 disabled:opacity-40"><HiOutlineChevronLeft className="h-4 w-4" /></button>
-            <button type="button" disabled={page >= data.pages} onClick={() => setPage((p) => p + 1)} aria-label="Berikutnya" className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white hover:border-emerald-400 disabled:opacity-40"><HiOutlineChevronRight className="h-4 w-4" /></button>
+            <button type="button" disabled={page <= 1} onClick={() => setPage((p) => p - 1)} aria-label="Sebelumnya" className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white hover:border-brand-400 disabled:opacity-40"><HiOutlineChevronLeft className="h-4 w-4" /></button>
+            <button type="button" disabled={page >= data.pages} onClick={() => setPage((p) => p + 1)} aria-label="Berikutnya" className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white hover:border-brand-400 disabled:opacity-40"><HiOutlineChevronRight className="h-4 w-4" /></button>
           </div>
         </div>
       )}

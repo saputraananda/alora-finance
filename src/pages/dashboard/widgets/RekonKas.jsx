@@ -14,7 +14,7 @@ export default function RekonKas() {
       title="Rekonsiliasi & Kas"
       subtitle={d ? rangeLabel(d.period.start_date, d.period.end_date) : undefined}
       right={
-        <Link to="/finance-ho/rekonsiliasi" className="flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline">
+        <Link to="/finance-ho/rekonsiliasi" className="flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline">
           Buka <HiOutlineArrowRight className="h-3 w-3" />
         </Link>
       }

@@ -1,5 +1,6 @@
 import { Cell, Pie, PieChart } from "recharts";
 import { useDashData } from "../data";
+import { brandColor } from "../../../lib/theme";
 import { Card, State, Stat, cn, jt, rangeLabel, unitNote } from "../ui";
 
 const UNIT_LABEL = { waschen: "Waschen", cleanox: "Cleanox" };
@@ -24,7 +25,7 @@ export default function LabaRugi({ unit }) {
               <div className="relative h-[120px] w-[120px] shrink-0">
                 <PieChart width={120} height={120}>
                   <Pie data={[{ v: margin }, { v: 100 - margin }]} dataKey="v" innerRadius={42} outerRadius={56} startAngle={90} endAngle={-270} stroke="none" isAnimationActive={false}>
-                    <Cell fill={profit ? "#2563eb" : "#f43f5e"} />
+                    <Cell fill={profit ? brandColor(600) : "#f43f5e"} />
                     <Cell fill="#eef2f7" />
                   </Pie>
                 </PieChart>
@@ -35,7 +36,7 @@ export default function LabaRugi({ unit }) {
               </div>
               <div className="min-w-0 flex-1 text-xs">
                 <div className="flex items-center justify-between py-0.5">
-                  <span className="flex items-center gap-2 text-slate-600"><span className="h-2 w-2 rounded-full bg-emerald-500" />Pendapatan</span>
+                  <span className="flex items-center gap-2 text-slate-600"><span className="h-2 w-2 rounded-full bg-brand-500" />Pendapatan</span>
                   <span className="font-semibold tabular-nums text-slate-700">{jt(k.revenue)}</span>
                 </div>
                 <div className="flex items-center justify-between py-0.5">
@@ -47,7 +48,7 @@ export default function LabaRugi({ unit }) {
                   <span className={cn("text-2xl font-extrabold tabular-nums", profit ? "text-blue-700" : "text-rose-600")}>{jt(k.net_profit)}</span>
                 </div>
                 {chg != null && (
-                  <p className={cn("mt-1 text-[11px] font-semibold", chg >= 0 ? "text-emerald-600" : "text-rose-600")}>
+                  <p className={cn("mt-1 text-[11px] font-semibold", chg >= 0 ? "text-brand-600" : "text-rose-600")}>
                     {chg >= 0 ? "▲" : "▼"} {Math.abs(chg).toString().replace(".", ",")}% dibanding {rangeLabel(d.period.prev_from, d.period.prev_to)}
                   </p>
                 )}

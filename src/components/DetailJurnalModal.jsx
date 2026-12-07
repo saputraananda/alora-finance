@@ -41,7 +41,7 @@ function currentUserId() {
 export const JOURNAL_STATUS = {
   DRAFT: { label: "Draft", cls: "bg-slate-100 text-slate-600 border-slate-300" },
   PENDING: { label: "Menunggu approval", cls: "bg-amber-50 text-amber-700 border-amber-200" },
-  POSTED: { label: "Diposting", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  POSTED: { label: "Diposting", cls: "bg-success-50 text-success-700 border-success-200" },
   REVERSED: { label: "Dibalik", cls: "bg-rose-50 text-rose-700 border-rose-200" },
 };
 
@@ -176,7 +176,7 @@ export function DetailJurnalModal({ open, journalId, onClose, onReversed, onEdit
         <div className="flex-1 space-y-5 overflow-y-auto p-6">
           {loading && (
             <div className="flex flex-col items-center justify-center py-12 text-slate-400">
-              <HiOutlineArrowPath className="mb-2 h-8 w-8 animate-spin text-emerald-600" />
+              <HiOutlineArrowPath className="mb-2 h-8 w-8 animate-spin text-brand-600" />
               <p className="text-xs">Memuat rincian jurnal...</p>
             </div>
           )}
@@ -244,7 +244,7 @@ export function DetailJurnalModal({ open, journalId, onClose, onReversed, onEdit
                   href={data.attachment_url}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-400 hover:text-emerald-700"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-400 hover:text-brand-700"
                 >
                   <HiOutlinePaperClip className="h-4 w-4" />
                   Lampiran: {data.attachment_name || "lihat file"}
@@ -300,8 +300,8 @@ export function DetailJurnalModal({ open, journalId, onClose, onReversed, onEdit
                   <tfoot className="border-t border-slate-200 bg-slate-50 text-xs font-bold text-slate-800">
                     <tr>
                       <td colSpan={hasOutletLines ? 3 : 2} className="px-3 py-2.5 text-right">Total</td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-emerald-700">{rupiah(data.total_amount)}</td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-emerald-700">{rupiah(data.total_amount)}</td>
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-brand-700">{rupiah(data.total_amount)}</td>
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-brand-700">{rupiah(data.total_amount)}</td>
                     </tr>
                   </tfoot>
                 </table>
@@ -326,7 +326,7 @@ export function DetailJurnalModal({ open, journalId, onClose, onReversed, onEdit
                       type="date"
                       value={reverseDate}
                       onChange={(e) => setReverseDate(e.target.value)}
-                      className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-emerald-500"
+                      className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 outline-none focus:border-brand-500"
                     />
                   </div>
                 </div>
@@ -422,7 +422,7 @@ export function DetailJurnalModal({ open, journalId, onClose, onReversed, onEdit
                 <button
                   type="button"
                   onClick={() => onEdit?.(data.id)}
-                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:border-emerald-400 hover:text-emerald-700"
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:border-brand-400 hover:text-brand-700"
                 >
                   Ubah
                 </button>
@@ -430,7 +430,7 @@ export function DetailJurnalModal({ open, journalId, onClose, onReversed, onEdit
                   type="button"
                   onClick={doSubmit}
                   disabled={busy}
-                  className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-50"
+                  className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-brand-600/20 transition hover:bg-brand-700 disabled:opacity-50"
                 >
                   {busy ? "Mengajukan..." : "Ajukan approval"}
                 </button>
@@ -450,7 +450,7 @@ export function DetailJurnalModal({ open, journalId, onClose, onReversed, onEdit
                   type="button"
                   onClick={doApprove}
                   disabled={busy}
-                  className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-50"
+                  className="rounded-xl bg-success-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-success-600/20 transition hover:bg-success-700 disabled:opacity-50"
                 >
                   {busy ? "Memproses..." : "Setujui"}
                 </button>

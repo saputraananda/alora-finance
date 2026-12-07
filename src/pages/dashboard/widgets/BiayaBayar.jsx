@@ -6,7 +6,7 @@ import { Card, State, Stat, jt, rangeLabel, rupiah } from "../ui";
 export default function BiayaBayar() {
   const entry = useDashData("purchasing");
   const d = entry.data;
-  const link = "text-[11px] font-bold text-emerald-700 hover:underline";
+  const link = "text-[11px] font-bold text-brand-700 hover:underline";
 
   return (
     <Card title="Biaya & Pembayaran" subtitle="Dari Pengajuan karyawan (SuperApp)">

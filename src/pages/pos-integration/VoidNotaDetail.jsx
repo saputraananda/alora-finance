@@ -40,10 +40,10 @@ const STATUS_TONE = {
   Pencucian: "border-sky-200 bg-sky-50 text-sky-700",
   Penyetrikaan: "border-violet-200 bg-violet-50 text-violet-700",
   Pengemasan: "border-amber-200 bg-amber-50 text-amber-800",
-  "Siap Diambil": "border-emerald-200 bg-emerald-50 text-emerald-700",
+  "Siap Diambil": "border-brand-200 bg-brand-50 text-brand-700",
   "Siap Diantar": "border-teal-200 bg-teal-50 text-teal-700",
   "Sedang Diantar": "border-orange-200 bg-orange-50 text-orange-700",
-  Selesai: "border-emerald-300 bg-emerald-100 text-emerald-800",
+  Selesai: "border-success-300 bg-success-100 text-success-800",
   Dibatalkan: "border-rose-200 bg-rose-50 text-rose-700",
 };
 const statusTone = (s) => STATUS_TONE[s] || "border-slate-200 bg-slate-100 text-slate-600";
@@ -51,12 +51,12 @@ const statusTone = (s) => STATUS_TONE[s] || "border-slate-200 bg-slate-100 text-
 function PayBadge({ status, onDark }) {
   const s = status || "Outstanding";
   const light = {
-    Lunas: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    Lunas: "border-success-200 bg-success-50 text-success-700",
     DP: "border-amber-200 bg-amber-50 text-amber-800",
     Outstanding: "border-rose-200 bg-rose-50 text-rose-700",
   };
   const dark = {
-    Lunas: "border-emerald-300/40 bg-emerald-400/20 text-emerald-100",
+    Lunas: "border-success-300/40 bg-success-400/20 text-success-100",
     DP: "border-amber-300/40 bg-amber-400/20 text-amber-100",
     Outstanding: "border-rose-300/40 bg-rose-400/20 text-rose-100",
   };
@@ -89,7 +89,7 @@ const Card = ({ title, icon: Icon, right, children, className }) => (
     {title && (
       <header className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
         <h3 className="flex items-center gap-2 text-sm font-extrabold text-slate-900">
-          {Icon && <Icon className="h-4 w-4 text-[#5f1340]" />}
+          {Icon && <Icon className="h-4 w-4 text-brand-800" />}
           {title}
         </h3>
         {right}
@@ -148,7 +148,7 @@ export default function VoidNotaDetail({ id, row, onBack }) {
         </div>
       )}
 
-      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#5f1340]">
+      <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-brand-800">
         <HiOutlineArrowLeft className="h-4 w-4" /> Kembali ke daftar Void Nota
       </button>
 
@@ -157,7 +157,7 @@ export default function VoidNotaDetail({ id, row, onBack }) {
 
       {n && (
         <>
-          <div className="rounded-3xl bg-gradient-to-br from-[#3d0a28] via-[#5f1340] to-[#7a1a52] px-5 py-5 text-white shadow-lg">
+          <div className="rounded-3xl bg-gradient-to-br from-brand-950 via-brand-800 to-brand-700 px-5 py-5 text-white shadow-lg">
             <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="font-mono text-2xl font-black tracking-wide">{n.order_no}</h2>
               <CopyBtn text={n.order_no} light />
@@ -199,7 +199,7 @@ export default function VoidNotaDetail({ id, row, onBack }) {
               >
                 {qrOpen && (
                   <div className="space-y-1 px-4 py-3 text-xs text-slate-500">
-                    {n.tracking_url ? <a href={n.tracking_url} target="_blank" rel="noreferrer" className="break-all font-semibold text-[#5f1340] underline">{n.tracking_url}</a> : <p>Tautan lacak tidak tersedia di alfi.</p>}
+                    {n.tracking_url ? <a href={n.tracking_url} target="_blank" rel="noreferrer" className="break-all font-semibold text-brand-800 underline">{n.tracking_url}</a> : <p>Tautan lacak tidak tersedia di alfi.</p>}
                   </div>
                 )}
               </Card>
@@ -213,9 +213,9 @@ export default function VoidNotaDetail({ id, row, onBack }) {
                     </div>
                     <PayBadge status={n.payment_status} />
                   </div>
-                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} /></div>
+                  <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-500" style={{ width: `${pct}%` }} /></div>
                   <div className="mt-3 grid grid-cols-2 gap-2">
-                    <div className="rounded-xl bg-emerald-50 px-3 py-2"><p className="text-[9px] font-bold uppercase text-emerald-700">Dibayar</p><p className="text-xs font-extrabold text-emerald-900">Rp {rp(paid)}</p></div>
+                    <div className="rounded-xl bg-success-50 px-3 py-2"><p className="text-[9px] font-bold uppercase text-success-700">Dibayar</p><p className="text-xs font-extrabold text-success-900">Rp {rp(paid)}</p></div>
                     <div className="rounded-xl bg-rose-50 px-3 py-2"><p className="text-[9px] font-bold uppercase text-rose-700">Sisa</p><p className="text-xs font-extrabold text-rose-800">Rp {rp(sisa)}</p></div>
                   </div>
                 </div>
@@ -246,7 +246,7 @@ export default function VoidNotaDetail({ id, row, onBack }) {
                 <div className="space-y-3 p-4">
                   <div className="grid grid-cols-3 gap-2 text-center">
                     <Mini label="Tagihan" value={total} tone="bg-slate-100 text-slate-800" />
-                    <Mini label="Dibayar" value={paid} tone="bg-emerald-50 text-emerald-800" />
+                    <Mini label="Dibayar" value={paid} tone="bg-success-50 text-success-800" />
                     <Mini label="Sisa" value={sisa} tone="bg-rose-50 text-rose-700" />
                   </div>
                   {(d.payments || []).length === 0 ? (
@@ -289,14 +289,14 @@ export default function VoidNotaDetail({ id, row, onBack }) {
                       <p className="text-[11px] text-slate-400">Jumlah item di tiap tahap</p>
                     </div>
                     <div className="flex items-center gap-2">
-                      <div className="h-1.5 w-32 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-[#5f1340]" style={{ width: `${work}%` }} /></div>
-                      <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[11px] font-black text-[#5f1340]">{work}%</span>
+                      <div className="h-1.5 w-32 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-800" style={{ width: `${work}%` }} /></div>
+                      <span className="rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-black text-brand-800">{work}%</span>
                     </div>
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
                     {FLOW.map((s, i) => (
-                      <div key={s.key} className={cn("rounded-xl border px-2 py-2 text-center", counts[i] > 0 ? "border-[#5f1340]/40 bg-rose-50/60" : "border-slate-200 bg-slate-50/60")}>
-                        <p className={cn("text-[10px] font-extrabold uppercase tracking-wider", counts[i] > 0 ? "text-[#5f1340]" : "text-slate-400")}>{s.label}</p>
+                      <div key={s.key} className={cn("rounded-xl border px-2 py-2 text-center", counts[i] > 0 ? "border-brand-800/40 bg-brand-50/60" : "border-slate-200 bg-slate-50/60")}>
+                        <p className={cn("text-[10px] font-extrabold uppercase tracking-wider", counts[i] > 0 ? "text-brand-800" : "text-slate-400")}>{s.label}</p>
                         <p className={cn("text-lg font-black", counts[i] > 0 ? "text-slate-900" : "text-slate-300")}>{counts[i]}</p>
                       </div>
                     ))}
@@ -309,7 +309,7 @@ export default function VoidNotaDetail({ id, row, onBack }) {
                   {items.length === 0 && <p className="text-xs text-slate-400">Tidak ada item.</p>}
                   {items.map((i, idx) => (
                     <div key={i.id || idx} className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5">
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-xs font-black text-[#5f1340]">{idx + 1}</span>
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-xs font-black text-brand-800">{idx + 1}</span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-extrabold text-slate-900">
                           {i.service_name}

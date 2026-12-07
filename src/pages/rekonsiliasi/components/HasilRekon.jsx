@@ -15,14 +15,14 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0
 const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
 const dmy = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "-");
 const METHODS = [["Tunai", "Tunai"], ["QRIS", "QRIS"], ["EDC", "EDC"], ["Transfer", "Transfer"], ["Jurnal", "Jurnal"], ["DEPOSIT", "Deposit"]];
-const METHOD_TONE = { Tunai: "bg-emerald-50 text-emerald-700", QRIS: "bg-violet-50 text-violet-700", EDC: "bg-amber-50 text-amber-700", Transfer: "bg-sky-50 text-sky-700", Jurnal: "bg-slate-100 text-slate-600", Deposit: "bg-sky-50 text-sky-700", DEPOSIT: "bg-sky-50 text-sky-700" };
-const STATUS_TONE = { Matched: "border-emerald-200 bg-emerald-50 text-emerald-700", Difference: "border-rose-200 bg-rose-50 text-rose-700" };
+const METHOD_TONE = { Tunai: "bg-brand-50 text-brand-700", QRIS: "bg-violet-50 text-violet-700", EDC: "bg-amber-50 text-amber-700", Transfer: "bg-sky-50 text-sky-700", Jurnal: "bg-slate-100 text-slate-600", Deposit: "bg-sky-50 text-sky-700", DEPOSIT: "bg-sky-50 text-sky-700" };
+const STATUS_TONE = { Matched: "border-success-200 bg-success-50 text-success-700", Difference: "border-rose-200 bg-rose-50 text-rose-700" };
 const th = "px-3 py-2.5";
 
 const jBtn = "font-mono text-[10px] font-semibold text-sky-700 underline decoration-dotted underline-offset-2 hover:text-sky-900";
 function GlCell({ r, onOpen }) {
-  if (r.state === "DONE") return <span className="inline-flex flex-col items-end"><span className="flex items-center gap-1 text-[11px] font-bold text-emerald-700"><HiOutlineCheckCircle className="h-3.5 w-3.5" /> Sudah di GL</span><button type="button" onClick={() => onOpen(r.journal_id)} title="Lihat jurnal di Buku Besar" className={jBtn}>{r.journal_no}</button></span>;
-  if (r.state === "VIA_SOURCE") return <span className="inline-flex flex-col items-end" title="Uangnya sudah dicatat masuk Bank oleh jurnal asalnya; pencocokan ini hanya membuktikan uangnya masuk."><span className="text-[11px] font-bold text-emerald-700">Sudah di GL lewat jurnal {r.methods.includes("Jurnal") ? "asal" : "POS"}</span>{r.source_journals.length > 0 && <span className="flex flex-wrap justify-end gap-x-2">{r.source_journals.map((j) => <button key={j.id} type="button" onClick={() => onOpen(j.id)} title="Lihat jurnal di Buku Besar" className={jBtn}>{j.no}</button>)}</span>}</span>;
+  if (r.state === "DONE") return <span className="inline-flex flex-col items-end"><span className="flex items-center gap-1 text-[11px] font-bold text-success-700"><HiOutlineCheckCircle className="h-3.5 w-3.5" /> Sudah di GL</span><button type="button" onClick={() => onOpen(r.journal_id)} title="Lihat jurnal di Buku Besar" className={jBtn}>{r.journal_no}</button></span>;
+  if (r.state === "VIA_SOURCE") return <span className="inline-flex flex-col items-end" title="Uangnya sudah dicatat masuk Bank oleh jurnal asalnya; pencocokan ini hanya membuktikan uangnya masuk."><span className="text-[11px] font-bold text-brand-700">Sudah di GL lewat jurnal {r.methods.includes("Jurnal") ? "asal" : "POS"}</span>{r.source_journals.length > 0 && <span className="flex flex-wrap justify-end gap-x-2">{r.source_journals.map((j) => <button key={j.id} type="button" onClick={() => onOpen(j.id)} title="Lihat jurnal di Buku Besar" className={jBtn}>{j.no}</button>)}</span>}</span>;
   if (r.state === "BLOCKED") return <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700" title={r.blockers.join("\n")}><HiOutlineExclamationTriangle className="h-3.5 w-3.5" /> Belum bisa</span>;
   return <span className="text-[11px] font-bold text-sky-700">Siap transfer</span>;
 }
@@ -119,7 +119,7 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
               <p className="font-semibold">{picked.length} pencocokan dipilih · total Rp {rupiah(picked.reduce((a, r) => a + (Number(r.bank_total) || 0), 0))}</p>
               <label className="flex items-center justify-between gap-3 font-semibold">
                 Tanggal jurnal
-                <input type="date" aria-label="Tanggal jurnal" value={pickDate} max={iso(new Date())} onChange={(e) => e.target.value && setPickDate(e.target.value)} className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10" />
+                <input type="date" aria-label="Tanggal jurnal" value={pickDate} max={iso(new Date())} onChange={(e) => e.target.value && setPickDate(e.target.value)} className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10" />
               </label>
             </div>
             <div className="flex justify-end gap-2 border-t border-slate-100 px-4 py-3">
@@ -160,7 +160,7 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
       </HeaderActions>
 
       {msg && (
-        <div className={cn("flex items-start gap-2 rounded-xl border p-3 text-xs font-medium", msg.type === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700")}>
+        <div className={cn("flex items-start gap-2 rounded-xl border p-3 text-xs font-medium", msg.type === "ok" ? "border-success-200 bg-success-50 text-success-700" : "border-rose-200 bg-rose-50 text-rose-700")}>
           {msg.type === "ok" ? <HiOutlineCheckCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <HiOutlineExclamationTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
           <div className="flex-1">
             <p>{msg.text}</p>
@@ -171,7 +171,7 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
       )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[["Hasil rekonsiliasi", s.total, "text-slate-800"], ["Siap transfer", s.ready, "text-sky-700"], ["Belum bisa", s.blocked, "text-amber-700"], ["Sudah di GL", s.done, "text-emerald-700"]].map(([l, v, c]) => (
+        {[["Hasil rekonsiliasi", s.total, "text-slate-800"], ["Siap transfer", s.ready, "text-sky-700"], ["Belum bisa", s.blocked, "text-amber-700"], ["Sudah di GL", s.done, "text-success-700"]].map(([l, v, c]) => (
           <div key={l} className="rounded-2xl border border-slate-200 bg-white p-4">
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{l}</p>
             <p className={cn("mt-1 text-lg font-extrabold tabular-nums", c)}>{data ? rupiah(v || 0) : "-"}</p>
@@ -184,7 +184,7 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="w-10 px-4 py-2.5"><input type="checkbox" aria-label="Pilih semua yang siap" checked={allChecked} disabled={!ready.length} onChange={() => setSel(allChecked ? new Set() : new Set(ready.map((r) => r.match_id)))} className="h-3.5 w-3.5 accent-emerald-600" /></th>
+                <th className="w-10 px-4 py-2.5"><input type="checkbox" aria-label="Pilih semua yang siap" checked={allChecked} disabled={!ready.length} onChange={() => setSel(allChecked ? new Set() : new Set(ready.map((r) => r.match_id)))} className="h-3.5 w-3.5 accent-brand-600" /></th>
                 <th className={th}>Tanggal bank</th><th className={th}>Cabang</th><th className={th}>Metode</th><th className={th}>Transaksi internal</th><th className={th}>Mutasi bank</th>
                 <th className={cn(th, "text-right")}>Internal</th><th className={cn(th, "text-right")}>Bank</th><th className={cn(th, "text-right")}>Selisih</th><th className={th}>Status</th><th className={cn(th, "text-right")}>Buku Besar</th><th className="w-8" />
               </tr>
@@ -193,11 +193,11 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
               {!data ? (
                 Array.from({ length: 4 }).map((_, i) => <tr key={i}>{Array.from({ length: 12 }).map((__, j) => <td key={j} className="px-3 py-3"><div className="h-3 animate-pulse rounded bg-slate-100" /></td>)}</tr>)
               ) : rows.length === 0 ? (
-                <tr><td colSpan={12} className="px-4 py-12 text-center text-slate-400">Tidak ada hasil rekonsiliasi pada filter ini. Pencocokan dibuat di <button type="button" onClick={() => onGoto("transaksi")} className="font-bold text-emerald-700 underline">Rekonsiliasi transaksi</button>.</td></tr>
+                <tr><td colSpan={12} className="px-4 py-12 text-center text-slate-400">Tidak ada hasil rekonsiliasi pada filter ini. Pencocokan dibuat di <button type="button" onClick={() => onGoto("transaksi")} className="font-bold text-brand-700 underline">Rekonsiliasi transaksi</button>.</td></tr>
               ) : rows.map((r) => (
                 <Fragment key={r.match_id}>
-                  <tr className={cn(sel.has(r.match_id) && "bg-emerald-50/40")}>
-                    <td className="px-4 py-3">{r.state === "READY" && <input type="checkbox" aria-label={`Pilih pencocokan ${r.match_id}`} checked={sel.has(r.match_id)} onChange={() => toggle(r.match_id)} className="h-3.5 w-3.5 accent-emerald-600" />}</td>
+                  <tr className={cn(sel.has(r.match_id) && "bg-brand-50/40")}>
+                    <td className="px-4 py-3">{r.state === "READY" && <input type="checkbox" aria-label={`Pilih pencocokan ${r.match_id}`} checked={sel.has(r.match_id)} onChange={() => toggle(r.match_id)} className="h-3.5 w-3.5 accent-success-600" />}</td>
                     <td className="whitespace-nowrap px-3 py-3 tabular-nums text-slate-600">{dmy(r.date)}</td>
                     <td className="px-3 py-3 font-bold text-slate-800">{r.outlet_name}</td>
                     <td className="px-3 py-3">{r.methods.map((m) => <span key={m} className={cn("mr-1 rounded-md px-2 py-0.5 text-[10px] font-bold", METHOD_TONE[m] || "bg-slate-100 text-slate-600")}>{m}</span>)}</td>

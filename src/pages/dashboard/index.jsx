@@ -54,7 +54,7 @@ function AddWidgetModal({ available, onAdd, onClose }) {
                     <p className="text-xs font-bold text-slate-800">{WIDGETS[id].title}</p>
                     <p className="mt-0.5 text-[11px] text-slate-400">{WIDGETS[id].desc}</p>
                   </div>
-                  <button type="button" onClick={() => onAdd(id)} className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700">
+                  <button type="button" onClick={() => onAdd(id)} className="shrink-0 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-700">
                     Tambah
                   </button>
                 </li>
@@ -83,7 +83,7 @@ export default function DashboardFinance() {
   const [overId, setOverId] = useState(null);
 
   useEffect(() => {
-    document.title = "Dashboard | HO Finance";
+    document.title = "Dashboard | Alora Finance";
     api("/finance-ho/dashboard/outlets").then((r) => setOutlets(r.data)).catch(() => { });
     api("/finance-ho/dashboard/layout")
       .then((r) => {
@@ -141,7 +141,7 @@ export default function DashboardFinance() {
         <PageHeader
           crumb="Dashboard"
           icon={HiOutlineChartBar}
-          tone="bg-emerald-50 text-emerald-700"
+          tone="bg-brand-50 text-brand-700"
           title="Dashboard Keuangan HO"
           subtitle={date.ready ? `Periode ${rangeLabel(date.from, date.to)}` : "Pilih rentang tanggal"}
         >
@@ -162,7 +162,7 @@ export default function DashboardFinance() {
                 className={cn(
                   "whitespace-nowrap rounded-[10px] px-3 py-1.5 text-xs font-semibold transition",
                   unit === u.key
-                    ? "bg-emerald-600 text-white shadow-sm"
+                    ? "bg-brand-600 text-white shadow-sm"
                     : "text-slate-600 hover:bg-slate-50"
                 )}
               >
@@ -178,7 +178,7 @@ export default function DashboardFinance() {
             className={cn(
               "flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 text-xs font-bold transition disabled:opacity-50",
               editing
-                ? "border-emerald-300 bg-emerald-50 text-emerald-700"
+                ? "border-brand-300 bg-brand-50 text-brand-700"
                 : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
             )}
           >
@@ -205,7 +205,7 @@ export default function DashboardFinance() {
         </div>
       )}
       {editing && (
-        <p className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800">
+        <p className="mb-4 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-xs text-brand-800">
           Mode atur: seret widget ke posisi yang diinginkan, hapus dengan tanda silang. Perubahan tersimpan otomatis untuk akun Anda.
         </p>
       )}
@@ -217,12 +217,12 @@ export default function DashboardFinance() {
       )}
 
       {!layout ? (
-        <div className="flex justify-center py-20"><div className="h-7 w-7 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" /></div>
+        <div className="flex justify-center py-20"><div className="h-7 w-7 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" /></div>
       ) : !date.ready ? (
         <div className="rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center text-sm text-slate-400">Pilih tanggal awal dan akhir untuk menampilkan data.</div>
       ) : visible.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-200 bg-white py-16 text-center text-sm text-slate-400">
-          Dashboard kosong. Klik <span className="font-bold text-emerald-700">+ Widget</span> untuk menambahkan.
+          Dashboard kosong. Klik <span className="font-bold text-brand-700">+ Widget</span> untuk menambahkan.
         </div>
       ) : (
         <DashboardDataProvider filters={{ from: date.from, to: date.to, outlet, unit }} refreshKey={refreshKey}>
@@ -256,9 +256,9 @@ export default function DashboardFinance() {
                   className={cn(
                     "relative rounded-2xl transition",
                     SPAN[w.span],
-                    editing && "outline-dashed outline-2 outline-emerald-300",
+                    editing && "outline-dashed outline-2 outline-brand-300",
                     dragId === id && "opacity-40",
-                    overId === id && "outline-solid outline-emerald-500 ring-4 ring-emerald-200"
+                    overId === id && "outline-solid outline-brand-500 ring-4 ring-brand-200"
                   )}
                 >
                   <Component unit={unit} />

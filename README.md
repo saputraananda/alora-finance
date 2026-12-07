@@ -1,6 +1,6 @@
 # Alora Finance 
 
-Aplikasi **HO Finance** Alora 
+Aplikasi **Alora Finance** Alora 
 
 ## Struktur
 

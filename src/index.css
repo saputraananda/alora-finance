@@ -3,6 +3,29 @@
 @tailwind utilities;
 
 @layer base {
+  /* Tema Waschen: plum (utama, brand-700 = #5F1340) + emas (aksen CTA/sorotan, gold-400 = #E5B82C).
+     Ganti tema cukup dengan mengubah nilai RGB di bawah ini; aplikasi memakai kelas Tailwind brand-* dan gold-*.
+     Warna sukses (success-*, hijau) dan bahaya (rose-*) sengaja tetap, tidak ikut tema. */
+  :root {
+    --brand-50: 253 244 248;
+    --brand-100: 250 231 240;
+    --brand-200: 244 207 225;
+    --brand-300: 232 169 200;
+    --brand-400: 211 123 166;
+    --brand-500: 176 64 122;
+    --brand-600: 122 26 82;
+    --brand-700: 95 19 64;
+    --brand-800: 77 15 51;
+    --brand-900: 61 10 40;
+    --brand-950: 46 6 32;
+
+    --gold-100: 251 241 207;
+    --gold-400: 229 184 44;
+    --gold-500: 209 163 27;
+    --gold-700: 122 91 0;
+    --gold-ink: 61 10 40; /* teks di atas tombol emas */
+  }
+
   body {
     font-family: 'Plus Jakarta Sans', 'Poppins', sans-serif;
   }
@@ -21,4 +44,12 @@
   opacity: 0.15;
   pointer-events: none;
   z-index: 0;
+}
+
+/* Fokus input berwarna emas (aksen tema), kecuali di halaman login yang tetap hijau */
+input:not(.auth-scope *):focus,
+select:not(.auth-scope *):focus,
+textarea:not(.auth-scope *):focus {
+  border-color: rgb(var(--gold-400)) !important;
+  --tw-ring-color: rgb(var(--gold-400) / 0.3) !important;
 }

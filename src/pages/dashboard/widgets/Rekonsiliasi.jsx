@@ -5,7 +5,7 @@ import { Card, State, cn, ddmm } from "../ui";
 
 // Warna status rekonsiliasi (konsisten dengan menu Rekonsiliasi)
 const CELL = {
-  COCOK: { cls: "bg-emerald-500", label: "Cocok" },
+  COCOK: { cls: "bg-success-500", label: "Cocok" },
   SELISIH: { cls: "bg-amber-500", label: "Selisih" },
   BELUM: { cls: "bg-slate-300", label: "Belum dikunci" },
   KOSONG: { cls: "bg-slate-100 border border-slate-200", label: "Tidak ada transaksi" },
@@ -21,7 +21,7 @@ export default function Rekonsiliasi() {
       title="Rekonsiliasi 8 hari terakhir"
       subtitle="Hijau cocok · oranye selisih · abu-abu belum dikunci"
       right={
-        <Link to="/finance-ho/rekonsiliasi" className="flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline">
+        <Link to="/finance-ho/rekonsiliasi" className="flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline">
           Buka <HiOutlineArrowRight className="h-3 w-3" />
         </Link>
       }

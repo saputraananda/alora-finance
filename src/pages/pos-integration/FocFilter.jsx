@@ -105,7 +105,7 @@ function Checks({ options, value, onChange, cols = 1 }) {
     <div className={cn("grid gap-1.5", cols === 2 ? "sm:grid-cols-2" : "grid-cols-1")}>
       {options.map(([v, l]) => (
         <label key={v} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-1 py-1 text-xs text-slate-700 hover:bg-slate-50">
-          <input type="checkbox" checked={value.includes(v)} onChange={() => toggle(v)} className="h-4 w-4 rounded border-slate-300 accent-emerald-600" />
+          <input type="checkbox" checked={value.includes(v)} onChange={() => toggle(v)} className="h-4 w-4 rounded border-slate-300 accent-brand-600" />
           {l}
         </label>
       ))}
@@ -113,7 +113,7 @@ function Checks({ options, value, onChange, cols = 1 }) {
   );
 }
 
-const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-emerald-500";
+const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-brand-500";
 
 // Modal "Filter": bagian dibuka satu per satu (akordeon) seperti di my-waschen. Nilai baru dipakai setelah "Terapkan".
 export default function FocFilterModal({ value, meta, onApply, onClose }) {
@@ -146,7 +146,7 @@ export default function FocFilterModal({ value, meta, onApply, onClose }) {
             <div className="space-y-1.5">
               {SORTS.map(([v, l]) => (
                 <label key={v} className="flex cursor-pointer items-center gap-2.5 text-xs text-slate-700">
-                  <input type="radio" name="sort" checked={f.sort === v} onChange={() => set("sort", v)} className="h-4 w-4 accent-emerald-600" /> {l}
+                  <input type="radio" name="sort" checked={f.sort === v} onChange={() => set("sort", v)} className="h-4 w-4 accent-brand-600" /> {l}
                 </label>
               ))}
             </div>
@@ -222,7 +222,7 @@ export default function FocFilterModal({ value, meta, onApply, onClose }) {
 
         <div className="grid grid-cols-2 gap-3 border-t border-slate-100 p-4">
           <button type="button" onClick={() => setF(defaultFilter())} className="rounded-xl border border-slate-300 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50">Reset</button>
-          <button type="button" onClick={() => onApply(f)} className="rounded-xl bg-emerald-600 py-2.5 text-xs font-bold text-white hover:bg-emerald-700">Terapkan</button>
+          <button type="button" onClick={() => onApply(f)} className="rounded-xl bg-brand-600 py-2.5 text-xs font-bold text-white hover:bg-brand-700">Terapkan</button>
         </div>
       </div>
     </div>,

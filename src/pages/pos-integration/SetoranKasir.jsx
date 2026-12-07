@@ -18,7 +18,7 @@ const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
 const dmy = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "-");
 const th = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400";
-const inp = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-emerald-500";
+const inp = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand-500";
 
 // Detail jurnal setoran + koreksi. Jurnal yang tercatat tidak diubah di tempat: simpan = jurnal balik + jurnal baru yang benar.
 function SetoranModal({ id, onClose, onSaved }) {
@@ -60,8 +60,8 @@ function SetoranModal({ id, onClose, onSaved }) {
       <div className="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
         <div className="flex items-center justify-between bg-slate-900 px-5 py-4 text-white">
           <div className="flex items-center gap-3">
-            <h3 className="text-sm font-bold">{edit ? "Edit" : "Detail"} Jurnal Setoran Kasir <span className="ml-1 font-mono text-emerald-300">{d?.entry.entry_no}</span></h3>
-            {d && <span className={cn("rounded-full px-2.5 py-0.5 text-[10px] font-bold", canEdit ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-700")}>{canEdit ? "Posted" : "Sudah dikoreksi"}</span>}
+            <h3 className="text-sm font-bold">{edit ? "Edit" : "Detail"} Jurnal Setoran Kasir <span className="ml-1 font-mono text-brand-300">{d?.entry.entry_no}</span></h3>
+            {d && <span className={cn("rounded-full px-2.5 py-0.5 text-[10px] font-bold", canEdit ? "bg-brand-100 text-brand-800" : "bg-slate-200 text-slate-700")}>{canEdit ? "Posted" : "Sudah dikoreksi"}</span>}
           </div>
           <button type="button" onClick={onClose} aria-label="Tutup" className="text-slate-300 hover:text-white"><HiOutlineXMark className="h-5 w-5" /></button>
         </div>
@@ -107,7 +107,7 @@ function SetoranModal({ id, onClose, onSaved }) {
                   </table>
                 </div>
                 {edit && (
-                  <button type="button" onClick={() => setLines((ls) => [...ls, { account_id: d.accounts[0]?.id, code: d.accounts[0]?.code, name: d.accounts[0]?.name, debit: 0, credit: 0, memo: "" }])} className="mt-2 flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline"><HiOutlinePlus className="h-3.5 w-3.5" /> Tambah baris</button>
+                  <button type="button" onClick={() => setLines((ls) => [...ls, { account_id: d.accounts[0]?.id, code: d.accounts[0]?.code, name: d.accounts[0]?.name, debit: 0, credit: 0, memo: "" }])} className="mt-2 flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline"><HiOutlinePlus className="h-3.5 w-3.5" /> Tambah baris</button>
                 )}
               </div>
               {edit && <p className="rounded-lg bg-amber-50 p-3 text-[11px] text-amber-800">Jurnal yang sudah tercatat tidak ditimpa. Saat disimpan, sistem membuat jurnal pembalik untuk jurnal ini, lalu jurnal baru dengan isian di atas. Keduanya tetap terlihat di Buku Besar.</p>}
@@ -120,18 +120,18 @@ function SetoranModal({ id, onClose, onSaved }) {
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-5 py-3.5">
             <div className="text-xs text-slate-600">
               Total debit <strong className="tabular-nums">Rp {rp(td)}</strong> · Total kredit <strong className="tabular-nums">Rp {rp(tc)}</strong>{" "}
-              <span className={cn("ml-1 font-bold", balanced ? "text-emerald-700" : "text-rose-600")}>{balanced ? "Balance" : `Selisih Rp ${rp(Math.abs(td - tc))}`}</span>
+              <span className={cn("ml-1 font-bold", balanced ? "text-success-700" : "text-rose-600")}>{balanced ? "Balance" : `Selisih Rp ${rp(Math.abs(td - tc))}`}</span>
             </div>
             <div className="flex gap-2">
               {!edit ? (
                 <>
                   <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Tutup</button>
-                  {canEdit && <button type="button" onClick={() => setEdit(true)} className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"><HiOutlinePencilSquare className="h-4 w-4" /> Edit</button>}
+                  {canEdit && <button type="button" onClick={() => setEdit(true)} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700"><HiOutlinePencilSquare className="h-4 w-4" /> Edit</button>}
                 </>
               ) : (
                 <>
                   <button type="button" onClick={() => { setEdit(false); setLines(d.lines.map((l) => ({ ...l }))); setDesc(d.entry.description); setErr(""); }} className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-                  <button type="button" onClick={save} disabled={!balanced || busy} className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">{busy ? "Menyimpan..." : "Simpan koreksi"}</button>
+                  <button type="button" onClick={save} disabled={!balanced || busy} className="rounded-lg bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">{busy ? "Menyimpan..." : "Simpan koreksi"}</button>
                 </>
               )}
             </div>
@@ -155,7 +155,7 @@ const SHIFT = { 1: "PAGI", 2: "SORE", 3: "MALAM" };
 const FILTERS = [
   { id: "semua", label: "Semua", tone: "text-slate-800" },
   { id: "belum", label: "Belum Upload", tone: "text-amber-600" },
-  { id: "sudah", label: "Sudah Upload", tone: "text-emerald-600" },
+  { id: "sudah", label: "Sudah Upload", tone: "text-brand-600" },
   { id: "terlambat", label: "Terlambat", tone: "text-rose-600" },
 ];
 
@@ -173,8 +173,8 @@ const TIME_BOX = {
 };
 
 function StatusBlock({ r, today }) {
-  if (r.state === "tidak_perlu") return <div className="flex items-start gap-2"><HiOutlineCheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" /><div><p className="text-sm font-extrabold text-emerald-700">Tidak Perlu Setor</p><p className="text-[11px] text-slate-500">Tidak ada pembayaran tunai</p></div></div>;
-  if (r.state === "sudah") return <div className="flex items-start gap-2"><HiOutlineCheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" /><div><p className="text-sm font-extrabold text-emerald-700">Bukti diupload{r.uploaded_at ? ` ${whenUp(r.uploaded_at)}` : ""}</p>{r.uploaded_by && <p className="text-[11px] text-slate-500">oleh {r.uploaded_by}</p>}</div></div>;
+  if (r.state === "tidak_perlu") return <div className="flex items-start gap-2"><HiOutlineCheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-success-600" /><div><p className="text-sm font-extrabold text-success-700">Tidak Perlu Setor</p><p className="text-[11px] text-slate-500">Tidak ada pembayaran tunai</p></div></div>;
+  if (r.state === "sudah") return <div className="flex items-start gap-2"><HiOutlineCheckCircle className="mt-0.5 h-5 w-5 shrink-0 text-success-600" /><div><p className="text-sm font-extrabold text-success-700">Bukti diupload{r.uploaded_at ? ` ${whenUp(r.uploaded_at)}` : ""}</p>{r.uploaded_by && <p className="text-[11px] text-slate-500">oleh {r.uploaded_by}</p>}</div></div>;
   if (r.state === "terlambat") return <div className="flex items-start gap-2"><HiOutlineClock className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" /><div><p className="text-sm font-extrabold text-rose-700">Terlambat {dayDiff(today, r.deadline)} hari</p><p className="text-[11px] text-rose-600">Batas upload {short(r.deadline)}</p></div></div>;
   return <div className="flex items-start gap-2"><HiOutlineClock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" /><div><p className="text-sm font-extrabold text-amber-800">Bukti setor belum ada</p><p className="text-[11px] text-amber-700">Batas {short(r.deadline)}</p></div></div>;
 }
@@ -233,7 +233,7 @@ export default function SetoranKasir({ filter, q, tick }) {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {FILTERS.map((f) => (
-          <button key={f.id} type="button" onClick={() => setSstatus(f.id)} className={cn("rounded-2xl border bg-white px-4 py-3 text-left transition", sstatus === f.id ? "border-[#5f1340] ring-1 ring-[#5f1340]" : "border-slate-200 hover:border-slate-300")}>
+          <button key={f.id} type="button" onClick={() => setSstatus(f.id)} className={cn("rounded-2xl border bg-white px-4 py-3 text-left transition", sstatus === f.id ? "border-brand-800 ring-1 ring-brand-800" : "border-slate-200 hover:border-slate-300")}>
             <p className="text-[11px] font-semibold text-slate-500">{f.label}</p>
             <p className={cn("mt-0.5 text-2xl font-extrabold", f.tone)}>{rp(data?.counts?.[f.id])}</p>
           </button>

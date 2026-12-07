@@ -18,7 +18,7 @@ function SceneDashboard() {
     <svg viewBox="0 0 640 420" className="h-full w-full" role="img" aria-label="Ilustrasi grafik pendapatan">
       <defs>
         <linearGradient id="hf-bar" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#d1fae5" />
+          <stop offset="0" stopColor="#a7f3d0" />
           <stop offset="1" stopColor="#34d399" />
         </linearGradient>
       </defs>
@@ -164,7 +164,7 @@ export default function LoginHero() {
   }, []);
 
   return (
-    <div className="relative hidden w-[55%] flex-shrink-0 select-none overflow-hidden bg-gradient-to-br from-[#022c22] via-[#065f46] to-[#059669] lg:flex">
+    <div className="relative hidden w-[55%] flex-shrink-0 select-none overflow-hidden bg-gradient-to-br from-[#022c22] via-[#064e3b] to-[#059669] lg:flex">
       {/* Grid overlay */}
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-[size:48px_48px]" />
       {/* Dekorasi lingkaran */}
@@ -195,7 +195,7 @@ export default function LoginHero() {
             <Banknote className="h-5 w-5 text-white" />
           </div>
           <div>
-            <p className="text-xl font-bold leading-none tracking-tight text-white">HO Finance</p>
+            <p className="text-xl font-bold leading-none tracking-tight text-white">Alora Finance</p>
             <p className="mt-0.5 text-xs font-medium tracking-wide text-white/80">Alora SuperApp</p>
           </div>
         </div>

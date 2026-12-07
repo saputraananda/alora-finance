@@ -36,7 +36,7 @@ function todayLocal() {
 
 
 const inputCls =
-  "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+  "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 
 // ── Pilihan akun yang bisa dicari dengan kode atau nama ─────────────────
 // Daftar dirender lewat portal (position: fixed) supaya tidak terpotong oleh overflow tabel/modal,
@@ -126,8 +126,8 @@ function AccountPicker({ value, accounts, onChange, placeholder = "Cari kode ata
                     setOpen(false);
                   }}
                   className={cn(
-                    "flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-emerald-50",
-                    String(a.id) === String(value) && "bg-emerald-50"
+                    "flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs hover:bg-brand-50",
+                    String(a.id) === String(value) && "bg-brand-50"
                   )}
                 >
                   <span className="w-14 shrink-0 font-mono font-bold text-slate-800">{a.code}</span>
@@ -378,7 +378,7 @@ export default function FormJurnalManual() {
             <HiOutlineArrowLeft className="h-4 w-4" />
           </button>
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-emerald-100 bg-emerald-50 text-emerald-700">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-brand-100 bg-brand-50 text-brand-700">
               <HiOutlineBookOpen className="h-5 w-5" />
             </div>
             <div>
@@ -404,7 +404,7 @@ export default function FormJurnalManual() {
             <div>
               <label className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-slate-500">No. jurnal</label>
               <div className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-100/70 px-3 py-1.5 font-mono text-xs font-bold text-slate-600">
-                <HiOutlineSparkles className="h-4 w-4 shrink-0 text-emerald-600" />
+                <HiOutlineSparkles className="h-4 w-4 shrink-0 text-brand-600" />
                 <span className="truncate">{previewNo}</span>
               </div>
             </div>
@@ -479,7 +479,7 @@ export default function FormJurnalManual() {
                         key={i}
                         title="Klik untuk mengubah baris"
                         onClick={() => setDialog({ index: i, account_id: l.account_id })}
-                        className="cursor-pointer hover:bg-emerald-50/40"
+                        className="cursor-pointer hover:bg-brand-50/40"
                       >
                         <td className="px-3 py-2.5 font-mono font-bold text-slate-800">{acc?.code}</td>
                         <td className="px-3 py-2.5 text-slate-600">{acc?.name || `Akun #${l.account_id}`}</td>
@@ -506,7 +506,7 @@ export default function FormJurnalManual() {
             </div>
             <div className="flex flex-col gap-2 border-t border-slate-100 bg-slate-50/50 p-3 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-2 sm:w-96">
-                <HiOutlinePlus className="h-4 w-4 shrink-0 text-emerald-600" />
+                <HiOutlinePlus className="h-4 w-4 shrink-0 text-brand-600" />
                 <div className="flex-1">
                   <AccountPicker
                     value=""
@@ -540,12 +540,12 @@ export default function FormJurnalManual() {
               className={cn(
                 "flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs font-bold",
                 totals.balanced
-                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  ? "border-brand-200 bg-brand-50 text-brand-800"
                   : "border-amber-200 bg-amber-50 text-amber-800"
               )}
             >
               {totals.balanced ? (
-                <HiOutlineCheckCircle className="h-5 w-5 text-emerald-600" />
+                <HiOutlineCheckCircle className="h-5 w-5 text-success-600" />
               ) : (
                 <HiOutlineExclamationTriangle className="h-5 w-5 text-amber-600" />
               )}
@@ -567,7 +567,7 @@ export default function FormJurnalManual() {
                   </button>
                 </span>
               ) : (
-                <label className="cursor-pointer rounded-lg border border-dashed border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-600 transition hover:border-emerald-400 hover:text-emerald-700">
+                <label className="cursor-pointer rounded-lg border border-dashed border-slate-300 bg-white px-3 py-1.5 font-semibold text-slate-600 transition hover:border-brand-400 hover:text-brand-700">
                   {uploading ? "Mengunggah..." : "Pilih file (JPG, PNG, PDF)"}
                   <input
                     type="file"
@@ -599,7 +599,7 @@ export default function FormJurnalManual() {
             onClick={() => handleSave("post")}
             disabled={Boolean(submitting) || loading || !totals.balanced}
             title={totals.balanced ? "" : "Jurnal harus seimbang dulu"}
-            className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-6 py-2.5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
+            className="flex items-center gap-1.5 rounded-xl bg-brand-600 px-6 py-2.5 text-xs font-bold text-white shadow-sm shadow-brand-600/20 transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none"
           >
             {submitting === "post" && <HiOutlineClock className="h-4 w-4 animate-spin" />}
             {submitting === "post" ? "Menyimpan..." : "Simpan"}

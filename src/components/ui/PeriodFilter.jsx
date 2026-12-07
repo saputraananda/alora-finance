@@ -4,7 +4,7 @@ import { cutoffMonthLabel, cutoffRangeForKey, cutoffRangeLabel, recentCutoffKeys
 // Filter periode standar (StrukturCode §12): bulan cutoff 26→25, atau tanggal kustom.
 // value: { custom: boolean, month: "YYYY-MM", from: "YYYY-MM-DD", to: "YYYY-MM-DD" }
 const cls =
-  "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+  "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 
 const fmt = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "-");
 

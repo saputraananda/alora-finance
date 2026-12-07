@@ -22,7 +22,7 @@ import PageHeader, { HeaderSlotContext, PrimaryButton, RefreshButton } from "../
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const inputCls =
-  "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+  "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 const rupiah = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
 
 function AccountSelect({ value, onChange, accounts, types, placeholder = "— pilih akun —" }) {
@@ -87,7 +87,7 @@ export default function Pengaturan() {
   const [slot, setSlot] = useState(null);
 
   useEffect(() => {
-    document.title = "Pengaturan | HO Finance";
+    document.title = "Pengaturan | Alora Finance";
   }, []);
   useEffect(() => {
     setMsg(null);
@@ -160,7 +160,7 @@ export default function Pengaturan() {
                 type="button"
                 aria-current={on ? "page" : undefined}
                 onClick={() => !on && navigate(s.to)}
-                className={cn("w-full rounded-xl border px-3 py-2.5 text-left transition", on ? "border-emerald-500 bg-emerald-50/60" : "border-slate-200 bg-white hover:border-emerald-300")}
+                className={cn("w-full rounded-xl border px-3 py-2.5 text-left transition", on ? "border-brand-500 bg-brand-50/60" : "border-slate-200 bg-white hover:border-brand-300")}
               >
                 <p className="text-xs font-bold text-slate-800">{s.label}</p>
                 <p className="text-[10px] text-slate-400">{s.desc}</p>
@@ -171,7 +171,7 @@ export default function Pengaturan() {
 
         <div className="min-w-0 space-y-5">
       {msg && (
-        <div className={cn("flex items-start gap-2 rounded-xl border p-3 text-xs font-medium", msg.type === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700")}>
+        <div className={cn("flex items-start gap-2 rounded-xl border p-3 text-xs font-medium", msg.type === "ok" ? "border-success-200 bg-success-50 text-success-700" : "border-rose-200 bg-rose-50 text-rose-700")}>
           {msg.type === "ok" ? <HiOutlineCheckCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <HiOutlineExclamationTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
           <span>{msg.text}</span>
         </div>
@@ -200,7 +200,7 @@ export default function Pengaturan() {
                       <td className="px-3 py-3 text-slate-600">{c.branch_head || "-"}</td>
                       <td className="px-3 py-3 tabular-nums text-slate-600">{c.start_date ? `${c.start_date.slice(8, 10)}/${c.start_date.slice(5, 7)}/${c.start_date.slice(0, 4)}` : <span className="text-slate-400">semua hari</span>}</td>
                       <td className="px-3 py-3 text-right">
-                        <button type="button" onClick={() => setModal({ kind: "cabang", form: { ...c } })} className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-emerald-400 hover:text-emerald-700">
+                        <button type="button" onClick={() => setModal({ kind: "cabang", form: { ...c } })} className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-brand-400 hover:text-brand-700">
                           <HiOutlinePencilSquare className="h-4 w-4" />
                         </button>
                       </td>
@@ -231,7 +231,7 @@ export default function Pengaturan() {
                       <td className="px-3 py-3 text-slate-600">{m.dest_bank_id ? bankLabel(m.dest_bank_id) : "-"}</td>
                       <td className="px-3 py-3 text-right tabular-nums text-slate-600">{m.tolerance != null ? rupiah(m.tolerance) : "-"}</td>
                       <td className="px-3 py-3 text-right">
-                        <button type="button" onClick={() => setModal({ kind: "method", form: { ...m } })} className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-emerald-400 hover:text-emerald-700">
+                        <button type="button" onClick={() => setModal({ kind: "method", form: { ...m } })} className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-brand-400 hover:text-brand-700">
                           <HiOutlinePencilSquare className="h-4 w-4" />
                         </button>
                       </td>
@@ -265,10 +265,10 @@ export default function Pengaturan() {
                       <td className="px-3 py-3 text-slate-600">{b.holder}</td>
                       <td className="px-3 py-3 text-slate-600">{b.account_code ? `${b.account_code} ${b.account_name}` : <span className="text-amber-600">pakai akun Bank bawaan</span>}</td>
                       <td className="px-3 py-3">
-                        <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-bold", b.is_active ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-400")}>{b.is_active ? "Aktif" : "Nonaktif"}</span>
+                        <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-bold", b.is_active ? "border-brand-200 bg-brand-50 text-brand-700" : "border-slate-200 bg-slate-50 text-slate-400")}>{b.is_active ? "Aktif" : "Nonaktif"}</span>
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-right">
-                        <button type="button" onClick={() => setModal({ kind: "bank", form: { ...b } })} className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-emerald-400 hover:text-emerald-700">
+                        <button type="button" onClick={() => setModal({ kind: "bank", form: { ...b } })} className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-brand-400 hover:text-brand-700">
                           <HiOutlinePencilSquare className="h-4 w-4" />
                         </button>
                         <button type="button" onClick={() => setConfirm(b)} className="ml-1.5 rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-rose-300 hover:text-rose-500">
@@ -398,7 +398,7 @@ export default function Pengaturan() {
           footer={
             <>
               <button type="button" onClick={() => setModal(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-              <button type="button" disabled={saving} onClick={() => call(() => api(`/finance-ho/settings/cabang/${modal.form.outlet_id}`, { method: "PUT", body: JSON.stringify(modal.form) }))} className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">{saving ? "Menyimpan..." : "Simpan"}</button>
+              <button type="button" disabled={saving} onClick={() => call(() => api(`/finance-ho/settings/cabang/${modal.form.outlet_id}`, { method: "PUT", body: JSON.stringify(modal.form) }))} className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">{saving ? "Menyimpan..." : "Simpan"}</button>
             </>
           }
         >
@@ -423,7 +423,7 @@ export default function Pengaturan() {
           footer={
             <>
               <button type="button" onClick={() => setModal(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-              <button type="button" disabled={saving} onClick={() => call(() => api(`/finance-ho/settings/method/${modal.form.code}`, { method: "PUT", body: JSON.stringify(modal.form) }))} className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">{saving ? "Menyimpan..." : "Simpan"}</button>
+              <button type="button" disabled={saving} onClick={() => call(() => api(`/finance-ho/settings/method/${modal.form.code}`, { method: "PUT", body: JSON.stringify(modal.form) }))} className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">{saving ? "Menyimpan..." : "Simpan"}</button>
             </>
           }
         >
@@ -460,7 +460,7 @@ export default function Pengaturan() {
                 type="button"
                 disabled={saving}
                 onClick={() => call(() => api(modal.form.id ? `/finance-ho/settings/bank-accounts/${modal.form.id}` : "/finance-ho/settings/bank-accounts", { method: modal.form.id ? "PUT" : "POST", body: JSON.stringify(modal.form) }))}
-                className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50"
               >
                 {saving ? "Menyimpan..." : "Simpan"}
               </button>

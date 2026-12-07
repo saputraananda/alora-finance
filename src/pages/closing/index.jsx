@@ -10,7 +10,7 @@ const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
 
 const STATUS = {
-  DONE: { label: "Selesai", icon: HiOutlineCheckCircle, ring: "bg-emerald-500 text-white", chip: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  DONE: { label: "Selesai", icon: HiOutlineCheckCircle, ring: "bg-success-500 text-white", chip: "bg-success-50 text-success-700 border-success-200" },
   PENDING: { label: "Belum", icon: HiOutlineClock, ring: "bg-amber-100 text-amber-700", chip: "bg-amber-50 text-amber-700 border-amber-200" },
   UNAVAILABLE: { label: "Belum tersedia", icon: HiOutlineMinusCircle, ring: "bg-slate-100 text-slate-400", chip: "bg-slate-50 text-slate-400 border-slate-200" },
 };
@@ -76,7 +76,7 @@ function ChecklistPeriode() {
               {s.unavailable > 0 && <p className="text-[11px] text-slate-400">{s.unavailable} langkah menunggu modul yang belum tersedia</p>}
             </div>
             <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all" style={{ width: `${pct}%` }} />
+              <div className="h-full rounded-full bg-gradient-to-r from-brand-600 to-brand-400 transition-all" style={{ width: `${pct}%` }} />
             </div>
           </div>
 
@@ -101,15 +101,15 @@ function ChecklistPeriode() {
                       )}
                     </div>
                     {st.manual && (
-                      <button type="button" disabled={busy} onClick={() => toggleReview(st.status !== "DONE")} className={cn("rounded-lg border px-3 py-1.5 text-[11px] font-bold transition disabled:opacity-50", st.status === "DONE" ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-50" : "border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100")}>
+                      <button type="button" disabled={busy} onClick={() => toggleReview(st.status !== "DONE")} className={cn("rounded-lg border px-3 py-1.5 text-[11px] font-bold transition disabled:opacity-50", st.status === "DONE" ? "border-slate-200 bg-white text-slate-600 hover:bg-slate-50" : "border-brand-300 bg-brand-50 text-brand-700 hover:bg-brand-100")}>
                         {st.status === "DONE" ? "Batalkan tanda" : "Tandai sudah direview"}
                       </button>
                     )}
                     {st.link && st.status !== "UNAVAILABLE" && (
-                      <Link to={st.link} className="flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline">Buka <HiOutlineArrowRight className="h-3 w-3" /></Link>
+                      <Link to={st.link} className="flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline">Buka <HiOutlineArrowRight className="h-3 w-3" /></Link>
                     )}
                     {st.link && st.status === "UNAVAILABLE" && st.no === 3 && (
-                      <Link to={st.link} className="flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:underline">Buka <HiOutlineArrowRight className="h-3 w-3" /></Link>
+                      <Link to={st.link} className="flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline">Buka <HiOutlineArrowRight className="h-3 w-3" /></Link>
                     )}
                     <span className={cn("whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[10px] font-bold", meta.chip)}>{meta.label}</span>
                   </li>
@@ -145,7 +145,7 @@ export default function TutupBuku() {
   const active = TABS.find((t) => t.id === tab);
 
   useEffect(() => {
-    document.title = "Tutup Buku | HO Finance";
+    document.title = "Tutup Buku | Alora Finance";
   }, []);
 
   return (
@@ -154,7 +154,7 @@ export default function TutupBuku() {
       <div className="border-b border-slate-200 bg-white px-0 print:hidden sm:px-2" role="tablist" aria-label="Tutup Buku">
         <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {TABS.map(({ id, label, icon: Icon }) => (
-            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={cn("-mb-px flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition", tab === id ? "border-emerald-600 text-emerald-700" : "border-transparent text-slate-500 hover:text-slate-800")}>
+            <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={cn("-mb-px flex shrink-0 items-center gap-2 border-b-2 px-4 py-3 text-xs font-bold transition", tab === id ? "border-brand-600 text-brand-700" : "border-transparent text-slate-500 hover:text-slate-800")}>
               <Icon className="h-4 w-4" /> {label}
             </button>
           ))}

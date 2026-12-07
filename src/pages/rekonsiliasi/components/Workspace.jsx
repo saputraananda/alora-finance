@@ -15,12 +15,12 @@ const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
 const dm = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "-");
 const TOL = 1;
-const inputCls = "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+const inputCls = "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 const thCls = "px-2 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-500";
 
 // Istilah status dipertahankan (pengguna Finance); ikon agar tidak hanya warna
 const STATUS = {
-  Matched: ["✓ Matched", "border-emerald-200 bg-emerald-50 text-emerald-700"],
+  Matched: ["✓ Matched", "border-success-200 bg-success-50 text-success-700"],
   Unmatched: ["○ Unmatched", "border-slate-300 bg-slate-50 text-slate-600"],
   Partial: ["◐ Partially Matched", "border-sky-200 bg-sky-50 text-sky-700"],
   PendingBank: ["⏳ Pending Bank", "border-amber-200 bg-amber-50 text-amber-700"],
@@ -42,14 +42,14 @@ const keyOf = (it) => `${it.ref_type}:${it.ref_key}`;
 function SelectedBox({ rows, onRemove, total }) {
   if (!rows.length) return null;
   return (
-    <div className="border-b border-emerald-200 bg-emerald-50/70 px-4 py-2.5">
-      <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+    <div className="border-b border-brand-200 bg-brand-50/70 px-4 py-2.5">
+      <div className="mb-1.5 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-brand-800">
         <span>Dipilih ({rows.length})</span>
         <span className="tabular-nums">Total Rp {rp(total)}</span>
       </div>
       <ul className="max-h-28 space-y-1 overflow-y-auto pr-1">
         {rows.map((r) => (
-          <li key={r.key} className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-[11px]">
+          <li key={r.key} className="flex items-center gap-2 rounded-lg border border-brand-200 bg-white px-2.5 py-1.5 text-[11px]">
             <span className="shrink-0 tabular-nums text-slate-400">{dm(r.date)}</span>
             <span className="min-w-0 flex-1 truncate font-semibold text-slate-700" title={r.title}>{r.title}</span>
             {r.sub && <span className="hidden shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500 sm:inline">{r.sub}</span>}
@@ -91,7 +91,7 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
           <div>
             <h3 className="flex items-center gap-2 text-base font-bold text-slate-800">
               Konfirmasi Matching & Alokasi
-              {!equal && <span className={cn("rounded-full px-2.5 py-0.5 text-[10px] font-bold", short ? "bg-rose-50 text-rose-600" : "bg-emerald-50 text-emerald-700")}>{short ? "Selisih −" : "Selisih +"}</span>}
+              {!equal && <span className={cn("rounded-full px-2.5 py-0.5 text-[10px] font-bold", short ? "bg-rose-50 text-rose-600" : "bg-brand-50 text-brand-700")}>{short ? "Selisih −" : "Selisih +"}</span>}
             </h3>
             <p className="mt-0.5 text-[11px] text-slate-400">Kategori payment dan penyelesaian selisih ditentukan di sini. Belum disimpan sebelum dikonfirmasi.</p>
           </div>
@@ -123,9 +123,9 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
           <div className="overflow-hidden rounded-xl border border-slate-200">
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5"><div><p className="font-bold text-slate-700">Total Nota</p><p className="text-[10px] text-slate-400">Transaksi internal / POS</p></div><p className="text-sm font-extrabold tabular-nums text-slate-800">Rp {rp(totals.internal)}</p></div>
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5"><div><p className="font-bold text-slate-700">Total Uang Masuk</p><p className="text-[10px] text-slate-400">Mutasi bank</p></div><p className="text-sm font-extrabold tabular-nums text-slate-800">Rp {rp(totals.bank)}</p></div>
-            <div className={cn("flex items-center justify-between px-4 py-2.5", equal ? "bg-emerald-50/60" : short ? "bg-rose-50/60" : "bg-emerald-50/60")}>
-              <p className="flex items-center gap-2 font-bold text-slate-700">Selisih {!equal && <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", short ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700")}>{short ? "Kurang" : "Lebih"}</span>}</p>
-              <p className={cn("text-base font-extrabold tabular-nums", equal ? "text-emerald-700" : short ? "text-rose-600" : "text-emerald-700")}>{equal ? "Rp 0" : short ? `−Rp ${rp(gap)}` : `+Rp ${rp(gap)}`}</p>
+            <div className={cn("flex items-center justify-between px-4 py-2.5", equal ? "bg-brand-50/60" : short ? "bg-rose-50/60" : "bg-brand-50/60")}>
+              <p className="flex items-center gap-2 font-bold text-slate-700">Selisih {!equal && <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", short ? "bg-rose-100 text-rose-700" : "bg-brand-100 text-brand-700")}>{short ? "Kurang" : "Lebih"}</span>}</p>
+              <p className={cn("text-base font-extrabold tabular-nums", equal ? "text-success-700" : short ? "text-rose-600" : "text-brand-700")}>{equal ? "Rp 0" : short ? `−Rp ${rp(gap)}` : `+Rp ${rp(gap)}`}</p>
             </div>
           </div>
 
@@ -137,7 +137,7 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
           )}
 
           {equal ? (
-            <p className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 font-semibold text-emerald-800">✓ Total sama. Pencocokan penuh.</p>
+            <p className="rounded-xl border border-success-200 bg-success-50/60 p-3 font-semibold text-success-800">✓ Total sama. Pencocokan penuh.</p>
           ) : (
             <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-3">
               <p className="font-semibold text-amber-900">Ada selisih Rp {rp(gap)} ({short ? "uang masuk kurang dari nota" : "uang masuk lebih besar dari nota"}). Alokasikan selisih ini ke akun di bawah.</p>
@@ -183,7 +183,7 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
                   </div>
                   {alloc.type === "PIUTANG" && <p className="rounded-lg bg-amber-100/70 p-2.5 text-[11px] font-semibold text-amber-900">Terdapat selisih sebesar Rp {rp(gap)}. Akan otomatis masuk ke akun piutang.</p>}
                   {alloc.type === "BANK_CHARGE" && <p className="rounded-lg bg-amber-100/70 p-2.5 text-[11px] font-semibold text-amber-900">Selisih Rp {rp(gap)} dicatat sebagai biaya bank (Beban Administrasi / MDR).</p>}
-                  {alloc.type === "DEPOSIT" && <p className="rounded-lg bg-emerald-100/70 p-2.5 text-[11px] font-semibold text-emerald-900">Kelebihan Rp {rp(gap)} dicatat sebagai deposit (kewajiban), bukan pendapatan.</p>}
+                  {alloc.type === "DEPOSIT" && <p className="rounded-lg bg-brand-100/70 p-2.5 text-[11px] font-semibold text-brand-900">Kelebihan Rp {rp(gap)} dicatat sebagai deposit (kewajiban), bukan pendapatan.</p>}
                   {alloc.type === "PELUNASAN" && picked && gap > picked.remaining + TOL && <p className="rounded-lg bg-rose-100/70 p-2.5 text-[11px] font-semibold text-rose-800">Kelebihan lebih besar dari sisa kekurangan (Rp {rp(picked.remaining)}). Pilih kekurangan lain atau alokasikan ke Deposit.</p>}
                   <label className="block text-[11px] font-semibold text-slate-600">Remark selisih <span className="font-normal text-slate-400">(opsional)</span>
                     <textarea rows={2} value={expl} onChange={(e) => setExpl(e.target.value)} placeholder={short ? "Mis. Setoran tunai kurang, sisa Rp 496.260 belum disetor kasir. Akan disetor susulan." : "Mis. Setoran susulan kekurangan shift sore 12 Nov (Kasir Rizky)."} className={cn(inputCls, "mt-1 w-full resize-none")} />
@@ -205,7 +205,7 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/50 px-6 py-4">
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-          <button type="button" disabled={!ready || busy || !allocOk} onClick={onConfirm} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
+          <button type="button" disabled={!ready || busy || !allocOk} onClick={onConfirm} className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
             {busy ? "Menyimpan..." : "Konfirmasi Pencocokan"}
           </button>
         </div>
@@ -284,7 +284,7 @@ function Detail({ target, onClose, onChanged }) {
           {target.side === "L" && !pays && ["POS_CASH", "POS_TRF", "POS_ONLINE"].includes(x.ref_type) && (
             <div role="status" aria-live="polite">
               <p className="mb-1.5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                <span className="h-3 w-3 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
                 Memuat nota di balik transaksi ini…
               </p>
               <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
@@ -307,10 +307,10 @@ function Detail({ target, onClose, onChanged }) {
                     {p.has_proof && p.proof ? (
                       <button type="button" onClick={() => setPhoto(p.proof)} className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-200" title="Lihat bukti pembayaran"><img src={p.proof} alt="" className="h-full w-full object-cover" loading="lazy" /></button>
                     ) : (
-                      <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-dashed", p.has_proof ? "border-emerald-300 text-emerald-600" : "border-slate-200 text-slate-300")} title={p.has_proof ? "Ada foto bukti (alamat server foto belum diatur)" : "Tidak ada foto bukti"}><HiOutlinePhoto className="h-4 w-4" /></span>
+                      <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-dashed", p.has_proof ? "border-brand-300 text-brand-600" : "border-slate-200 text-slate-300")} title={p.has_proof ? "Ada foto bukti (alamat server foto belum diatur)" : "Tidak ada foto bukti"}><HiOutlinePhoto className="h-4 w-4" /></span>
                     )}
                     <button type="button" onClick={() => setNota(p.transaction_id)} className="min-w-0 flex-1 text-left">
-                      <p className="truncate font-mono text-[11px] font-bold text-emerald-700 hover:underline">{p.order_no}</p>
+                      <p className="truncate font-mono text-[11px] font-bold text-brand-700 hover:underline">{p.order_no}</p>
                       <p className="truncate text-[11px] text-slate-500">{p.time} · {p.method}{p.customer ? ` · ${p.customer}` : ""}{p.label && <span className="ml-1.5 rounded bg-fuchsia-100 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-700">{p.label}</span>}</p>
                     </button>
                     <span className="shrink-0 font-semibold tabular-nums text-slate-700">Rp {rp(p.amount)}</span>
@@ -586,7 +586,7 @@ export default function Workspace() {
           </FieldSelect>
           <PeriodPicker value={period} onChange={setPeriod} maxDate={todayWib()} />
         </MoreFilters>
-        <button type="button" onClick={() => setShowImport(true)} className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:border-emerald-400 hover:text-emerald-700"><HiOutlineArrowUpTray className="h-4 w-4" /> Import Excel/CSV</button>
+        <button type="button" onClick={() => setShowImport(true)} className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700"><HiOutlineArrowUpTray className="h-4 w-4" /> Import Excel/CSV</button>
         <PrimaryButton onClick={autoMatch}>✦ Auto match</PrimaryButton>
         <RefreshButton onClick={load} spinning={loading} />
       </HeaderActions>
@@ -614,18 +614,18 @@ export default function Workspace() {
         {[
           { k: "belum", label: "Total Transaksi / Nota", v: s?.internal_count, tone: "text-slate-800", sub: s ? `${rp(s.reconciliated)} reconciliated · ${rp(s.belum)} belum selesai` : "" },
           { k: "PendingBank", label: "Pending Bank", v: s?.pending_bank, tone: "text-amber-600", sub: "menunggu uang masuk di bank" },
-          { k: "Matched", label: "Matched", v: s?.matched, tone: "text-emerald-600", sub: "sudah cocok dengan bank" },
+          { k: "Matched", label: "Matched", v: s?.matched, tone: "text-success-600", sub: "sudah cocok dengan bank" },
           { k: "Difference", label: "Difference", v: s?.difference, tone: "text-rose-600", sub: "pasang dengan selisih", split: true },
           { k: "deposit", label: "Deposit", v: da ? `Rp ${rp(da.deposit)}` : "-", tone: "text-sky-700", sub: "kelebihan bayar disimpan sebagai deposit", dep: true },
         ].map((c) => c.dep ? (
-          <button key={c.k} type="button" onClick={() => { setDepMode((v) => !v); clear(); }} className={cn("rounded-2xl border bg-white p-4 text-left shadow-sm transition hover:border-emerald-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400", depMode ? "border-emerald-500 bg-emerald-50/40 ring-2 ring-emerald-200" : "border-slate-200")}>
+          <button key={c.k} type="button" onClick={() => { setDepMode((v) => !v); clear(); }} className={cn("rounded-2xl border bg-white p-4 text-left shadow-sm transition hover:border-brand-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400", depMode ? "border-brand-500 bg-brand-50/40 ring-2 ring-brand-200" : "border-slate-200")}>
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{c.label}</p>
             <p className={cn("mt-1 text-xl font-extrabold tabular-nums", c.tone)}>{loading && !data ? "…" : c.v}</p>
             {da?.deposit_remaining != null && <p className="mt-0.5 text-[11px] font-bold tabular-nums text-sky-700">sisa Rp {rp(da.deposit_remaining)}</p>}
             <p className="mt-0.5 text-[10px] leading-snug text-slate-400">{depMode ? "mode deposit aktif · klik untuk kembali" : c.sub}</p>
           </button>
         ) : c.split ? (
-          <div key={c.k} className={cn("rounded-2xl border bg-white p-4 text-left shadow-sm transition", statusF === "Difference" ? "border-emerald-500 ring-2 ring-emerald-200" : "border-slate-200 hover:border-emerald-300")}>
+          <div key={c.k} className={cn("rounded-2xl border bg-white p-4 text-left shadow-sm transition", statusF === "Difference" ? "border-brand-500 ring-2 ring-brand-200" : "border-slate-200 hover:border-brand-300")}>
             <button type="button" onClick={() => { setAllocF(""); setStatusF(statusF === "Difference" && !allocF ? "all" : "Difference"); }} className="block w-full text-left">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{c.label}</p>
               <p className={cn("mt-1 text-xl font-extrabold tabular-nums", c.tone)}>{loading && !data ? "…" : rp(c.v)}</p>
@@ -635,7 +635,7 @@ export default function Workspace() {
               {[["BANK_CHARGE", "Bank Charge", s?.diff_pairs?.bank_charge, da?.bank_charge, "Alasan MDR / biaya bank"], ["PIUTANG", "Piutang", s?.diff_pairs?.piutang, da?.piutang, "Ditagih ke kasir / pelanggan"], ["OTHER", "Lainnya", s?.diff_pairs?.lainnya, (da?.belum_dialokasi || 0) + (da?.deposit || 0) + (da?.pelunasan || 0), "Deposit, pelunasan, atau belum dialokasi"]].filter(([k, , n]) => k !== "OTHER" || n > 0).map(([k, l, n, amt, tip], i) => (
                 <span key={k} className="flex items-center gap-2">
                   {i > 0 && <span className="text-slate-300">·</span>}
-                  <button type="button" title={`${tip} — Rp ${rp(amt || 0)}`} onClick={() => { setStatusF("Difference"); setAllocF(allocF === k && statusF === "Difference" ? "" : k); }} className={cn("rounded font-semibold hover:text-emerald-700", statusF === "Difference" && allocF === k ? "font-bold text-emerald-700 underline" : "text-slate-400")}>
+                  <button type="button" title={`${tip} — Rp ${rp(amt || 0)}`} onClick={() => { setStatusF("Difference"); setAllocF(allocF === k && statusF === "Difference" ? "" : k); }} className={cn("rounded font-semibold hover:text-brand-700", statusF === "Difference" && allocF === k ? "font-bold text-brand-700 underline" : "text-slate-400")}>
                     {l} {rp(n || 0)}
                   </button>
                 </span>
@@ -643,7 +643,7 @@ export default function Workspace() {
             </div>
           </div>
         ) : (
-          <button key={c.k} type="button" onClick={() => { setDepMode(false); setStatusF(statusF === c.k ? "all" : c.k); }} className={cn("rounded-2xl border bg-white p-4 text-left shadow-sm transition hover:border-emerald-300", statusF === c.k && !depMode ? "border-emerald-500 ring-2 ring-emerald-200" : "border-slate-200")}>
+          <button key={c.k} type="button" onClick={() => { setDepMode(false); setStatusF(statusF === c.k ? "all" : c.k); }} className={cn("rounded-2xl border bg-white p-4 text-left shadow-sm transition hover:border-brand-300", statusF === c.k && !depMode ? "border-brand-500 ring-2 ring-brand-200" : "border-slate-200")}>
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{c.label}</p>
             <p className={cn("mt-1 text-xl font-extrabold tabular-nums", c.tone)}>{loading && !data ? "…" : rp(c.v)}</p>
             <p className="mt-0.5 text-[10px] leading-snug text-slate-400">{statusF === c.k && !depMode ? "filter aktif · klik untuk semua" : c.sub}</p>
@@ -655,7 +655,7 @@ export default function Workspace() {
 
       {!depMode && <>
       <div className="flex rounded-xl border border-slate-200 bg-white p-0.5 xl:hidden">
-        {[["L", "Transaksi Internal"], ["R", "Mutasi Bank"]].map(([k, l]) => <button key={k} type="button" onClick={() => setPane(k)} className={cn("flex-1 rounded-[10px] px-3 py-2 text-xs font-semibold", pane === k ? "bg-emerald-600 text-white" : "text-slate-600")}>{l}</button>)}
+        {[["L", "Transaksi Internal"], ["R", "Mutasi Bank"]].map(([k, l]) => <button key={k} type="button" onClick={() => setPane(k)} className={cn("flex-1 rounded-[10px] px-3 py-2 text-xs font-semibold", pane === k ? "bg-brand-600 text-white" : "text-slate-600")}>{l}</button>)}
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
@@ -669,7 +669,7 @@ export default function Workspace() {
             </div>
           </div>
           {cand.size > 0 && (
-            <p className="border-b border-emerald-100 bg-emerald-50 px-4 py-2 text-[11px] font-semibold text-emerald-800">✦ {cand.size} pasangan untuk mutasi bank yang dicentang ditampilkan di paling atas{selL.size ? " (pasangan terbaik sudah dicentang)" : ""}.</p>
+            <p className="border-b border-brand-100 bg-brand-50 px-4 py-2 text-[11px] font-semibold text-brand-800">✦ {cand.size} pasangan untuk mutasi bank yang dicentang ditampilkan di paling atas{selL.size ? " (pasangan terbaik sudah dicentang)" : ""}.</p>
           )}
           <SelectedBox
             rows={selLRows.map((x) => ({ key: keyOf(x), date: x.date, title: x.ref, sub: x.outlet_name, amount: x.remaining }))}
@@ -688,8 +688,8 @@ export default function Workspace() {
                   const exp = open.has(k);
                   return (
                     <Fragment key={k}>
-                      <tr id={`L-${x.ref_type}-${x.ref_key}`} onClick={() => setDetail({ side: "L", row: x })} className={cn("cursor-pointer hover:bg-slate-50", selL.has(k) && "bg-emerald-50", c && "bg-emerald-50/40 shadow-[inset_3px_0_0_#10b981]")}>
-                        <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="h-4 w-4 accent-emerald-600" aria-label={`Pilih ${x.ref}`} checked={selL.has(k)} disabled={!x.matchable || x.remaining <= TOL} onChange={() => toggleL(x)} /></td>
+                      <tr id={`L-${x.ref_type}-${x.ref_key}`} onClick={() => setDetail({ side: "L", row: x })} className={cn("cursor-pointer hover:bg-slate-50", selL.has(k) && "bg-brand-50", c && "bg-brand-50/40 shadow-[inset_3px_0_0_rgb(var(--gold-400))]")}>
+                        <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="h-4 w-4 accent-brand-600" aria-label={`Pilih ${x.ref}`} checked={selL.has(k)} disabled={!x.matchable || x.remaining <= TOL} onChange={() => toggleL(x)} /></td>
                         <td className="whitespace-nowrap px-2 py-2.5 align-top text-slate-500">{dm(x.date)}</td>
                         <td className="max-w-[240px] px-2 py-2.5">
                           <div className="font-mono text-[11px] font-semibold text-slate-700">
@@ -704,7 +704,7 @@ export default function Workspace() {
                               ↔ {p.bank_label} · {p.recon_code || `#${p.statement_id}`} · Rp {rp(p.amount)}{p.other_bank ? " · buka rekening ›" : ""}
                             </button>
                           ))}
-                          {c && <span className="ml-1 mt-0.5 inline-block rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800">✦ {c}% cocok</span>}
+                          {c && <span className="ml-1 mt-0.5 inline-block rounded bg-success-100 px-1.5 py-0.5 text-[10px] font-bold text-success-800">✦ {c}% cocok</span>}
                         </td>
                         <td className="px-2 py-2.5 align-top">{x.method}</td>
                         <td className="px-2 py-2.5 text-right align-top font-semibold tabular-nums">{x.dir === "IN" ? rp(x.amount) : ""}</td>
@@ -720,7 +720,7 @@ export default function Workspace() {
           </div>
           <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-400">
             <span>Menampilkan {Math.min(L.length, limitL)} dari {L.length} transaksi</span>
-            {L.length > limitL && <button type="button" onClick={() => setLimitL((n) => n + 200)} className="font-bold text-emerald-700">Tampilkan lebih banyak</button>}
+            {L.length > limitL && <button type="button" onClick={() => setLimitL((n) => n + 200)} className="font-bold text-brand-700">Tampilkan lebih banyak</button>}
           </div>
         </section>
 
@@ -745,13 +745,13 @@ export default function Workspace() {
                 {loading && !data ? <Skeleton cols={8} /> : R.length === 0 ? (
                   <tr><td colSpan={8} className="px-4 py-14 text-center">
                     <p className="text-xs text-slate-400">{bankRows.length === 0 && !s?.bank_unmatched && statusF !== "all" ? "Belum ada mutasi bank yang perlu dicocokkan." : "Tidak ada mutasi pada filter ini."}</p>
-                    <button type="button" onClick={() => setShowImport(true)} className="mt-3 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700">⬆ Import rekening koran</button>
+                    <button type="button" onClick={() => setShowImport(true)} className="mt-3 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700">⬆ Import rekening koran</button>
                   </td></tr>
                 ) : R.slice(0, limitR).map((x) => {
                   const best = (sg[x.id] || [])[0];
                   return (
-                    <tr key={x.id} id={`R-${x.id}`} onClick={() => setDetail({ side: "R", row: x })} className={cn("cursor-pointer hover:bg-slate-50", selR.has(x.id) && "bg-emerald-50")}>
-                      <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="h-4 w-4 accent-emerald-600" aria-label={`Pilih ${x.recon_code || x.id}`} checked={selR.has(x.id)} disabled={x.remaining <= TOL} onChange={() => toggleR(x)} /></td>
+                    <tr key={x.id} id={`R-${x.id}`} onClick={() => setDetail({ side: "R", row: x })} className={cn("cursor-pointer hover:bg-slate-50", selR.has(x.id) && "bg-brand-50")}>
+                      <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="h-4 w-4 accent-brand-600" aria-label={`Pilih ${x.recon_code || x.id}`} checked={selR.has(x.id)} disabled={x.remaining <= TOL} onChange={() => toggleR(x)} /></td>
                       <td className="whitespace-nowrap px-2 py-2.5 align-top text-slate-500">{dm(x.date)}</td>
                       <td className="max-w-[230px] px-2 py-2.5">
                         <div className="truncate font-medium text-slate-700" title={x.description_full || x.description}>{x.description}</div>
@@ -760,7 +760,7 @@ export default function Workspace() {
                           {x.recon_code && <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-600" title="Rekon Code (dibuat sistem)">{x.recon_code}</span>}
                           {x.bank_code && <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-500" title="Kode transaksi bank">kode {x.bank_code}</span>}
                           {x.excel_row && <span className="text-[10px] text-slate-400" title="Baris Excel asal">baris {x.excel_row}</span>}
-                          {best && x.remaining > TOL && <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">✦ {sg[x.id].length > 1 ? `${sg[x.id].length} kandidat` : "ada pasangan"}</span>}
+                          {best && x.remaining > TOL && <span className="rounded bg-brand-50 px-1.5 py-0.5 text-[10px] font-bold text-brand-700">✦ {sg[x.id].length > 1 ? `${sg[x.id].length} kandidat` : "ada pasangan"}</span>}
                         </div>
                       </td>
                       <td className="px-2 py-2.5 text-right align-top font-semibold tabular-nums">{x.debit ? rp(x.debit) : ""}</td>
@@ -776,32 +776,32 @@ export default function Workspace() {
           </div>
           <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-400">
             <span>Menampilkan {Math.min(R.length, limitR)} dari {R.length} mutasi</span>
-            {R.length > limitR && <button type="button" onClick={() => setLimitR((n) => n + 200)} className="font-bold text-emerald-700">Tampilkan lebih banyak</button>}
+            {R.length > limitR && <button type="button" onClick={() => setLimitR((n) => n + 200)} className="font-bold text-brand-700">Tampilkan lebih banyak</button>}
           </div>
         </section>
       </div>
 
       {/* Baki pilihan */}
-      <div className="sticky bottom-3 z-20 rounded-2xl border border-emerald-200 bg-white p-3 shadow-xl">
+      <div className="sticky bottom-3 z-20 rounded-2xl border border-brand-200 bg-white p-3 shadow-xl">
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
           <div><span className="text-slate-400">Internal dipilih</span> <b className="tabular-nums text-slate-800">{selLRows.length} baris · Rp {rp(totals.internal)}</b></div>
           <div><span className="text-slate-400">Bank dipilih</span> <b className="tabular-nums text-slate-800">{selRRows.length} baris · Rp {rp(totals.bank)}</b></div>
           <div>
             <span className="text-slate-400">Selisih</span>{" "}
-            <b className={cn("tabular-nums", !ready ? "text-slate-800" : equal ? "text-emerald-600" : totals.diff > 0 ? "text-rose-600" : "text-emerald-600")}>
+            <b className={cn("tabular-nums", !ready ? "text-slate-800" : equal ? "text-success-600" : totals.diff > 0 ? "text-rose-600" : "text-brand-600")}>
               {!ready || equal ? "Rp 0" : totals.diff > 0 ? `−Rp ${rp(totals.diff)}` : `+Rp ${rp(Math.abs(totals.diff))}`}
             </b>
             {ready && !equal && <span className="ml-1.5 text-[10px] font-semibold text-slate-400">{totals.diff > 0 ? "uang masuk kurang" : "uang masuk lebih"}</span>}
           </div>
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            {selRRows.length > 0 && cand.size > 0 && [...cand.keys()].some((k) => !selL.has(k)) && <button type="button" onClick={pickBest} className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100">✦ Pilih pasangan</button>}
+            {selRRows.length > 0 && cand.size > 0 && [...cand.keys()].some((k) => !selL.has(k)) && <button type="button" onClick={pickBest} className="rounded-lg border border-brand-300 bg-brand-50 px-3 py-2 text-xs font-bold text-brand-800 hover:bg-brand-100">✦ Pilih pasangan</button>}
             <button type="button" onClick={clear} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal pilih (Esc)</button>
             {ready && !equal ? (
               <>
                 <button type="button" disabled={!sameDir} onClick={() => openDialog("DIFF")} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40">Cocokkan dengan selisih…</button>
               </>
             ) : (
-              <button type="button" disabled={!ready || !sameDir} onClick={() => openDialog("FULL")} className="rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">Cocokkan (Enter)</button>
+              <button type="button" disabled={!ready || !sameDir} onClick={() => openDialog("FULL")} className="rounded-lg bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">Cocokkan (Enter)</button>
             )}
           </div>
         </div>
@@ -822,7 +822,7 @@ export default function Workspace() {
         <div className="fixed bottom-28 right-6 z-[10050] flex max-w-sm items-center gap-3 rounded-2xl bg-slate-900 px-4 py-3 text-xs text-white shadow-2xl">
           <span className="flex-1">{toast.msg}</span>
           {toast.matchId && <button type="button" onClick={undo} className="rounded-lg bg-white/10 px-2.5 py-1 font-bold hover:bg-white/20">Urungkan</button>}
-          {toast.matchId && <button type="button" onClick={next} className="rounded-lg bg-emerald-500 px-2.5 py-1 font-bold hover:bg-emerald-400">Lanjut ›</button>}
+          {toast.matchId && <button type="button" onClick={next} className="rounded-lg bg-brand-500 px-2.5 py-1 font-bold hover:bg-brand-400">Lanjut ›</button>}
         </div>
       )}
     </div>

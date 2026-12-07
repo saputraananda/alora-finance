@@ -5,7 +5,7 @@ import { api, getToken } from "../../../lib/api";
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(n) || 0);
 const dm = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "-");
-const selectCls = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+const selectCls = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 const th = "px-2 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-500";
 const MAPPABLE = ["date", "desc", "kode", "amount", "sub", "debit", "credit", "balance", "rekon", "kategori"];
 const FIELD_NAME = { date: "Tanggal", desc: "Keterangan", kode: "Kode transaksi", amount: "Nominal", sub: "Arah (CR/DR)", debit: "Debit", credit: "Kredit", balance: "Saldo", rekon: "Rekon Code sumber", kategori: "Kategori Payment sumber" };
@@ -20,7 +20,7 @@ async function postForm(path, fd) {
 }
 
 function Stat({ label, value, tone }) {
-  const t = { green: "border-emerald-200 bg-emerald-50/60 text-emerald-700", amber: "border-amber-200 bg-amber-50/60 text-amber-700", rose: "border-rose-200 bg-rose-50/60 text-rose-700" }[tone] || "border-slate-100 bg-slate-50/70 text-slate-800";
+  const t = { green: "border-brand-200 bg-brand-50/60 text-brand-700", amber: "border-amber-200 bg-amber-50/60 text-amber-700", rose: "border-rose-200 bg-rose-50/60 text-rose-700" }[tone] || "border-slate-100 bg-slate-50/70 text-slate-800";
   return (
     <div className={cn("rounded-xl border px-3 py-2", t)}>
       <p className="text-[10px] font-bold opacity-70">{label}</p>
@@ -57,7 +57,7 @@ function MappingEditor({ headers, mapping, onApply, onCancel, headerRowOptions }
       </div>
       <div className="mt-3 flex justify-end gap-2">
         <button type="button" onClick={onCancel} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600">Batal</button>
-        <button type="button" onClick={() => onApply({ headerRow: headerRow === "" ? undefined : Number(headerRow), fields })} className="rounded-lg bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-700">Terapkan & pratinjau ulang</button>
+        <button type="button" onClick={() => onApply({ headerRow: headerRow === "" ? undefined : Number(headerRow), fields })} className="rounded-lg bg-brand-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-brand-700">Terapkan & pratinjau ulang</button>
       </div>
     </div>
   );
@@ -150,17 +150,17 @@ export default function ImportMutasi({ onDone }) {
 
   if (done) {
     return (
-      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6">
-        <p className="flex items-center gap-2 text-sm font-extrabold text-emerald-900"><HiOutlineCheckCircle className="h-5 w-5" /> Import selesai</p>
-        <p className="mt-1 text-xs text-emerald-800">{done.message}</p>
-        <ul className="mt-2 list-disc pl-5 text-[11px] text-emerald-800">
+      <div className="rounded-2xl border border-brand-200 bg-brand-50/70 p-6">
+        <p className="flex items-center gap-2 text-sm font-extrabold text-success-900"><HiOutlineCheckCircle className="h-5 w-5" /> Import selesai</p>
+        <p className="mt-1 text-xs text-brand-800">{done.message}</p>
+        <ul className="mt-2 list-disc pl-5 text-[11px] text-brand-800">
           <li>{done.imported} transaksi bank baru, tiap baris Excel menjadi satu transaksi.</li>
           <li>Tiap transaksi mendapat Rekon Code sistem yang berurutan sesuai baris Excel.</li>
           <li>File asli diarsipkan di server, nomor baris Excel tersimpan di tiap transaksi. Kategori Payment baru dipilih saat Cocokkan.</li>
         </ul>
         <div className="mt-4 flex gap-2">
-          <button type="button" onClick={onDone} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-700">Tutup & lihat mutasi</button>
-          <button type="button" onClick={reset} className="rounded-xl border border-emerald-300 bg-white px-5 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50">Import file lain</button>
+          <button type="button" onClick={onDone} className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-brand-700">Tutup & lihat mutasi</button>
+          <button type="button" onClick={reset} className="rounded-xl border border-brand-300 bg-white px-5 py-2.5 text-xs font-bold text-brand-800 hover:bg-brand-50">Import file lain</button>
         </div>
       </div>
     );
@@ -182,7 +182,7 @@ export default function ImportMutasi({ onDone }) {
               {(adapters.length ? adapters : [{ key: "FINANCE", label: "Format Finance (referensi)", verified: true }]).map((a) => <option key={a.key} value={a.key}>{a.label}</option>)}
             </select>
           </label>
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700">
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700">
             <HiOutlineArrowUpTray className="h-4 w-4" /> {file ? "Ganti file" : "Pilih file rekening koran"}
             <input type="file" accept=".csv,.xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; pickFile(f); }} />
           </label>
@@ -191,7 +191,7 @@ export default function ImportMutasi({ onDone }) {
           Excel atau CSV (data teks). Satu mesin untuk semua bank: kolom dikenali dari nama header, dan bisa dipetakan manual. Format selain Finance belum diverifikasi dengan file asli bank (ditandai di pilihan).
         </p>
         {file && <p className="mt-2 text-xs font-semibold text-slate-700">📄 {file.name} <span className="font-normal text-slate-400">· {(file.size / 1024).toFixed(0)} KB</span></p>}
-        {loading && <p className="mt-3 flex items-center gap-2 text-xs text-slate-500"><span className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" /> Membaca file...</p>}
+        {loading && <p className="mt-3 flex items-center gap-2 text-xs text-slate-500"><span className="h-4 w-4 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" /> Membaca file...</p>}
       </div>
 
       {needMap && (
@@ -218,7 +218,7 @@ export default function ImportMutasi({ onDone }) {
               <div><dt className="text-[10px] font-bold text-slate-400">Period</dt><dd className="font-semibold">{preview.account.period.raw || "-"}</dd></div>
               <div><dt className="text-[10px] font-bold text-slate-400">Currency</dt><dd className="font-semibold">{preview.account.currency || "-"}</dd></div>
             </dl>
-            <div className={cn("mt-3 rounded-xl border p-3 text-[11px]", matchState === "MATCHED" ? "border-emerald-200 bg-emerald-50/60 text-emerald-800" : "border-amber-200 bg-amber-50/60 text-amber-900")}>
+            <div className={cn("mt-3 rounded-xl border p-3 text-[11px]", matchState === "MATCHED" ? "border-brand-200 bg-brand-50/60 text-brand-800" : "border-amber-200 bg-amber-50/60 text-amber-900")}>
               {matchState === "MATCHED" && "✓ Nomor rekening cocok dengan Master Rekening Bank."}
               {matchState === "AMBIGUOUS" && "Nomor rekening cocok dengan lebih dari satu rekening. Pilih yang benar."}
               {matchState === "NOT_FOUND" && "Nomor rekening tidak ditemukan di Master Rekening Bank. Pilih rekening secara manual. Rekening baru tidak dibuat otomatis."}
@@ -241,12 +241,12 @@ export default function ImportMutasi({ onDone }) {
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-extrabold text-slate-900">Pemetaan kolom</h2>
-              <button type="button" onClick={() => setEditMap((v) => !v)} className="text-[11px] font-bold text-emerald-700 hover:underline">{editMap ? "Tutup" : "Atur manual"}</button>
+              <button type="button" onClick={() => setEditMap((v) => !v)} className="text-[11px] font-bold text-brand-700 hover:underline">{editMap ? "Tutup" : "Atur manual"}</button>
             </div>
             <p className="mt-0.5 text-[11px] text-slate-400">Dibaca dari nama header (baris Excel {preview.header_row}), bukan posisi kolom. Kolom yang tidak dikenal dipertahankan sebagai info tambahan.</p>
             <div className="mt-3 flex flex-wrap gap-1.5">
               {preview.columns.map((c) => (
-                <span key={c.index} className={cn("rounded-lg border px-2 py-1 text-[11px]", c.field ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800")}>
+                <span key={c.index} className={cn("rounded-lg border px-2 py-1 text-[11px]", c.field ? "border-brand-200 bg-brand-50 text-brand-800" : "border-amber-200 bg-amber-50 text-amber-800")}>
                   <b>{c.header || "(tanpa judul)"}</b> → {c.field ? FIELD_NAME[c.field] : "info tambahan"}
                 </span>
               ))}
@@ -318,7 +318,7 @@ export default function ImportMutasi({ onDone }) {
                       <td className="px-2 py-2 font-mono text-[10px]">{r.recon_code || (r.duplicate ? "tetap" : "-")}{r.source_recon_code && <div className="font-sans text-[10px] text-slate-400" title="Rekon Code di Excel (metadata sumber)">Excel: {r.source_recon_code}</div>}</td>
                       <td className="px-2 py-2 text-slate-500">{r.source_payment_category || "-"}</td>
                       <td className="px-2 py-2 whitespace-nowrap">
-                        {!r.valid ? <span className="rounded bg-rose-100 px-1.5 py-0.5 font-bold text-rose-700">Invalid</span> : r.duplicate ? <span className="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-700">Duplikat · dilewati</span> : <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-bold text-emerald-700">Baru</span>}
+                        {!r.valid ? <span className="rounded bg-rose-100 px-1.5 py-0.5 font-bold text-rose-700">Invalid</span> : r.duplicate ? <span className="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-700">Duplikat · dilewati</span> : <span className="rounded bg-success-50 px-1.5 py-0.5 font-bold text-success-700">Baru</span>}
                       </td>
                     </tr>
                   ))}
@@ -333,7 +333,7 @@ export default function ImportMutasi({ onDone }) {
               </p>
               <div className="flex gap-2">
                 <button type="button" onClick={reset} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-                <button type="button" disabled={!canConfirm} onClick={confirm} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
+                <button type="button" disabled={!canConfirm} onClick={confirm} className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
                   {confirming ? "Mengimpor..." : `Konfirmasi import (${s.new} baris)`}
                 </button>
               </div>

@@ -17,7 +17,7 @@ export default function ArusKas() {
           d && !d.mapped ? (
             <span>
               Akun bank belum dipetakan.
-              <Link to="/finance-ho/pengaturan/rekening-bank" className="mt-1 block font-bold text-emerald-700 hover:underline">Buka Pengaturan</Link>
+              <Link to="/finance-ho/pengaturan/rekening-bank" className="mt-1 block font-bold text-brand-700 hover:underline">Buka Pengaturan</Link>
             </span>
           ) : null
         }
@@ -25,7 +25,7 @@ export default function ArusKas() {
         {d?.mapped && (
           <>
             <div className="mb-1 flex items-center gap-4 text-[11px] text-slate-500">
-              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" />Masuk bank</span>
+              <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-success-500" />Masuk bank</span>
               <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-amber-500" />Keluar</span>
             </div>
             <div className="h-40 w-full">

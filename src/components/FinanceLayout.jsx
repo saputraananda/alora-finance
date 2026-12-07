@@ -25,9 +25,13 @@ import {
   HiOutlineDocumentChartBar,
   HiOutlineCircleStack,
   HiOutlineWallet,
+  HiOutlineCube,
+  HiOutlineInboxArrowDown,
 } from "react-icons/hi2";
 
 import { clearSession } from "../lib/api";
+import { clearBusiness } from "../lib/business";
+import { brandHex } from "../lib/theme";
 import ErrorBoundary from "./ui/ErrorBoundary";
 import { SegmentedTabs, SubNavContext } from "./ui/PageHeader";
 import ConfirmModal from "./ui/ConfirmModal";
@@ -69,6 +73,16 @@ const OPERATIONAL_SECTIONS = [
       { to: "/finance-ho/pembelian/pembayaran", icon: HiOutlineBanknotes, label: "Pembayaran Vendor", description: "Kredit & sisa hutang", end: false },
       { to: "/finance-ho/pembelian/faktur", icon: HiOutlineDocumentText, label: "Faktur Pembelian", description: "Disetujui SPV, tanpa GA", end: false },
       { to: "/finance-ho/pembelian/retur", icon: HiOutlineArrowUturnLeft, label: "Retur Pembelian", description: "Retur ke vendor", end: false },
+    ],
+  },
+  {
+    id: "inventory",
+    label: "Inventory",
+    icon: HiOutlineCube,
+    items: [
+      { to: "/finance-ho/inventory/dashboard", icon: HiOutlineChartBar, label: "Dashboard Inventory", description: "Ringkasan stok semua outlet", end: false },
+      { to: "/finance-ho/inventory/manajemen", icon: HiOutlineCube, label: "Manajemen Inventory", description: "Stock opname", end: false },
+      { to: "/finance-ho/inventory/store-request", icon: HiOutlineInboxArrowDown, label: "Store Request", description: "Permintaan barang", end: false },
     ],
   },
   {
@@ -159,7 +173,7 @@ function UserMenu() {
     user.department || user.position || user.role || "Portal User";
   const avatarUrl = `https://ui-avatars.com/api/?name=${encodeURIComponent(
     fullName
-  )}&background=059669&color=fff&bold=true`;
+  )}&background=${brandHex(600)}&color=fff&bold=true`;
 
   useEffect(() => {
     const onClick = (e) => {
@@ -186,14 +200,14 @@ function UserMenu() {
           <p className="text-xs font-bold leading-tight text-white" title={fullName}>
             {fullName}
           </p>
-          <p className="mt-0.5 text-[11px] font-medium leading-tight text-emerald-100/70" title={department}>
+          <p className="mt-0.5 text-[11px] font-medium leading-tight text-brand-100/70" title={department}>
             {department}
           </p>
         </div>
         <img
           src={avatarUrl}
           alt={fullName}
-          className="h-9 w-9 shrink-0 rounded-full border border-white/20 bg-emerald-800 object-cover shadow-sm"
+          className="h-9 w-9 shrink-0 rounded-full border border-white/20 bg-brand-800 object-cover shadow-sm"
         />
       </button>
 
@@ -203,6 +217,14 @@ function UserMenu() {
             <p className="truncate text-xs font-bold text-slate-800">{fullName}</p>
             <p className="mt-0.5 truncate text-xs text-slate-400">{department}</p>
           </div>
+          <button
+            type="button"
+            onClick={() => { clearBusiness(); navigate("/pilih-bisnis", { replace: true }); }}
+            className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-xs font-semibold text-slate-600 hover:bg-slate-50"
+          >
+            <HiOutlineArrowUturnLeft className="h-4 w-4" />
+            <span>Ganti Bisnis</span>
+          </button>
           <button
             type="button"
             onClick={handleLogout}
@@ -392,7 +414,7 @@ function TabBar({ tabs, activeKey, dirty, onActivate, onClose, onCloseMany, onRe
   const stop = (e) => e.stopPropagation();
 
   return (
-    <div className="sticky top-0 z-30 flex items-end gap-1 bg-gradient-to-r from-[#022c22] to-[#064e3b] px-3 pt-2 print:hidden" role="tablist" aria-label="Halaman terbuka">
+    <div className="sticky top-0 z-30 flex items-end gap-1 bg-gradient-to-r from-brand-700 via-brand-600 to-brand-700 px-3 pt-2 print:hidden" role="tablist" aria-label="Halaman terbuka">
       <button
         type="button"
         onClick={onHome}
@@ -407,7 +429,7 @@ function TabBar({ tabs, activeKey, dirty, onActivate, onClose, onCloseMany, onRe
         onClick={onBack}
         title={backTitle}
         aria-label="Kembali"
-        className="mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-emerald-100/80 transition hover:bg-white/10 hover:text-white"
+        className="mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-brand-100/80 transition hover:bg-white/10 hover:text-white"
       >
         <HiOutlineArrowLeft className="h-4 w-4" />
       </button>
@@ -439,12 +461,12 @@ function TabBar({ tabs, activeKey, dirty, onActivate, onClose, onCloseMany, onRe
               className={cn(
                 "group relative flex h-10 shrink cursor-pointer select-none items-center gap-2 rounded-t-xl px-3.5 text-xs transition",
                 pinned ? "justify-center" : "w-44 min-w-[84px]", // lebar sama untuk semua tab; menyempit bersama-sama bila tab banyak
-                active ? "bg-white font-bold text-slate-800" : "text-emerald-100/70 hover:bg-white/10 hover:text-white",
+                active ? "bg-white font-bold text-slate-800 shadow-[inset_0_3px_0_rgb(var(--gold-400))]" : "text-brand-100/70 hover:bg-white/10 hover:text-white",
                 drag?.from === t.key && "opacity-40",
-                drag?.over === t.key && "!bg-emerald-500/30"
+                drag?.over === t.key && "!bg-brand-500/30"
               )}
             >
-              <Icon className={cn("h-4 w-4 shrink-0", active ? "text-emerald-600" : "text-emerald-100/60")} />
+              <Icon className={cn("h-4 w-4 shrink-0", active ? "text-brand-600" : "text-brand-100/60")} />
               {!pinned && <span className="min-w-0 flex-1 truncate">{title}</span>}
               {!pinned && dirty[t.key] && <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500 group-hover:hidden" title="Belum disimpan" />}
               {!pinned && (
@@ -452,7 +474,7 @@ function TabBar({ tabs, activeKey, dirty, onActivate, onClose, onCloseMany, onRe
                   type="button"
                   data-x
                   onClick={(e) => { stop(e); onClose(t.key); }}
-                  className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-md", active ? "text-slate-400 hover:bg-slate-200 hover:text-slate-700" : "text-emerald-100/50 hover:bg-white/15 hover:text-white", dirty[t.key] && "hidden group-hover:flex")}
+                  className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-md", active ? "text-slate-400 hover:bg-slate-200 hover:text-slate-700" : "text-brand-100/50 hover:bg-white/15 hover:text-white", dirty[t.key] && "hidden group-hover:flex")}
                   aria-label={`Tutup tab ${title}`}
                 >
                   <HiOutlineXMark className="h-3.5 w-3.5" />
@@ -468,7 +490,7 @@ function TabBar({ tabs, activeKey, dirty, onActivate, onClose, onCloseMany, onRe
           disabled={tabs.length >= MAX_TABS}
           title="Tab baru (Alt+T)"
           aria-label="Tab baru"
-          className="mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-emerald-100/80 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
+          className="mb-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-brand-100/80 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
         >
           <HiOutlinePlus className="h-4 w-4" />
         </button>
@@ -476,7 +498,7 @@ function TabBar({ tabs, activeKey, dirty, onActivate, onClose, onCloseMany, onRe
           type="button"
           onMouseDown={stop}
           onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setCtx(null); setList(list ? null : { x: r.left, y: r.bottom + 4 }); }}
-          className="mb-1 flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-emerald-100/70 hover:bg-white/10"
+          className="mb-1 flex h-8 shrink-0 items-center gap-1 rounded-lg px-2 text-[11px] font-bold text-brand-100/70 hover:bg-white/10"
           title="Semua halaman yang terbuka"
         >
           <HiOutlineChevronDown className="h-3.5 w-3.5" /> {tabs.length}/{MAX_TABS}
@@ -504,7 +526,7 @@ function TabBar({ tabs, activeKey, dirty, onActivate, onClose, onCloseMany, onRe
           {tabs.map((t) => {
             const { title, icon: Icon } = infoOf(t.pageKey, t.pathname);
             return (
-              <button key={t.key} type="button" onClick={() => { setList(null); onActivate(t.key); }} className={cn("flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-slate-100", t.key === activeKey ? "font-bold text-emerald-700" : "font-semibold text-slate-700")}>
+              <button key={t.key} type="button" onClick={() => { setList(null); onActivate(t.key); }} className={cn("flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-slate-100", t.key === activeKey ? "font-bold text-brand-700" : "font-semibold text-slate-700")}>
                 <Icon className="h-4 w-4 shrink-0" />
                 <span className="min-w-0 flex-1 truncate">{title}</span>
                 {dirty[t.key] && <span className="h-2 w-2 rounded-full bg-amber-500" />}
@@ -851,7 +873,7 @@ export default function FinanceLayout({ routes }) {
 
   // Set page title
   useEffect(() => {
-    document.title = "HO Finance | Alora SuperApp";
+    document.title = "Alora Finance | Alora SuperApp";
   }, []);
 
   const confirmTitles = confirm ? confirm.keys.filter((k) => dirty[k]).map((k) => titleOfTab(k)) : [];

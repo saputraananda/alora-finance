@@ -36,7 +36,7 @@ export default function Login() {
       }
 
       login(data.token, data.user);
-      navigate('/', { replace: true });
+      navigate('/pilih-bisnis', { replace: true });
     } catch (err) {
       setErrorMsg(err.message || 'Tidak dapat terhubung ke server.');
     } finally {
@@ -45,7 +45,7 @@ export default function Login() {
   };
 
   return (
-    <div className="relative flex h-dvh flex-col items-center justify-center overflow-y-auto overflow-x-hidden bg-gradient-to-br from-[#059669] via-[#10b981] to-[#34d399] font-sans lg:flex-row lg:items-stretch lg:justify-start lg:bg-none lg:bg-white">
+    <div className="auth-scope relative flex h-dvh flex-col items-center justify-center overflow-y-auto overflow-x-hidden bg-gradient-to-br from-[#059669] via-[#10b981] to-[#34d399] font-sans lg:flex-row lg:items-stretch lg:justify-start lg:bg-none lg:bg-white">
       {/* Mobile: dekorasi */}
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.18)_0%,transparent_60%)] lg:hidden" />
       <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/10 lg:hidden" />
@@ -66,7 +66,7 @@ export default function Login() {
               <Banknote className="h-4 w-4 text-white" />
             </div>
             <div>
-              <p className="text-sm font-bold leading-none tracking-tight text-white">HO Finance</p>
+              <p className="text-sm font-bold leading-none tracking-tight text-white">Alora Finance</p>
               <p className="mt-0.5 text-xs font-bold uppercase tracking-wider text-white/80">Alora SuperApp</p>
             </div>
           </div>
@@ -77,7 +77,7 @@ export default function Login() {
               <Banknote className="h-5 w-5 text-white" />
             </div>
             <div>
-              <p className="text-sm font-bold leading-tight text-slate-800">HO Finance</p>
+              <p className="text-sm font-bold leading-tight text-slate-800">Alora Finance</p>
               <p className="text-xs font-semibold tracking-wider text-slate-400">Alora SuperApp</p>
             </div>
           </div>

@@ -1,18 +1,20 @@
 import { Cell, Pie, PieChart } from "recharts";
 import { useDashData } from "../data";
+import { brandColor } from "../../../lib/theme";
 import { Card, State, cn, jt, juta, rangeLabel, unitNote } from "../ui";
 
 // 5 beban terbesar + "Lainnya"; biru untuk beban terbesar, jingga/kuning untuk berikutnya
-const COLORS = ["#2563eb", "#60a5fa", "#93c5fd", "#f59e0b", "#fcd34d", "#cbd5e1"];
+const makeColors = () => [brandColor(600), brandColor(400), brandColor(300), "#f59e0b", "#fcd34d", "#cbd5e1"];
 
 export default function Beban() {
+  const COLORS = makeColors();
   const entry = useDashData("main");
   const d = entry.data;
   const b = d?.expense_breakdown;
   const items = b ? [...b.top.map((t) => ({ name: t.name, amount: t.amount })), ...(b.other.amount > 0 ? [{ name: "Lainnya*", amount: b.other.amount }] : [])] : [];
   const rest = b ? b.other.amount - b.other.items.reduce((s, i) => s + i.amount, 0) : 0;
   const bud = d?.budget;
-  const budTone = bud ? (bud.used_percent > 100 ? "bg-rose-500" : bud.used_percent >= 80 ? "bg-amber-500" : "bg-emerald-500") : "";
+  const budTone = bud ? (bud.used_percent > 100 ? "bg-rose-500" : bud.used_percent >= 80 ? "bg-amber-500" : "bg-brand-500") : "";
 
   return (
     <Card title="Beban Perusahaan" subtitle={d ? rangeLabel(d.period.from, d.period.to) : undefined} note={unitNote(d)}>

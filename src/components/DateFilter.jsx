@@ -17,7 +17,7 @@ const MODES = [
 const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 
 const inputCls =
-  "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-emerald-500/30 focus:border-emerald-400 transition";
+  "rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-400 transition";
 
 const fmtLong = (s) => (s ? `${s.slice(0, 4)}-${s.slice(5, 7)}-${s.slice(8, 10)}` : "");
 
@@ -67,7 +67,7 @@ export default function DateFilter({ f, modes, compact = false }) {
             onClick={() => f.setMode(m.key)}
             className={cn(
               "whitespace-nowrap rounded-[10px] px-3 py-1.5 text-xs font-semibold transition",
-              f.mode === m.key ? "bg-emerald-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"
+              f.mode === m.key ? "bg-brand-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"
             )}
           >
             {m.label}

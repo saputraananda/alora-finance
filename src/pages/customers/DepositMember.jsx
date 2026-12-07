@@ -38,7 +38,7 @@ export default function DepositMember() {
   const [memberId, setMemberId] = useState(null);
 
   useEffect(() => {
-    document.title = "Riwayat Deposit | HO Finance";
+    document.title = "Riwayat Deposit | Alora Finance";
   }, []);
   useEffect(() => {
     const t = setTimeout(() => {
@@ -116,7 +116,7 @@ export default function DepositMember() {
                     <td className="px-3 py-2.5 text-right tabular-nums">{r.used ? rp(r.used) : "-"}</td>
                     <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{rp(r.balance)}</td>
                     <td className="px-3 py-2.5 tabular-nums text-slate-500">{dmy(r.last_tx)}</td>
-                    <td className="px-3 py-2.5 text-right"><button type="button" onClick={() => setMemberId(r.id)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-emerald-400 hover:text-emerald-700">Lihat riwayat</button></td>
+                    <td className="px-3 py-2.5 text-right"><button type="button" onClick={() => setMemberId(r.id)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700">Lihat riwayat</button></td>
                   </tr>
                 ))
               )}

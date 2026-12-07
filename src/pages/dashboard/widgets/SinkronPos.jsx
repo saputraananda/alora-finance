@@ -4,7 +4,7 @@ import { Card, State, cn, dMon, rupiah } from "../ui";
 
 // Warna lencana status posting (istilah sama dengan menu Integrasi POS)
 const BADGE = {
-  DIPOSTING: "bg-emerald-50 text-emerald-700",
+  DIPOSTING: "bg-success-50 text-success-700",
   VALID: "bg-sky-50 text-sky-700",
   GAGAL: "bg-rose-50 text-rose-700",
   BERUBAH: "bg-amber-50 text-amber-700",
@@ -37,7 +37,7 @@ export default function SinkronPos() {
               <span className="text-slate-400">
                 {d.sent}/{d.outlets} cabang terkirim{d.synced_at ? ` · ${d.synced_at}` : ""}
               </span>
-              <Link to={`/finance-ho/integrasi-pos?date=${d.date}`} className="font-bold text-emerald-700 hover:underline">
+              <Link to={`/finance-ho/integrasi-pos?date=${d.date}`} className="font-bold text-brand-700 hover:underline">
                 Posting yang valid →
               </Link>
             </div>

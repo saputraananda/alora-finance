@@ -1,6 +1,7 @@
 import React from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { getBusiness } from '../lib/business';
 
 /**
  * Loading screen yang ditampilkan saat memverifikasi sesi login
@@ -39,6 +40,16 @@ export function ProtectedRoute() {
     return <Navigate to="/login" replace state={{ from: location }} />;
   }
 
+  return <Outlet />;
+}
+
+/**
+ * Setelah login wajib memilih bisnis (Waschen/Cleanox). Belum memilih → /pilih-bisnis; memilih Cleanox → /cleanox (belum tersedia).
+ */
+export function BusinessGate() {
+  const business = getBusiness();
+  if (!business) return <Navigate to="/pilih-bisnis" replace />;
+  if (business === 'cleanox') return <Navigate to="/cleanox" replace />;
   return <Outlet />;
 }
 

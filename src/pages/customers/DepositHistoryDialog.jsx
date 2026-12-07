@@ -47,7 +47,7 @@ export default function DepositHistoryDialog({ id, onClose }) {
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-5 py-3">
           <div className="relative min-w-[200px] flex-1">
             <HiOutlineMagnifyingGlass className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari keterangan, kategori, sumber" className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-9 pr-3 text-xs outline-none focus:border-emerald-500" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari keterangan, kategori, sumber" className="w-full rounded-lg border border-slate-200 bg-white py-1.5 pl-9 pr-3 text-xs outline-none focus:border-brand-500" />
           </div>
           {[["", "Semua Tipe"], ["Masuk", "Masuk"], ["Keluar", "Keluar"]].map(([v, l]) => (
             <button key={v} type="button" onClick={() => setTipe(v)} className={cn("rounded-full px-3 py-1 text-[11px] font-bold transition", tipe === v ? "bg-slate-800 text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200")}>{l}</button>
@@ -66,17 +66,17 @@ export default function DepositHistoryDialog({ id, onClose }) {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rows.map((r) => (
-                  <tr key={r.key} onClick={() => open(r)} className={cn("hover:bg-emerald-50/40", (r.transaction_id || r.proof) && "cursor-pointer")}>
+                  <tr key={r.key} onClick={() => open(r)} className={cn("hover:bg-brand-50/40", (r.transaction_id || r.proof) && "cursor-pointer")}>
                     <td className="px-3 py-2.5">
-                      <p className={cn("font-bold", r.tipe === "Masuk" ? "text-emerald-600" : "text-rose-600")}>{r.tipe}</p>
+                      <p className={cn("font-bold", r.tipe === "Masuk" ? "text-success-600" : "text-rose-600")}>{r.tipe}</p>
                       <p className="text-[10px] text-slate-400">{dmy(r.at)}</p>
                     </td>
                     <td className="px-3 py-2.5"><span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">{r.kategori}</span></td>
                     <td className="px-3 py-2.5 text-slate-600">{r.sumber}</td>
                     <td className="px-3 py-2.5 text-slate-600">{r.outlet_name}</td>
                     <td className="max-w-[220px] truncate px-3 py-2.5 font-semibold text-slate-700" title={r.keterangan}>{r.keterangan}</td>
-                    <td className="px-3 py-2.5 text-slate-400">{r.has_proof ? <HiOutlinePhoto className="h-4 w-4 text-emerald-600" title="Ada foto bukti" /> : "-"}</td>
-                    <td className={cn("px-3 py-2.5 text-right font-bold tabular-nums", r.nominal >= 0 ? "text-emerald-600" : "text-rose-600")}>{r.nominal >= 0 ? "+" : "-"} Rp {rp(r.nominal)}</td>
+                    <td className="px-3 py-2.5 text-slate-400">{r.has_proof ? <HiOutlinePhoto className="h-4 w-4 text-brand-600" title="Ada foto bukti" /> : "-"}</td>
+                    <td className={cn("px-3 py-2.5 text-right font-bold tabular-nums", r.nominal >= 0 ? "text-success-600" : "text-rose-600")}>{r.nominal >= 0 ? "+" : "-"} Rp {rp(r.nominal)}</td>
                   </tr>
                 ))}
               </tbody>

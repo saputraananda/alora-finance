@@ -27,7 +27,7 @@ export default function Rekonsiliasi() {
   const [focusOutlet] = useState(params.get("outlet") ? Number(params.get("outlet")) : null);
 
   useEffect(() => {
-    document.title = "Piutang Usaha | HO Finance";
+    document.title = "Piutang Usaha | Alora Finance";
   }, []);
 
   const [slot, setSlot] = useState(null);

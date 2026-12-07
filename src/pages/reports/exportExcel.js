@@ -230,7 +230,7 @@ export async function exportReportExcel({ type, data, compare, title, outletName
   const n = spec.widths.length;
   const ExcelJS = (await import("exceljs")).default;
   const wb = new ExcelJS.Workbook();
-  wb.creator = "alfi · HO Finance";
+  wb.creator = "alfi · Alora Finance";
   wb.created = new Date();
   const ws = wb.addWorksheet(String(title).replace(/[\\/?*:\[\]]/g, " ").slice(0, 30), { properties: { defaultRowHeight: 18 }, pageSetup: { orientation: "landscape", paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.3, footer: 0.3 } } });
   ws.views = [{ showGridLines: false }];
@@ -242,7 +242,7 @@ export async function exportReportExcel({ type, data, compare, title, outletName
   ws.getCell("A1").font = font({ bold: true, size: 15, color: COLOR.title });
   ws.getCell("A2").value = `${outletName} · ${periodText}`;
   ws.getCell("A2").font = font({ size: 10, color: COLOR.muted });
-  ws.getCell("A3").value = `Dicetak ${dmy(printed)} ${printed.slice(11, 16)} WIB · alfi HO Finance`;
+  ws.getCell("A3").value = `Dicetak ${dmy(printed)} ${printed.slice(11, 16)} WIB · alfi · Alora Finance`;
   ws.getCell("A3").font = font({ size: 9, italic: true, color: "94A3B8" });
   ws.getRow(1).height = 24;
 

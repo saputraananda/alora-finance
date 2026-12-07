@@ -221,7 +221,7 @@ export default function AnggaranBeban() {
             type="button"
             onClick={() => window.print()}
             title="Cetak Ringkasan Anggaran"
-            className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 hover:border-emerald-400 hover:text-emerald-700"
+            className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700"
           >
             <HiOutlinePrinter className="h-4 w-4" /> Cetak
           </button>
@@ -234,14 +234,14 @@ export default function AnggaranBeban() {
 
       {/* Success Notification */}
       {successMsg && (
-        <div className="mb-6 flex items-center justify-between rounded-2xl border border-emerald-200 bg-emerald-50/90 p-4 text-emerald-800 shadow-xs">
+        <div className="mb-6 flex items-center justify-between rounded-2xl border border-brand-200 bg-brand-50/90 p-4 text-brand-800 shadow-xs">
           <div className="flex items-center gap-2.5 text-xs sm:text-sm font-medium">
-            <HiOutlineCheckCircle className="h-5 w-5 text-emerald-600 shrink-0" />
+            <HiOutlineCheckCircle className="h-5 w-5 text-success-600 shrink-0" />
             <span>{successMsg}</span>
           </div>
           <button
             onClick={() => setSuccessMsg("")}
-            className="text-emerald-600 hover:text-emerald-800 p-1"
+            className="text-brand-600 hover:text-brand-800 p-1"
           >
             <HiOutlineXMark className="h-4 w-4" />
           </button>
@@ -326,7 +326,7 @@ export default function AnggaranBeban() {
               className={cn(
                 "flex h-9 w-9 items-center justify-center rounded-xl",
                 summary.total_variance >= 0
-                  ? "bg-emerald-50 text-emerald-600"
+                  ? "bg-brand-50 text-brand-600"
                   : "bg-rose-50 text-rose-600"
               )}
             >
@@ -337,7 +337,7 @@ export default function AnggaranBeban() {
             <div
               className={cn(
                 "text-2xl font-bold tracking-tight",
-                summary.total_variance >= 0 ? "text-emerald-700" : "text-rose-600"
+                summary.total_variance >= 0 ? "text-brand-700" : "text-rose-600"
               )}
             >
               {loading ? (
@@ -370,7 +370,7 @@ export default function AnggaranBeban() {
                   ? "bg-rose-50 text-rose-700 border-rose-200"
                   : summary.total_usage_percent >= 80
                   ? "bg-amber-50 text-amber-700 border-amber-200"
-                  : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  : "bg-brand-50 text-brand-700 border-brand-200"
               )}
             >
               {isTotalOverbudget
@@ -400,7 +400,7 @@ export default function AnggaranBeban() {
                       ? "bg-rose-500"
                       : summary.total_usage_percent >= 80
                       ? "bg-amber-500"
-                      : "bg-emerald-500"
+                      : "bg-brand-500"
                   )}
                   style={{
                     width: `${Math.min(summary.total_usage_percent, 100)}%`,
@@ -470,7 +470,7 @@ export default function AnggaranBeban() {
               {loading ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-400">
-                    <HiOutlineArrowPath className="mx-auto h-6 w-6 animate-spin text-emerald-600 mb-2" />
+                    <HiOutlineArrowPath className="mx-auto h-6 w-6 animate-spin text-brand-600 mb-2" />
                     <span>Memuat data anggaran beban...</span>
                   </td>
                 </tr>
@@ -532,7 +532,7 @@ export default function AnggaranBeban() {
                       <td
                         className={cn(
                           "py-3.5 px-4 text-right font-semibold",
-                          isPositiveVariance ? "text-emerald-700" : "text-rose-600 font-bold"
+                          isPositiveVariance ? "text-brand-700" : "text-rose-600 font-bold"
                         )}
                       >
                         {isPositiveVariance ? "+" : "-"}
@@ -562,7 +562,7 @@ export default function AnggaranBeban() {
                                   ? "bg-rose-500"
                                   : isWarn
                                   ? "bg-amber-500"
-                                  : "bg-emerald-500"
+                                  : "bg-brand-500"
                               )}
                               style={{
                                 width: `${Math.min(item.usage_percent, 100)}%`,
@@ -584,8 +584,8 @@ export default function AnggaranBeban() {
                             <span>Mendekati Limit</span>
                           </span>
                         ) : item.status === "AMAN" ? (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 border border-emerald-200">
-                            <HiOutlineCheckCircle className="h-3 w-3 text-emerald-500" />
+                          <span className="inline-flex items-center gap-1 rounded-full bg-brand-50 px-2.5 py-0.5 text-[10px] font-semibold text-brand-700 border border-brand-200">
+                            <HiOutlineCheckCircle className="h-3 w-3 text-success-500" />
                             <span>Aman</span>
                           </span>
                         ) : item.status === "TANPA_ANGGARAN" ? (
@@ -604,9 +604,9 @@ export default function AnggaranBeban() {
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(item)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 shadow-xs transition hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-700"
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 shadow-xs transition hover:border-brand-500 hover:bg-brand-50 hover:text-brand-700"
                         >
-                          <HiOutlinePencilSquare className="h-3.5 w-3.5 text-slate-400 group-hover:text-emerald-600" />
+                          <HiOutlinePencilSquare className="h-3.5 w-3.5 text-slate-400 group-hover:text-brand-600" />
                           <span>Atur</span>
                         </button>
                       </td>
@@ -633,7 +633,7 @@ export default function AnggaranBeban() {
                     className={cn(
                       "py-4 px-4 text-right font-extrabold",
                       summary.total_variance >= 0
-                        ? "text-emerald-700"
+                        ? "text-brand-700"
                         : "text-rose-600"
                     )}
                   >
@@ -655,7 +655,7 @@ export default function AnggaranBeban() {
                         "rounded-md px-2 py-0.5 text-[10px] font-bold border uppercase tracking-wider",
                         isTotalOverbudget
                           ? "bg-rose-100 text-rose-800 border-rose-300"
-                          : "bg-emerald-100 text-emerald-800 border-emerald-300"
+                          : "bg-brand-100 text-brand-800 border-brand-300"
                       )}
                     >
                       {isTotalOverbudget ? "Melebihi budget" : "Aman"}
@@ -682,7 +682,7 @@ export default function AnggaranBeban() {
           >
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
               <div className="flex items-center gap-2">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
                   <HiOutlinePencilSquare className="h-4 w-4" />
                 </div>
                 <h3 className="text-base font-bold text-slate-900">
@@ -738,7 +738,7 @@ export default function AnggaranBeban() {
                     value={editAmount}
                     onChange={(e) => setEditAmount(e.target.value)}
                     placeholder="0"
-                    className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                    className="w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
                   />
                 </div>
                 <p className="mt-1 text-[11px] text-slate-400">
@@ -758,7 +758,7 @@ export default function AnggaranBeban() {
                         key={preset}
                         type="button"
                         onClick={() => setEditAmount(String(preset))}
-                        className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-emerald-50 hover:border-emerald-300 hover:text-emerald-700 transition"
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-brand-50 hover:border-brand-300 hover:text-brand-700 transition"
                       >
                         {formatRupiah(preset)}
                       </button>
@@ -780,7 +780,7 @@ export default function AnggaranBeban() {
                 <button
                   type="submit"
                   disabled={savingBudget}
-                  className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-emerald-600/25 hover:bg-emerald-700 transition disabled:opacity-50"
+                  className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-brand-600/25 hover:bg-brand-700 transition disabled:opacity-50"
                 >
                   {savingBudget ? "Menyimpan..." : "Simpan Anggaran"}
                 </button>
@@ -844,7 +844,7 @@ export default function AnggaranBeban() {
                 type="button"
                 onClick={handleCopyPrevious}
                 disabled={copying}
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-emerald-600/25 hover:bg-emerald-700 transition disabled:opacity-50"
+                className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-brand-600/25 hover:bg-brand-700 transition disabled:opacity-50"
               >
                 {copying ? "Menyalin..." : "Ya, Salin Anggaran"}
               </button>

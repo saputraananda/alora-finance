@@ -4,7 +4,7 @@ import { api } from "../../../lib/api";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const dmy = (d) => (d ? `${String(d).slice(8, 10)}/${String(d).slice(5, 7)}/${String(d).slice(0, 4)}` : "-");
-const inputCls = "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+const inputCls = "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 
 // Pengaturan > Kunci Tanggal: Finance menentukan sendiri batas tanggal; jurnal s/d tanggal itu ditolak.
 export default function KunciTanggal() {
@@ -49,7 +49,7 @@ export default function KunciTanggal() {
   return (
     <div className="max-w-2xl space-y-4">
       {msg && (
-        <div className={cn("flex items-start gap-2 rounded-xl border p-3 text-xs font-medium", msg.type === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700")}>
+        <div className={cn("flex items-start gap-2 rounded-xl border p-3 text-xs font-medium", msg.type === "ok" ? "border-success-200 bg-success-50 text-success-700" : "border-rose-200 bg-rose-50 text-rose-700")}>
           {msg.type === "ok" ? <HiOutlineCheckCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <HiOutlineExclamationTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
           <span>{msg.text}</span>
         </div>
@@ -57,7 +57,7 @@ export default function KunciTanggal() {
 
       <div className="rounded-2xl border border-slate-200/80 bg-white p-5">
         <div className="flex items-center gap-2">
-          <HiOutlineLockClosed className={cn("h-5 w-5", current ? "text-emerald-600" : "text-slate-300")} />
+          <HiOutlineLockClosed className={cn("h-5 w-5", current ? "text-brand-600" : "text-slate-300")} />
           <p className="text-sm font-extrabold text-slate-800">{current ? `Terkunci sampai ${dmy(current)}` : "Belum ada batas kunci"}</p>
         </div>
         <p className="mt-2 text-xs leading-relaxed text-slate-500">
@@ -68,7 +68,7 @@ export default function KunciTanggal() {
         <label className="mt-4 block text-[11px] font-bold uppercase tracking-wider text-slate-400">Batas kunci tanggal</label>
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <input type="date" value={date} max={data?.today ? new Date(new Date(`${data.today}T00:00:00Z`).getTime() - 86400000).toISOString().slice(0, 10) : undefined} onChange={(e) => setDate(e.target.value)} className={inputCls} />
-          <button type="button" disabled={busy || !dirty} onClick={() => save(date)} className="rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40">
+          <button type="button" disabled={busy || !dirty} onClick={() => save(date)} className="rounded-xl bg-brand-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40">
             {busy ? "Menyimpan..." : "Simpan"}
           </button>
           {current && (

@@ -27,7 +27,7 @@ export default function PettyCash() {
   const seq = useRef(0);
 
   useEffect(() => {
-    document.title = "Kas Kecil | HO Finance";
+    document.title = "Kas Kecil | Alora Finance";
   }, []);
 
   useEffect(() => {
@@ -121,9 +121,9 @@ export default function PettyCash() {
         <DateFilter f={date} />
 
         {notice && (
-          <p className="flex items-center justify-between rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-700">
+          <p className="flex items-center justify-between rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-semibold text-brand-700">
             {notice}
-            <button type="button" onClick={() => setNotice("")} className="text-emerald-500 hover:text-emerald-700">Tutup</button>
+            <button type="button" onClick={() => setNotice("")} className="text-brand-500 hover:text-brand-700">Tutup</button>
           </p>
         )}
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
@@ -131,7 +131,7 @@ export default function PettyCash() {
         <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-lg shadow-slate-300/40">
           {loading && !data ? (
             <div className="flex items-center justify-center py-16">
-              <div className="h-7 w-7 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" />
+              <div className="h-7 w-7 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
             </div>
           ) : rows.length === 0 ? (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
@@ -168,7 +168,7 @@ export default function PettyCash() {
                           <p className="truncate text-[10px] text-slate-400" title={r.description}>{r.description}</p>
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-slate-500">{typeLabel(r)}</td>
-                        <td className={cn("whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums", r.type === "Masuk" ? "text-emerald-700" : "text-slate-800")}>
+                        <td className={cn("whitespace-nowrap px-3 py-2.5 text-right font-semibold tabular-nums", r.type === "Masuk" ? "text-success-700" : "text-slate-800")}>
                           {r.type === "Masuk" ? "+" : "-"}{rp(r.amount)}
                         </td>
                         <td className="px-3 py-2.5">
@@ -197,7 +197,7 @@ export default function PettyCash() {
                       setLimit(Number(e.target.value));
                       setPage(1);
                     }}
-                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs outline-none transition focus:border-emerald-400 focus:ring-2 focus:ring-emerald-500/30"
+                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/30"
                   >
                     <option value={10}>10</option>
                     <option value={25}>25</option>

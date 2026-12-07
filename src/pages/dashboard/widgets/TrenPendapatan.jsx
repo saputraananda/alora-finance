@@ -1,10 +1,12 @@
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useDashData } from "../data";
+import { brandColor, goldColor } from "../../../lib/theme";
 import { Card, State, ddmm, jt, juta, rangeLabel, rupiah } from "../ui";
 
-const UNITS = [
-  { key: "waschen", label: "Waschen", color: "#2563eb" },
-  { key: "cleanox", label: "Cleanox by Waschen", color: "#f59e0b" },
+// Dibuat saat render supaya warna utama mengikuti tema bisnis aktif
+const makeUnits = () => [
+  { key: "waschen", label: "Waschen", color: brandColor(600) },
+  { key: "cleanox", label: "Cleanox by Waschen", color: goldColor() },
 ];
 
 // Titik terakhir berupa lingkaran kosong (hari berjalan belum lengkap), titik lain tanpa penanda
@@ -16,6 +18,7 @@ const lastDot = (color, lastIndex) => (p) =>
 export default function TrenPendapatan({ unit }) {
   const entry = useDashData("sales");
   const d = entry.data;
+  const UNITS = makeUnits();
   const shown = UNITS.filter((u) => unit === "all" || u.key === unit);
   const rows = d ? d.days.map((x) => ({ label: ddmm(x.date), waschen: x.waschen, cleanox: x.cleanox })) : [];
   const last = rows.length - 1;
@@ -44,7 +47,7 @@ export default function TrenPendapatan({ unit }) {
                 </div>
                 <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-200">
                   <div
-                    className={`h-full rounded-full ${d.target.percent >= 100 ? "bg-emerald-500" : "bg-blue-500"}`}
+                    className={`h-full rounded-full ${d.target.percent >= 100 ? "bg-brand-500" : "bg-blue-500"}`}
                     style={{ width: `${Math.min(100, Math.max(0, d.target.percent))}%` }}
                   />
                 </div>
@@ -59,8 +62,8 @@ export default function TrenPendapatan({ unit }) {
                 <ComposedChart data={rows} margin={{ top: 8, right: 8, left: -14, bottom: 0 }}>
                   <defs>
                     <linearGradient id="trend-fill" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#2563eb" stopOpacity={0.14} />
-                      <stop offset="95%" stopColor="#2563eb" stopOpacity={0} />
+                      <stop offset="5%" stopColor={brandColor(600)} stopOpacity={0.14} />
+                      <stop offset="95%" stopColor={brandColor(600)} stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />

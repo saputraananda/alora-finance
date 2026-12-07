@@ -20,6 +20,7 @@ import financeClosingRoutes from './api/routes/closing/closing.routes.js';
 import financeAssetsRoutes from './api/routes/assets/assets.routes.js';
 import financePurchasingRoutes from './api/routes/purchasing/purchasing.routes.js';
 import financePettyCashRoutes from './api/routes/pettycash/pettycash.routes.js';
+import financeInventoryRoutes from './api/routes/inventory/inventory.routes.js';
 import { startPosSyncScheduler } from './api/jobs/posSync.js';
 import { startPettyCashSync } from './api/controllers/pettycash/pettycash.controller.js';
 
@@ -59,6 +60,7 @@ app.use('/api/finance-ho', financeClosingRoutes);
 app.use('/api/finance-ho', financeAssetsRoutes);
 app.use('/api/finance-ho', financePurchasingRoutes);
 app.use('/api/finance-ho', financePettyCashRoutes);
+app.use('/api/finance-ho', financeInventoryRoutes);
 
 // Serve static assets in production
 if (process.env.NODE_ENV === 'production') {

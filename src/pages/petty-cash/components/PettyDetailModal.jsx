@@ -8,7 +8,7 @@ import AccountSelect from "../../purchasing/components/AccountSelect";
 // Nama status disamakan di filter, kolom status, modal, dan tombol aksi (juga dipakai halaman daftar)
 export const STATUS_META = {
   PENDING: { label: "Pending", cls: "bg-amber-50 text-amber-700 border-amber-200" },
-  DONE: { label: "Disetujui", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  DONE: { label: "Disetujui", cls: "bg-success-50 text-success-700 border-success-200" },
   REJECTED: { label: "Ditolak", cls: "bg-rose-50 text-rose-700 border-rose-200" },
 };
 
@@ -179,8 +179,8 @@ export default function PettyDetailModal({ id, onClose, onChanged }) {
               )}
 
               {d.status === "DONE" && d.review && (
-                <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 text-xs text-slate-700">
-                  <p className="font-bold text-emerald-700">Sudah masuk jurnal {d.review.entry_no || ""}</p>
+                <div className="rounded-2xl border border-brand-200 bg-brand-50/50 p-4 text-xs text-slate-700">
+                  <p className="font-bold text-success-700">Sudah masuk jurnal {d.review.entry_no || ""}</p>
                   <p className="mt-1 text-slate-500">Disetujui {dmyTime(d.review.reviewed_at)}{d.review.note ? ` · ${d.review.note}` : ""}</p>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
                     <div>
@@ -193,8 +193,8 @@ export default function PettyDetailModal({ id, onClose, onChanged }) {
                     </div>
                   </div>
                   <div className="mt-3 flex items-center justify-end gap-3">
-                    {savedMsg && <span className="text-[11px] font-semibold text-emerald-700">{savedMsg}</span>}
-                    <button type="button" onClick={saveAccounts} disabled={busy || !accountsChanged} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-40">{busy ? "Menyimpan..." : "Simpan perubahan akun"}</button>
+                    {savedMsg && <span className="text-[11px] font-semibold text-brand-700">{savedMsg}</span>}
+                    <button type="button" onClick={saveAccounts} disabled={busy || !accountsChanged} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-40">{busy ? "Menyimpan..." : "Simpan perubahan akun"}</button>
                   </div>
                 </div>
               )}
@@ -226,7 +226,7 @@ export default function PettyDetailModal({ id, onClose, onChanged }) {
             ) : (
               <>
                 <button type="button" onClick={() => { setRejecting(true); setActionError(""); }} disabled={busy} className="rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50">Tolak</button>
-                <button type="button" onClick={approve} disabled={busy} className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-60">{busy ? "Memproses..." : "Setujui"}</button>
+                <button type="button" onClick={approve} disabled={busy} className="rounded-xl bg-success-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-success-700 disabled:opacity-60">{busy ? "Memproses..." : "Setujui"}</button>
               </>
             )}
           </div>

@@ -130,13 +130,13 @@ const CSS = `
 }
 .alfi-print-doc .pd-head { text-align: center; margin-bottom: 4mm; }
 .alfi-print-doc .pd-company { font-size: 10pt; letter-spacing: .3px; }
-.alfi-print-doc .pd-title { font-size: 15pt; font-weight: 700; color: #064e3b; margin: 1mm 0; }
+.alfi-print-doc .pd-title { font-size: 15pt; font-weight: 700; color: rgb(var(--brand-900)); margin: 1mm 0; }
 .alfi-print-doc .pd-period { font-size: 9.5pt; }
 .alfi-print-doc .pd-meta { text-align: right; font-size: 8pt; font-style: italic; margin-bottom: 2mm; }
 .alfi-print-doc table { width: 100%; border-collapse: collapse; }
 .alfi-print-doc thead { display: table-header-group; }
 .alfi-print-doc tr { page-break-inside: avoid; }
-.alfi-print-doc th { font-weight: 700; color: #064e3b; text-align: left; padding: 1.2mm 1.5mm; border-bottom: 1px solid #000; }
+.alfi-print-doc th { font-weight: 700; color: rgb(var(--brand-900)); text-align: left; padding: 1.2mm 1.5mm; border-bottom: 1px solid #000; }
 .alfi-print-doc th.n, .alfi-print-doc td.n { text-align: right; white-space: nowrap; }
 .alfi-print-doc td { padding: .9mm 1.5mm; vertical-align: top; }
 .alfi-print-doc .compact td, .alfi-print-doc .compact th { font-size: 8.5pt; padding: .7mm 1.2mm; }
@@ -184,7 +184,7 @@ export default function PrintReport({ type, data, compare, outletName, from, to,
         </tbody>
       </table>
       {notes.length > 0 && <div className="pd-notes">{notes.map((n, i) => <p key={i}>{n}</p>)}</div>}
-      <div className="pd-foot">Dicetak {printed} · alfi HO Finance · Angka dalam Rupiah; angka dalam kurung = negatif.</div>
+      <div className="pd-foot">Dicetak {printed} · alfi · Alora Finance · Angka dalam Rupiah; angka dalam kurung = negatif.</div>
     </div>,
     document.body
   );

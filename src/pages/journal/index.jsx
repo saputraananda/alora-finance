@@ -54,7 +54,7 @@ const monthRange = cutoffRangeForKey;
 const monthLabel = cutoffMonthLabel;
 
 const selectCls =
-  "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+  "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 
 export default function JurnalUmum() {
   const [journals, setJournals] = useState([]);
@@ -182,8 +182,8 @@ export default function JurnalUmum() {
   return (
     <>
       {toastMessage && (
-        <div className="fixed bottom-5 right-5 z-[10000] flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800 shadow-xl animate-[fadeIn_0.2s_ease-out]">
-          <HiOutlineCheckCircle className="h-5 w-5 text-emerald-600 shrink-0" />
+        <div className="fixed bottom-5 right-5 z-[10000] flex items-center gap-2.5 rounded-2xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-800 shadow-xl animate-[fadeIn_0.2s_ease-out]">
+          <HiOutlineCheckCircle className="h-5 w-5 text-success-600 shrink-0" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -250,7 +250,7 @@ export default function JurnalUmum() {
                     title={k.hint}
                     type="button"
                     onClick={() => setKindFilter(k.key)}
-                    className={`whitespace-nowrap rounded-[10px] px-3 py-1.5 text-xs font-semibold transition ${kindFilter === k.key ? "bg-emerald-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}
+                    className={`whitespace-nowrap rounded-[10px] px-3 py-1.5 text-xs font-semibold transition ${kindFilter === k.key ? "bg-brand-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-50"}`}
                   >
                     {k.label}
                   </button>
@@ -277,7 +277,7 @@ export default function JurnalUmum() {
                     <tr>
                       <td colSpan="7" className="py-12 text-center text-slate-400">
                         <div className="flex flex-col items-center justify-center gap-2">
-                          <HiOutlineArrowPath className="h-6 w-6 animate-spin text-emerald-600" />
+                          <HiOutlineArrowPath className="h-6 w-6 animate-spin text-brand-600" />
                           <span>Memuat daftar jurnal...</span>
                         </div>
                       </td>
@@ -302,7 +302,7 @@ export default function JurnalUmum() {
                         <tr
                           key={j.id}
                           onClick={() => setDetailId(j.id)}
-                          className="cursor-pointer transition hover:bg-emerald-50/40"
+                          className="cursor-pointer transition hover:bg-brand-50/40"
                           title="Klik untuk melihat detail"
                         >
                           <td className="px-4 py-3 font-mono font-bold text-slate-800">{j.entry_no}</td>
@@ -375,7 +375,7 @@ export default function JurnalUmum() {
                   type="button"
                   onClick={handleExport}
                   disabled={exporting || pagination.total === 0}
-                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:border-emerald-400 hover:text-emerald-700 disabled:opacity-40"
+                  className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 transition hover:border-brand-400 hover:text-brand-700 disabled:opacity-40"
                 >
                   {exporting ? "Menyiapkan..." : "Unduh Excel"}
                 </button>

@@ -8,7 +8,7 @@ import { HeaderActions, PrimaryButton, RefreshButton } from "../../../components
 // Satu tipe punya satu default; mengubah format hanya berlaku untuk dokumen berikutnya.
 
 const cn = (...c) => c.filter(Boolean).join(" ");
-const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10 disabled:bg-slate-50 disabled:text-slate-400";
+const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10 disabled:bg-slate-50 disabled:text-slate-400";
 const SAMPLE = { BRANCH: "RH", BANK: "BCA6978" };
 
 // Sama dengan api/utils/numbering.js renderNumber (untuk pratinjau langsung)
@@ -144,19 +144,19 @@ function FormModal({ item, meta, onClose, onSaved }) {
             )}
             <div className="flex flex-wrap gap-1.5 border-t border-slate-200 bg-slate-50/60 px-4 py-2.5">
               {Object.entries(comps).map(([k, label]) => (
-                <button key={k} type="button" disabled={k !== "TEXT" && used.has(k)} onClick={() => add(k)} className="rounded-full border border-dashed border-slate-300 bg-white px-3 py-1 text-[11px] font-bold text-slate-500 hover:border-emerald-500 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-35">
+                <button key={k} type="button" disabled={k !== "TEXT" && used.has(k)} onClick={() => add(k)} className="rounded-full border border-dashed border-slate-300 bg-white px-3 py-1 text-[11px] font-bold text-slate-500 hover:border-brand-500 hover:text-brand-700 disabled:cursor-not-allowed disabled:opacity-35">
                   + {label}
                 </button>
               ))}
             </div>
           </div>
 
-          <div className={cn("rounded-2xl border px-4 py-3", tooLong ? "border-rose-200 bg-rose-50" : "border-emerald-200 bg-emerald-50")}>
-            <p className={cn("text-[11px] font-bold", tooLong ? "text-rose-700" : "text-emerald-700")}>Pratinjau nomor berikutnya</p>
-            <p className={cn("mt-0.5 break-all font-mono text-lg font-bold", tooLong ? "text-rose-800" : "text-emerald-900")}>{previewNo || "-"}</p>
-            <p className="mt-0.5 font-mono text-[11px] text-emerald-700">{previewNo ? `Setelahnya: ${afterNo}` : ""}</p>
+          <div className={cn("rounded-2xl border px-4 py-3", tooLong ? "border-rose-200 bg-rose-50" : "border-brand-200 bg-brand-50")}>
+            <p className={cn("text-[11px] font-bold", tooLong ? "text-rose-700" : "text-brand-700")}>Pratinjau nomor berikutnya</p>
+            <p className={cn("mt-0.5 break-all font-mono text-lg font-bold", tooLong ? "text-rose-800" : "text-brand-900")}>{previewNo || "-"}</p>
+            <p className="mt-0.5 font-mono text-[11px] text-brand-700">{previewNo ? `Setelahnya: ${afterNo}` : ""}</p>
             {f.components.some((c) => c.k === "BRANCH" || c.k === "BANK") && (
-              <p className="mt-1 text-[11px] text-emerald-800">{f.txn_type === "MUTASI" ? "Kode bank diambil dari rekening yang dipilih saat impor; contoh memakai BCA6978." : "Kode cabang diambil dari cabang di header jurnal (tanpa cabang → HO); counter dihitung per cabang. Contoh memakai RH."}</p>
+              <p className="mt-1 text-[11px] text-brand-800">{f.txn_type === "MUTASI" ? "Kode bank diambil dari rekening yang dipilih saat impor; contoh memakai BCA6978." : "Kode cabang diambil dari cabang di header jurnal (tanpa cabang → HO); counter dihitung per cabang. Contoh memakai RH."}</p>
             )}
             {tooLong && <p className="mt-1 text-[11px] font-semibold text-rose-700">Nomor terlalu panjang (maks. {type.max_length} karakter).</p>}
           </div>
@@ -170,11 +170,11 @@ function FormModal({ item, meta, onClose, onSaved }) {
             </label>
             <div className="space-y-2.5 pt-1 md:pt-5">
               <label className="flex items-center gap-2 font-semibold text-slate-700">
-                <input type="checkbox" checked={f.is_default} disabled={editing && item.is_default} onChange={(e) => set({ is_default: e.target.checked })} className="accent-emerald-600" />
+                <input type="checkbox" checked={f.is_default} disabled={editing && item.is_default} onChange={(e) => set({ is_default: e.target.checked })} className="accent-brand-600" />
                 Jadikan default untuk tipe transaksi ini
               </label>
               <label className="flex items-center gap-2 font-semibold text-slate-700">
-                <input type="checkbox" checked={f.is_active} disabled={editing && item.is_default} onChange={(e) => set({ is_active: e.target.checked })} className="accent-emerald-600" />
+                <input type="checkbox" checked={f.is_active} disabled={editing && item.is_default} onChange={(e) => set({ is_active: e.target.checked })} className="accent-brand-600" />
                 Aktif
               </label>
               {editing && item.is_default && <p className="text-[11px] text-slate-400">Ini default. Untuk menggantinya, jadikan penomoran lain sebagai default.</p>}
@@ -184,7 +184,7 @@ function FormModal({ item, meta, onClose, onSaved }) {
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/50 px-6 py-4">
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-          <button type="button" disabled={busy || !f.name.trim() || tooLong} onClick={save} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">{busy ? "Menyimpan..." : "Simpan"}</button>
+          <button type="button" disabled={busy || !f.name.trim() || tooLong} onClick={save} className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">{busy ? "Menyimpan..." : "Simpan"}</button>
         </div>
       </div>
     </div>,
@@ -227,7 +227,7 @@ export default function Penomoran() {
         Atur format nomor dokumen. Setiap tipe transaksi punya satu penomoran <b>default</b> yang dipakai otomatis. Mengubah format <b>tidak mengubah nomor yang sudah terbit</b>.
         Jurnal otomatis (POS, rekonsiliasi harian, biaya admin bank, dll.) tetap memakai nomor tetap berbasis cabang dan tanggal.
       </p>
-      {msg && <p className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-700"><HiOutlineCheckCircle className="h-4 w-4" /> {msg}</p>}
+      {msg && <p className="flex items-center gap-2 rounded-xl border border-success-200 bg-success-50 p-3 text-xs font-semibold text-success-700"><HiOutlineCheckCircle className="h-4 w-4" /> {msg}</p>}
       {error && <p className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700"><HiOutlineExclamationTriangle className="h-4 w-4" /> {error}</p>}
 
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -250,7 +250,7 @@ export default function Penomoran() {
                   {r.sample_note && <span className="ml-2 text-[10px] text-slate-400">{r.sample_note}</span>}
                 </td>
                 <td className="px-3 py-3">
-                  {r.is_default && <span className="mr-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">Default</span>}
+                  {r.is_default && <span className="mr-1 rounded-md border border-brand-200 bg-brand-50 px-2 py-0.5 text-[10px] font-bold text-brand-700">Default</span>}
                   {!r.is_active && <span className="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">Nonaktif</span>}
                 </td>
                 <td className="px-3 py-3 text-right">

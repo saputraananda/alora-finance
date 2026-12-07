@@ -22,7 +22,7 @@ const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).f
 const signed = (n) => (Number(n) < 0 ? `-${rp(Math.abs(n))}` : rp(n));
 const dm = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "-");
 const inputCls =
-  "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+  "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 const th = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400";
 
 async function upload(path, file, fields) {
@@ -91,12 +91,12 @@ function MatchModal({ stmt, candidates, onClose, onSaved }) {
           {err && <p className="mt-3 text-xs font-semibold text-rose-600">{err}</p>}
         </div>
         <div className="flex shrink-0 items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/50 px-6 py-4">
-          <span className={cn("text-xs font-bold", ok ? "text-emerald-700" : "text-slate-500")}>
+          <span className={cn("text-xs font-bold", ok ? "text-brand-700" : "text-slate-500")}>
             Terpilih Rp {signed(sum)} / mutasi Rp {signed(stmt.amount)}
           </span>
           <div className="flex gap-2">
             <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-            <button type="button" disabled={!ok || busy} onClick={save} className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300">
+            <button type="button" disabled={!ok || busy} onClick={save} className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300">
               {busy ? "Menyimpan..." : "Cocokkan"}
             </button>
           </div>
@@ -195,7 +195,7 @@ export default function BankRekon() {
   return (
     <div className="space-y-4">
       {msg && (
-        <div className={cn("flex items-start gap-2 rounded-xl border p-3 text-xs font-medium", msg.type === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700")}>
+        <div className={cn("flex items-start gap-2 rounded-xl border p-3 text-xs font-medium", msg.type === "ok" ? "border-success-200 bg-success-50 text-success-700" : "border-rose-200 bg-rose-50 text-rose-700")}>
           {msg.type === "ok" ? <HiOutlineCheckCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <HiOutlineExclamationTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
           <div className="flex-1">
             <p>{msg.text}</p>
@@ -242,7 +242,7 @@ export default function BankRekon() {
               <p className="mt-1 text-xl font-extrabold text-slate-800">{s.statement_balance == null ? "-" : rp(s.statement_balance)}</p>
               <div className="mt-2 flex items-center gap-1.5">
                 <input type="number" value={balanceInput} onChange={(e) => setBalanceInput(e.target.value)} placeholder={s.statement_balance_source === "FILE" ? "dari file (isi untuk menimpa)" : "isi saldo akhir periode"} className={cn(inputCls, "w-full")} />
-                <button type="button" disabled={busy === "bal"} onClick={() => run("bal", () => api("/finance-ho/rekon/bank/balance", { method: "PUT", body: JSON.stringify({ ...body, closing_balance: balanceInput }) }))} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:border-emerald-400">Simpan</button>
+                <button type="button" disabled={busy === "bal"} onClick={() => run("bal", () => api("/finance-ho/rekon/bank/balance", { method: "PUT", body: JSON.stringify({ ...body, closing_balance: balanceInput }) }))} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:border-brand-400">Simpan</button>
               </div>
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
@@ -252,7 +252,7 @@ export default function BankRekon() {
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Selisih</p>
-              <p className={cn("mt-1 text-xl font-extrabold", s.diff == null ? "text-slate-400" : Math.abs(s.diff) < 1 ? "text-emerald-700" : "text-rose-600")}>{s.diff == null ? "-" : signed(s.diff)}</p>
+              <p className={cn("mt-1 text-xl font-extrabold", s.diff == null ? "text-slate-400" : Math.abs(s.diff) < 1 ? "text-brand-700" : "text-rose-600")}>{s.diff == null ? "-" : signed(s.diff)}</p>
               <p className="mt-1 text-[11px] text-slate-400">{s.matched} dari {s.total} mutasi sudah dicocokkan</p>
             </div>
           </div>
@@ -260,11 +260,11 @@ export default function BankRekon() {
           {/* Aksi */}
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-4">
             <p className="min-w-[220px] flex-1 text-xs text-slate-600">Unggah mutasi rekening koran (CSV / Excel): kolom <span className="font-mono text-[11px]">tanggal, keterangan, debit, kredit, saldo</span> atau <span className="font-mono text-[11px]">jumlah</span> (+ masuk, − keluar).</p>
-            <button type="button" onClick={downloadTemplate} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-emerald-400 hover:text-emerald-700">Unduh template</button>
-            <button type="button" disabled={busy !== null || !data.bank.account} onClick={() => run("auto", () => api("/finance-ho/rekon/bank/auto-match", { method: "POST", body: JSON.stringify(body) }))} className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-emerald-400 hover:text-emerald-700 disabled:opacity-40">
+            <button type="button" onClick={downloadTemplate} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-brand-400 hover:text-brand-700">Unduh template</button>
+            <button type="button" disabled={busy !== null || !data.bank.account} onClick={() => run("auto", () => api("/finance-ho/rekon/bank/auto-match", { method: "POST", body: JSON.stringify(body) }))} className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-brand-400 hover:text-brand-700 disabled:opacity-40">
               <HiOutlineSparkles className="h-4 w-4" /> {busy === "auto" ? "Mencocokkan..." : "Cocokkan otomatis"}
             </button>
-            <label className="cursor-pointer rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700">
+            <label className="cursor-pointer rounded-lg bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700">
               {busy === "import" ? "Mengimpor..." : "Pilih file"}
               <input type="file" accept=".csv,.xlsx" className="hidden" disabled={busy !== null} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) run("import", () => upload("/finance-ho/rekon/bank/import", f, { bank_account_id: bankId })); }} />
             </label>
@@ -311,7 +311,7 @@ export default function BankRekon() {
                         <td className={cn("px-3 py-2.5 text-right font-semibold tabular-nums", r.amount < 0 && "text-rose-600")}>{signed(r.amount)}</td>
                         <td className="px-3 py-2.5 text-[11px] text-slate-600">{r.matches.length ? r.matches.map((m) => m.entry_no).join(", ") : "-"}</td>
                         <td className="px-3 py-2.5">
-                          <span className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold", r.matched ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-amber-200 bg-amber-50 text-amber-700")}>
+                          <span className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold", r.matched ? "border-brand-200 bg-brand-50 text-brand-700" : "border-amber-200 bg-amber-50 text-amber-700")}>
                             {r.matched ? (r.match_mode === "AUTO" ? "Cocok (otomatis)" : r.match_mode === "JURNAL" ? "Cocok (jurnal baru)" : "Cocok") : "Belum ada"}
                           </span>
                         </td>
@@ -322,7 +322,7 @@ export default function BankRekon() {
                             </button>
                           ) : (
                             <>
-                              <button type="button" disabled={!data.bank.account} onClick={() => setMatchFor(r)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-emerald-400 hover:text-emerald-700 disabled:opacity-40">
+                              <button type="button" disabled={!data.bank.account} onClick={() => setMatchFor(r)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700 disabled:opacity-40">
                                 <HiOutlineLink className="h-3.5 w-3.5" /> Cocokkan manual
                               </button>
                               {r.amount < 0 && (

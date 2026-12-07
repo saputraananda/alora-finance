@@ -6,8 +6,8 @@ import { FieldSelect, HeaderActions, MoreFilters, SearchBox } from "../../../com
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const LABEL = { IMPORT: "Import file", MATCH: "Matching", UNMATCH: "Unmatching", STATUS: "Perubahan status", APPROVE: "Approval", EDIT: "Perubahan transaksi" };
-const TONE = { IMPORT: "bg-sky-50 text-sky-700", MATCH: "bg-emerald-50 text-emerald-700", UNMATCH: "bg-rose-50 text-rose-700", STATUS: "bg-orange-50 text-orange-700", APPROVE: "bg-indigo-50 text-indigo-700", EDIT: "bg-slate-100 text-slate-600" };
-const CAT_TONE = { Tunai: "bg-emerald-50 text-emerald-700", Transfer: "bg-sky-50 text-sky-700", QRIS: "bg-violet-50 text-violet-700", EDC: "bg-amber-50 text-amber-700" };
+const TONE = { IMPORT: "bg-sky-50 text-sky-700", MATCH: "bg-brand-50 text-brand-700", UNMATCH: "bg-rose-50 text-rose-700", STATUS: "bg-orange-50 text-orange-700", APPROVE: "bg-indigo-50 text-indigo-700", EDIT: "bg-slate-100 text-slate-600" };
+const CAT_TONE = { Tunai: "bg-brand-50 text-brand-700", Transfer: "bg-sky-50 text-sky-700", QRIS: "bg-violet-50 text-violet-700", EDC: "bg-amber-50 text-amber-700" };
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
 

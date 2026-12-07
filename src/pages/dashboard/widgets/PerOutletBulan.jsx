@@ -15,7 +15,7 @@ function Matrix({ kind }) {
     if (m > cur && !v) return <span className="text-slate-300">-</span>; // bulan belum berjalan
     return v ? <span title={`Rp ${rupiah(v)}`}>{jtCell(v)}</span> : <span className="text-slate-300">0</span>;
   };
-  const curCls = (m) => m === cur && "bg-emerald-50/70";
+  const curCls = (m) => m === cur && "bg-brand-50/70";
 
   return (
     <Card
@@ -31,7 +31,7 @@ function Matrix({ kind }) {
                 <tr className="border-y border-slate-100 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   <th className="sticky left-0 z-10 bg-slate-50 px-5 py-2 text-left">Outlet</th>
                   {d.months.map((m) => (
-                    <th key={m.month} className={cn("px-2 py-2 text-right", m.month === cur && "bg-emerald-50 text-emerald-700")}>{m.label}</th>
+                    <th key={m.month} className={cn("px-2 py-2 text-right", m.month === cur && "bg-brand-50 text-brand-700")}>{m.label}</th>
                   ))}
                   <th className="px-5 py-2 text-right text-slate-500">Total</th>
                 </tr>

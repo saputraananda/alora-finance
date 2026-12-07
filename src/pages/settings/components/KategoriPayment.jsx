@@ -5,8 +5,8 @@ import { api } from "../../../lib/api";
 import { HeaderActions, PrimaryButton, RefreshButton } from "../../../components/ui/PageHeader";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
-const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
-const DIR = { IN: ["Uang masuk", "bg-emerald-50 text-emerald-700"], OUT: ["Uang keluar", "bg-rose-50 text-rose-700"], BOTH: ["Masuk & keluar", "bg-slate-100 text-slate-600"] };
+const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
+const DIR = { IN: ["Uang masuk", "bg-success-50 text-success-700"], OUT: ["Uang keluar", "bg-rose-50 text-rose-700"], BOTH: ["Masuk & keluar", "bg-slate-100 text-slate-600"] };
 const EMPTY = { label: "", direction: "IN", note: "" };
 
 function FormModal({ item, onClose, onSaved }) {
@@ -54,7 +54,7 @@ function FormModal({ item, onClose, onSaved }) {
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/50 px-6 py-4">
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-          <button type="button" disabled={busy || !f.label.trim()} onClick={save} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">{busy ? "Menyimpan..." : "Simpan"}</button>
+          <button type="button" disabled={busy || !f.label.trim()} onClick={save} className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">{busy ? "Menyimpan..." : "Simpan"}</button>
         </div>
       </div>
     </div>,
@@ -110,7 +110,7 @@ export default function KategoriPayment() {
       <p className="max-w-2xl text-xs text-slate-500">
         Daftar ini muncul di dialog <b>Konfirmasi Matching & Alokasi</b> saat Finance mencocokkan mutasi bank. Tambah, ganti nama, atau nonaktifkan sesuai kebutuhan. Setiap kategori ditandai untuk uang masuk, uang keluar, atau keduanya.
       </p>
-      {msg && <p className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-700"><HiOutlineCheckCircle className="h-4 w-4" /> {msg}</p>}
+      {msg && <p className="flex items-center gap-2 rounded-xl border border-success-200 bg-success-50 p-3 text-xs font-semibold text-success-700"><HiOutlineCheckCircle className="h-4 w-4" /> {msg}</p>}
       {error && <p className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700"><HiOutlineExclamationTriangle className="h-4 w-4" /> {error}</p>}
 
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -125,7 +125,7 @@ export default function KategoriPayment() {
               <tr><td colSpan={6} className="px-4 py-12 text-center">
                 <p className="text-sm font-bold text-slate-700">Belum ada kategori</p>
                 <p className="mx-auto mt-1 max-w-sm text-xs text-slate-400">Tambahkan kategori untuk uang masuk dan uang keluar. Tanpa kategori, mutasi bank belum bisa dicocokkan.</p>
-                <button type="button" onClick={() => setModal(EMPTY)} className="mt-3 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700">+ Tambah kategori pertama</button>
+                <button type="button" onClick={() => setModal(EMPTY)} className="mt-3 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700">+ Tambah kategori pertama</button>
               </td></tr>
             ) : list.map((r) => (
               <tr key={r.id} className={cn(!r.is_active && "bg-slate-50/60 text-slate-400")}>
@@ -133,7 +133,7 @@ export default function KategoriPayment() {
                 <td className="px-3 py-3"><span className={cn("rounded-md px-2 py-0.5 text-[10px] font-bold", DIR[r.direction][1])}>{DIR[r.direction][0]}</span></td>
                 <td className="max-w-[260px] truncate px-3 py-3 text-slate-500" title={r.note || ""}>{r.note || "-"}</td>
                 <td className="px-3 py-3 text-right tabular-nums text-slate-500">{r.used}×</td>
-                <td className="px-3 py-3"><span className={cn("rounded-md border px-2 py-0.5 text-[10px] font-bold", r.is_active ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-100 text-slate-500")}>{r.is_active ? "Aktif" : "Nonaktif"}</span></td>
+                <td className="px-3 py-3"><span className={cn("rounded-md border px-2 py-0.5 text-[10px] font-bold", r.is_active ? "border-brand-200 bg-brand-50 text-brand-700" : "border-slate-200 bg-slate-100 text-slate-500")}>{r.is_active ? "Aktif" : "Nonaktif"}</span></td>
                 <td className="whitespace-nowrap px-3 py-3 text-right">
                   <button type="button" onClick={() => setModal(r)} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Ubah"><HiOutlinePencilSquare className="h-4 w-4" /></button>
                   <button type="button" onClick={() => toggle(r)} className="ml-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50">{r.is_active ? "Nonaktifkan" : "Aktifkan"}</button>
@@ -144,7 +144,7 @@ export default function KategoriPayment() {
         </table>
       </div>
       {offCount > 0 && (
-        <label className="flex items-center gap-2 text-xs text-slate-500"><input type="checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} className="accent-emerald-600" /> Tampilkan {offCount} kategori nonaktif</label>
+        <label className="flex items-center gap-2 text-xs text-slate-500"><input type="checkbox" checked={showOff} onChange={(e) => setShowOff(e.target.checked)} className="accent-brand-600" /> Tampilkan {offCount} kategori nonaktif</label>
       )}
       {modal && <FormModal item={modal} onClose={() => setModal(null)} onSaved={() => { setModal(null); setMsg("Kategori disimpan."); load(); }} />}
     </div>

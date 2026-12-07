@@ -65,7 +65,7 @@ export default function AlokasiBiayaPusat() {
       </HeaderActions>
 
       {msg && (
-        <div className={cn("flex items-start gap-2 rounded-xl border p-3 text-xs font-medium", msg.type === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700")}>
+        <div className={cn("flex items-start gap-2 rounded-xl border p-3 text-xs font-medium", msg.type === "ok" ? "border-success-200 bg-success-50 text-success-700" : "border-rose-200 bg-rose-50 text-rose-700")}>
           {msg.type === "ok" ? <HiOutlineCheckCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <HiOutlineExclamationTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
           <span>{msg.text}</span>
         </div>
@@ -88,7 +88,7 @@ export default function AlokasiBiayaPusat() {
             </div>
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Status</p>
-              <p className={cn("mt-1 text-xl font-extrabold", data.existing?.status === "POSTED" ? "text-emerald-700" : "text-slate-800")}>
+              <p className={cn("mt-1 text-xl font-extrabold", data.existing?.status === "POSTED" ? "text-success-700" : "text-slate-800")}>
                 {data.existing?.status === "POSTED" ? "Diposting" : "Belum diposting"}
               </p>
               <p className="mt-0.5 font-mono text-[11px] text-slate-400">{data.existing?.entry_no || "-"}</p>
@@ -101,7 +101,7 @@ export default function AlokasiBiayaPusat() {
                 <thead className="border-b border-slate-100 bg-slate-50"><tr><th className={th}>Cabang</th><th className={cn(th, "text-right")}>Pendapatan</th><th className={cn(th, "text-right")}>Porsi</th><th className={cn(th, "text-right")}>Alokasi</th></tr></thead>
                 <tbody className="divide-y divide-slate-100">
                   {data.rows.length === 0 ? (
-                    <tr><td colSpan={4} className="py-8 text-center text-slate-400">Belum ada pendapatan cabang di jurnal periode ini. <Link to="/finance-ho/integrasi-pos" className="font-bold text-emerald-700 hover:underline">Lihat Frontliner Kasir</Link>.</td></tr>
+                    <tr><td colSpan={4} className="py-8 text-center text-slate-400">Belum ada pendapatan cabang di jurnal periode ini. <Link to="/finance-ho/integrasi-pos" className="font-bold text-brand-700 hover:underline">Lihat Frontliner Kasir</Link>.</td></tr>
                   ) : (
                     data.rows.map((r) => (
                       <tr key={r.outlet_id}><td className="px-3 py-2.5 font-bold text-slate-800">{r.outlet_name}</td><td className="px-3 py-2.5 text-right tabular-nums">{rp(r.revenue)}</td><td className="px-3 py-2.5 text-right tabular-nums text-slate-500">{String(r.share).replace(".", ",")}%</td><td className="px-3 py-2.5 text-right font-semibold tabular-nums">{rp(r.amount)}</td></tr>
@@ -134,7 +134,7 @@ export default function AlokasiBiayaPusat() {
                 )}
               </div>
               <div className="flex justify-end">
-                <button type="button" disabled={!data.can_post || busy} onClick={post} className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
+                <button type="button" disabled={!data.can_post || busy} onClick={post} className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-brand-600/20 transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
                   {busy ? "Memposting..." : "Posting alokasi"}
                 </button>
               </div>

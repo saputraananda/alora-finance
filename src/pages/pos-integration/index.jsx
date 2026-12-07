@@ -35,12 +35,12 @@ const VIEWS = [
 ];
 
 function workTone(p) {
-  if (p >= 100) return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  if (p >= 100) return "bg-brand-50 text-brand-700 border-brand-200";
   if (p >= 90) return "bg-sky-50 text-sky-700 border-sky-200";
   if (p > 10) return "bg-amber-50 text-amber-700 border-amber-200";
   return "bg-slate-100 text-slate-600 border-slate-200";
 }
-const PAY_TONE = { Lunas: "bg-emerald-50 text-emerald-700 border-emerald-200", DP: "bg-amber-50 text-amber-800 border-amber-200", Outstanding: "bg-rose-50 text-rose-700 border-rose-200" };
+const PAY_TONE = { Lunas: "bg-success-50 text-success-700 border-success-200", DP: "bg-amber-50 text-amber-800 border-amber-200", Outstanding: "bg-rose-50 text-rose-700 border-rose-200" };
 
 function Pager({ p, onPage }) {
   if (!p) return null;
@@ -122,7 +122,7 @@ export default function FrontOfficeCashier() {
   const [exporting, setExporting] = useState(false);
   const [msg, setMsg] = useState("");
 
-  useEffect(() => { document.title = "Frontliner Kasir | HO Finance"; }, []);
+  useEffect(() => { document.title = "Frontliner Kasir | Alora Finance"; }, []);
   useEffect(() => {
     const t = setTimeout(() => { setQ(search); setPage(1); }, 350);
     return () => clearTimeout(t);
@@ -184,7 +184,7 @@ export default function FrontOfficeCashier() {
       {withTools && (
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
           <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-            <span className="rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800">{periodLabel(filter)}</span>
+            <span className="rounded-full bg-brand-50 px-3 py-1 text-[11px] font-bold text-brand-800">{periodLabel(filter)}</span>
             {filterChips(filter, meta).map((c) => (
               <span key={c.k} className="flex items-center gap-1 rounded-full border border-slate-200 bg-white py-1 pl-3 pr-1.5 text-[11px] font-semibold text-slate-700">
                 {c.t}
@@ -220,9 +220,9 @@ export default function FrontOfficeCashier() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {!data || data.rows.length === 0 ? <Empty cols={9} loading={loading} text="Tidak ada transaksi pada filter ini." /> : data.rows.map((r) => (
-                  <tr key={r.id} onClick={() => setNota(r.id)} className="cursor-pointer hover:bg-emerald-50/40">
+                  <tr key={r.id} onClick={() => setNota(r.id)} className="cursor-pointer hover:bg-brand-50/40">
                     <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-slate-500">{dt(r.order_date)}</td>
-                    <td className="px-3 py-2.5 font-mono font-bold text-emerald-700">{r.order_no}</td>
+                    <td className="px-3 py-2.5 font-mono font-bold text-brand-700">{r.order_no}</td>
                     <td className="px-3 py-2.5"><p className="font-bold text-slate-800">{r.customer_name}</p>{r.customer_phone && <p className="font-mono text-[10px] text-slate-400">{r.customer_phone}</p>}</td>
                     <td className="px-3 py-2.5 text-slate-600">{r.outlet_name}</td>
                     <td className="px-3 py-2.5 text-slate-600">{r.cashier || "-"}</td>
@@ -248,9 +248,9 @@ export default function FrontOfficeCashier() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {!data || data.rows.length === 0 ? <Empty cols={8} loading={loading} text="Tidak ada nota void pada filter ini." /> : data.rows.map((r) => (
-                  <tr key={r.id} onClick={() => setVoidSel(r)} className="cursor-pointer hover:bg-emerald-50/40">
+                  <tr key={r.id} onClick={() => setVoidSel(r)} className="cursor-pointer hover:bg-brand-50/40">
                     <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-slate-500">{dt(r.order_date)}</td>
-                    <td className="px-3 py-2.5 font-mono font-bold text-emerald-700">{r.order_no}</td>
+                    <td className="px-3 py-2.5 font-mono font-bold text-brand-700">{r.order_no}</td>
                     <td className="px-3 py-2.5 font-bold text-slate-800">{r.customer_name}</td>
                     <td className="px-3 py-2.5 text-slate-600">{r.outlet_name}</td>
                     <td className="px-3 py-2.5 text-slate-600">{r.cashier || "-"}</td>

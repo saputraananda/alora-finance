@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { HiOutlineChevronDown, HiOutlineChevronUp, HiOutlineExclamationTriangle, HiOutlinePhoto, HiOutlineReceiptPercent, HiOutlineXMark } from "react-icons/hi2";
 import { api } from "../lib/api";
 
-const WINE = "#5f1340";
+const WINE = "rgb(var(--brand-800))"; // warna tema (variabel di index.css)
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
 const when = (d) => {
@@ -18,13 +18,13 @@ const pctOf = (v) => {
   if (/^-?\d+(\.\d+)?$/.test(String(v).trim())) return Number(v);
   return STEP_PCT[v] ?? 10;
 };
-const pctTone = (p) => (p <= 0 ? "border-rose-200 bg-rose-50 text-rose-700" : p < 50 ? "border-slate-200 bg-slate-100 text-slate-700" : p < 90 ? "border-sky-200 bg-sky-50 text-sky-800" : p < 100 ? "border-amber-200 bg-amber-50 text-amber-800" : "border-emerald-200 bg-emerald-50 text-emerald-800");
+const pctTone = (p) => (p <= 0 ? "border-rose-200 bg-rose-50 text-rose-700" : p < 50 ? "border-slate-200 bg-slate-100 text-slate-700" : p < 90 ? "border-sky-200 bg-sky-50 text-sky-800" : p < 100 ? "border-amber-200 bg-amber-50 text-amber-800" : "border-brand-200 bg-brand-50 text-brand-800");
 const STATUS_TONE = {
   Antrean: "border-slate-200 bg-slate-100 text-slate-600", Diterima: "border-slate-200 bg-slate-100 text-slate-600",
   Pencucian: "border-sky-200 bg-sky-50 text-sky-700", Penyetrikaan: "border-indigo-200 bg-indigo-50 text-indigo-700",
   Pengemasan: "border-purple-200 bg-purple-50 text-purple-700", "Siap Diambil": "border-amber-200 bg-amber-50 text-amber-700",
   "Siap Diantar": "border-blue-200 bg-blue-50 text-blue-700", "Sedang Diantar": "border-cyan-200 bg-cyan-50 text-cyan-700",
-  Selesai: "border-emerald-200 bg-emerald-50 text-emerald-700", Dibatalkan: "border-rose-200 bg-rose-50 text-rose-700",
+  Selesai: "border-success-200 bg-success-50 text-success-700", Dibatalkan: "border-rose-200 bg-rose-50 text-rose-700",
 };
 const tone = (s) => STATUS_TONE[s] || STATUS_TONE.Antrean;
 
@@ -86,7 +86,7 @@ export default function NotaModal({ transactionId, orderNo, onClose }) {
   const pct = n ? pctOf(n.work_status) : 10;
   const status = n?.payment_status === "Belum Lunas" ? "Outstanding" : n?.payment_status || "Outstanding";
   const remaining = n ? Math.max(0, Number(n.grand_total) - Number(n.paid_amount)) : 0;
-  const statusColor = status === "Lunas" ? "text-emerald-600" : status === "DP" ? "text-amber-700" : "text-rose-600";
+  const statusColor = status === "Lunas" ? "text-success-600" : status === "DP" ? "text-amber-700" : "text-rose-600";
   const method = n?.payment_method && n.payment_method !== "-" ? n.payment_method : "";
   const settleLogs = payments.filter((p) => /lunas|pelunasan|settle|update/i.test(p.log_type || ""));
 
@@ -100,7 +100,7 @@ export default function NotaModal({ transactionId, orderNo, onClose }) {
               <HiOutlineReceiptPercent className="h-5 w-5 shrink-0" style={{ color: WINE }} />
               <h3 className="text-base font-black text-slate-800 sm:text-lg">Rincian Nota {n?.order_no || orderNo || "..."}</h3>
               {n && <span title={String(n.work_status ?? "")} className={`inline-flex min-w-[48px] items-center justify-center rounded-full border px-2.5 py-0.5 text-[10px] font-black ${pctTone(pct)}`}>{Math.round(pct)}%</span>}
-              {n?.access_code && <span className="rounded-full px-2.5 py-0.5 font-mono text-[10px] font-black tracking-wider" style={{ background: "#5f134012", color: WINE, border: "1px solid #5f134033" }}>PIN {n.access_code}</span>}
+              {n?.access_code && <span className="rounded-full px-2.5 py-0.5 font-mono text-[10px] font-black tracking-wider" style={{ background: "rgb(var(--brand-800) / 0.07)", color: WINE, border: "1px solid rgb(var(--brand-800) / 0.2)" }}>PIN {n.access_code}</span>}
             </div>
             {n && <p className="mt-1 text-xs text-slate-400">{when(n.order_date)} · {n.outlet_full_name || n.outlet_name}</p>}
           </div>
@@ -121,7 +121,7 @@ export default function NotaModal({ transactionId, orderNo, onClose }) {
                   <Card className="p-4 sm:col-span-3">
                     <Label>Pelanggan</Label>
                     <p className="mt-1 break-words text-base font-black text-slate-800 sm:text-lg">{n.customer_name}</p>
-                    {n.customer_phone && <p className="mt-0.5 font-mono text-sm font-bold text-emerald-700">{n.customer_phone}</p>}
+                    {n.customer_phone && <p className="mt-0.5 font-mono text-sm font-bold text-brand-700">{n.customer_phone}</p>}
                     {n.customer_address && <p className="mt-1.5 break-words text-slate-500">{n.customer_address}</p>}
                   </Card>
 
@@ -165,7 +165,7 @@ export default function NotaModal({ transactionId, orderNo, onClose }) {
                 <div className="lg:col-span-4">
                   <Card className="h-full p-4" >
                     <div className="flex items-center gap-2">
-                      <span className="rounded-lg p-1.5" style={{ background: "#5f13401a", color: WINE }}><HiOutlineReceiptPercent className="h-3.5 w-3.5" /></span>
+                      <span className="rounded-lg p-1.5" style={{ background: "rgb(var(--brand-800) / 0.1)", color: WINE }}><HiOutlineReceiptPercent className="h-3.5 w-3.5" /></span>
                       <div>
                         <p className="text-xs font-black text-slate-800">QR Tracking</p>
                         <p className="text-[10px] text-slate-400">{n.tracking_url ? "Tautan lacak status nota" : "QR tidak tersedia di alfi"}</p>
@@ -205,7 +205,7 @@ export default function NotaModal({ transactionId, orderNo, onClose }) {
                     const note = i.condition_notes && i.condition_notes !== "-" ? i.condition_notes : "";
                     const specs = [["Merk / Brand", i.brand], ["Warna", i.color], ["Material", i.material], ["Ukuran", i.size], ["Pengambilan", i.pickup]].filter(([, v]) => v && v !== "-");
                     return (
-                      <div key={k} className={`overflow-hidden rounded-2xl border transition-all ${isOpen ? "border-[#5f1340]/25 shadow-sm" : "border-slate-200"}`}>
+                      <div key={k} className={`overflow-hidden rounded-2xl border transition-all ${isOpen ? "border-brand-800/25 shadow-sm" : "border-slate-200"}`}>
                         <div className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:p-3.5">
                           <button type="button" onClick={() => setOpen(isOpen ? null : k)} className="group flex min-w-0 flex-1 items-start gap-3 text-left sm:items-center">
                             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-black text-white" style={{ background: WINE }}>{k + 1}</span>
@@ -215,7 +215,7 @@ export default function NotaModal({ transactionId, orderNo, onClose }) {
                                 {isOpen ? <HiOutlineChevronUp className="h-3.5 w-3.5 shrink-0 text-slate-400" /> : <HiOutlineChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400" />}
                               </div>
                               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                                {i.service_code && <span className="rounded-md border px-1.5 py-0.5 font-mono text-[9px] font-extrabold" style={{ color: WINE, borderColor: "#5f134033", background: "#5f13400f" }}>{i.service_code}</span>}
+                                {i.service_code && <span className="rounded-md border px-1.5 py-0.5 font-mono text-[9px] font-extrabold" style={{ color: WINE, borderColor: "rgb(var(--brand-800) / 0.2)", background: "rgb(var(--brand-800) / 0.06)" }}>{i.service_code}</span>}
                                 {st && <span className={`rounded-md border px-1.5 py-0.5 text-[9px] font-extrabold ${tone(st)}`}>{st}</span>}
                                 {i.is_cleanox && <span className="rounded-md border border-sky-200 bg-sky-50 px-1.5 py-0.5 text-[9px] font-extrabold text-sky-800">Cleanox</span>}
                                 <span className="text-[11px] font-bold text-slate-500">{i.qty} {i.unit} · Rp {rp(i.subtotal)}</span>
@@ -236,7 +236,7 @@ export default function NotaModal({ transactionId, orderNo, onClose }) {
                             <div className="grid grid-cols-3 gap-2">
                               <div className="rounded-xl border border-slate-200 bg-white px-2.5 py-2"><Label>Qty</Label><p className="text-sm font-black text-slate-800">{i.qty} {i.unit}</p></div>
                               <div className="rounded-xl border border-slate-200 bg-white px-2.5 py-2"><Label>Harga Satuan</Label><p className="text-sm font-black text-slate-800">Rp {rp(i.unit_price)}</p></div>
-                              <div className="rounded-xl border px-2.5 py-2" style={{ background: "#5f13400f", borderColor: "#5f134033" }}><Label>Subtotal</Label><p className="text-sm font-black" style={{ color: WINE }}>Rp {rp(i.subtotal)}</p></div>
+                              <div className="rounded-xl border px-2.5 py-2" style={{ background: "rgb(var(--brand-800) / 0.06)", borderColor: "rgb(var(--brand-800) / 0.2)" }}><Label>Subtotal</Label><p className="text-sm font-black" style={{ color: WINE }}>Rp {rp(i.subtotal)}</p></div>
                             </div>
                             <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5">
                               <p className="text-[9px] font-bold uppercase tracking-wider text-amber-800/70">Kondisi / Catatan</p>

@@ -3,7 +3,7 @@ import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { parseUnit, unitShare } from "../../utils/unit.js";
 
 // ════════════════════════════════════════════════════════════════════════════
-// DASHBOARD HO FINANCE
+// DASHBOARD ALORA FINANCE
 // ════════════════════════════════════════════════════════════════════════════
 
 // ── Periode cutoff Waschen: 26 bulan sebelumnya → 25 bulan berjalan ─────

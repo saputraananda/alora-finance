@@ -20,6 +20,7 @@ export function clearSession() {
     localStorage.removeItem('user');
     sessionStorage.removeItem('token');
     sessionStorage.removeItem('user');
+    localStorage.removeItem('alfi.business'); // pilihan Waschen/Cleanox ditanyakan lagi di login berikutnya
   } catch {}
 }
 

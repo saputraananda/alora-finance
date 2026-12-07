@@ -19,7 +19,7 @@ const fmtTime = (ts) => (ts ? String(ts).slice(11, 16).replace(":", ".") : "");
 // Status sama di semua menu (Komponen standar referensi)
 const STATUS = {
   VALID: { label: "Valid", cls: "bg-sky-50 text-sky-700 border-sky-200" },
-  DIPOSTING: { label: "Dijurnalkan", cls: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  DIPOSTING: { label: "Dijurnalkan", cls: "bg-success-50 text-success-700 border-success-200" },
   GAGAL: { label: "Gagal validasi", cls: "bg-rose-50 text-rose-700 border-rose-200" },
   BERUBAH: { label: "Data POS berubah", cls: "bg-amber-50 text-amber-700 border-amber-200" },
   DIBALIK: { label: "Jurnal dibalik", cls: "bg-slate-100 text-slate-600 border-slate-300" },
@@ -98,7 +98,7 @@ function DetailBatch({ date, row, onBack, onPosted }) {
   return (
     <div className="space-y-4">
       <div>
-        <button type="button" onClick={onBack} className="mb-2 flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-emerald-700">
+        <button type="button" onClick={onBack} className="mb-2 flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-brand-700">
           <HiOutlineArrowLeft className="h-3.5 w-3.5" /> Kembali ke Status Sinkron POS
         </button>
         <h2 className="text-base font-extrabold tracking-tight text-slate-800">
@@ -171,7 +171,7 @@ function DetailBatch({ date, row, onBack, onPosted }) {
               onClick={() => setTab(t.id)}
               className={cn(
                 "-mb-px border-b-2 px-3 py-2 text-xs font-bold transition",
-                tab === t.id ? "border-emerald-600 text-emerald-700" : "border-transparent text-slate-400 hover:text-slate-600"
+                tab === t.id ? "border-brand-600 text-brand-700" : "border-transparent text-slate-400 hover:text-slate-600"
               )}
             >
               {t.label} ({t.rows ? t.rows.length : "…"})
@@ -257,7 +257,7 @@ function DetailBatch({ date, row, onBack, onPosted }) {
         )}
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3">
-          <button type="button" onClick={download} disabled={!(active.rows || []).length} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-emerald-400 hover:text-emerald-700 disabled:opacity-40">
+          <button type="button" onClick={download} disabled={!(active.rows || []).length} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700 disabled:opacity-40">
             Unduh Excel
           </button>
           <p className="text-[11px] text-slate-400">Data POS hanya bisa dibaca, tidak bisa diubah di sini</p>
@@ -335,7 +335,7 @@ export default function PosIntegration({ date, tick }) {
       </p>
 
       {msg && (
-        <div className={cn("flex items-start gap-2 rounded-xl border p-3 text-xs font-medium", msg.type === "ok" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-rose-200 bg-rose-50 text-rose-700")}>
+        <div className={cn("flex items-start gap-2 rounded-xl border p-3 text-xs font-medium", msg.type === "ok" ? "border-success-200 bg-success-50 text-success-700" : "border-rose-200 bg-rose-50 text-rose-700")}>
           {msg.type === "ok" ? <HiOutlineCheckCircle className="mt-0.5 h-4 w-4 shrink-0" /> : <HiOutlineExclamationTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
           <span>{msg.text}</span>
         </div>
@@ -349,7 +349,7 @@ export default function PosIntegration({ date, tick }) {
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <SummaryCard label="Cabang terkirim" value={`${stats.sent} / ${stats.total}`} hint="cabang yang punya transaksi" />
-        <SummaryCard label="Dijurnalkan" value={stats.posted} tone="text-emerald-700" />
+        <SummaryCard label="Dijurnalkan" value={stats.posted} tone="text-success-700" />
         <SummaryCard label="Menunggu jurnal" value={stats.ready} tone="text-sky-700" />
         <SummaryCard label="Perlu dicek" value={stats.check} tone={stats.check ? "text-rose-600" : undefined} />
       </div>
@@ -378,8 +378,8 @@ export default function PosIntegration({ date, tick }) {
                   return (
                     <tr key={r.outlet_id} className="hover:bg-slate-50/60">
                       <td className="px-4 py-3">
-                        <button type="button" onClick={() => r.status !== "KOSONG" && setDetail(r.outlet_id)} className={cn("flex items-center gap-1.5 font-bold text-slate-800", r.status !== "KOSONG" && "hover:text-emerald-700")}>
-                          {r.locked && <HiOutlineLockClosed className="h-3.5 w-3.5 text-emerald-600" title="Hari dikunci" />}
+                        <button type="button" onClick={() => r.status !== "KOSONG" && setDetail(r.outlet_id)} className={cn("flex items-center gap-1.5 font-bold text-slate-800", r.status !== "KOSONG" && "hover:text-brand-700")}>
+                          {r.locked && <HiOutlineLockClosed className="h-3.5 w-3.5 text-brand-600" title="Hari dikunci" />}
                           {r.outlet_name}
                           {r.is_event && <span className="rounded bg-violet-50 px-1.5 text-[9px] text-violet-700">Event / drop point</span>}
                         </button>
@@ -394,7 +394,7 @@ export default function PosIntegration({ date, tick }) {
                       <td className="px-3 py-3 font-mono text-[11px] text-slate-600">{r.journal_no || "-"}</td>
                       <td className="whitespace-nowrap px-3 py-3 text-right">
                         {r.status !== "KOSONG" && (
-                          <button type="button" onClick={() => setDetail(r.outlet_id)} className="mr-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-emerald-400 hover:text-emerald-700">
+                          <button type="button" onClick={() => setDetail(r.outlet_id)} className="mr-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700">
                             Lihat nota
                           </button>
                         )}
@@ -441,7 +441,7 @@ export default function PosIntegration({ date, tick }) {
               setBusy(null);
             }
           }}
-          className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:border-emerald-400 hover:text-emerald-700 disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700 disabled:opacity-50"
         >
           <HiOutlineArrowPath className={cn("h-4 w-4", (loading || busy === "sync") && "animate-spin")} />
           Tarik ulang data
@@ -456,7 +456,7 @@ export default function PosIntegration({ date, tick }) {
         {showMap && (
           <p className="border-t border-slate-100 px-4 pt-3 text-[11px] text-slate-500">
             Ubah pemetaan layanan dan metode bayar di{" "}
-            <Link to="/finance-ho/pengaturan/pemetaan-akun" className="font-bold text-emerald-700 hover:underline">Pengaturan › Pemetaan akun</Link>.
+            <Link to="/finance-ho/pengaturan/pemetaan-akun" className="font-bold text-brand-700 hover:underline">Pengaturan › Pemetaan akun</Link>.
           </p>
         )}
         {showMap && (

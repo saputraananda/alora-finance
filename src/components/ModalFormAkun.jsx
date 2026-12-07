@@ -121,7 +121,7 @@ export function ModalFormAkun({ account, accounts = [], onClose, onSuccess }) {
             <select
               value={type}
               onChange={(e) => handleTypeChange(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
             >
               <option value="ASET">Aset (Harta)</option>
               <option value="KEWAJIBAN">Kewajiban (Utang)</option>
@@ -142,7 +142,7 @@ export function ModalFormAkun({ account, accounts = [], onClose, onSuccess }) {
                 placeholder="Misal: 1-1200"
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono font-semibold text-slate-700 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-mono font-semibold text-slate-700 outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
               />
             </div>
 
@@ -154,7 +154,7 @@ export function ModalFormAkun({ account, accounts = [], onClose, onSuccess }) {
               <select
                 value={normalBalance}
                 onChange={(e) => setNormalBalance(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+                className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
               >
                 <option value="DEBIT">DEBIT</option>
                 <option value="KREDIT">KREDIT</option>
@@ -172,7 +172,7 @@ export function ModalFormAkun({ account, accounts = [], onClose, onSuccess }) {
               placeholder="Misal: Bank BCA Operasional, Kas Kecil..."
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
             />
           </div>
 
@@ -184,7 +184,7 @@ export function ModalFormAkun({ account, accounts = [], onClose, onSuccess }) {
             <select
               value={parentId}
               onChange={(e) => setParentId(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
             >
               <option value="">-- Tanpa Induk (Akun Utama) --</option>
               {accounts
@@ -203,7 +203,7 @@ export function ModalFormAkun({ account, accounts = [], onClose, onSuccess }) {
             <select
               value={cashFlowGroup}
               onChange={(e) => setCashFlowGroup(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
             >
               <option value="">
                 Otomatis{account?.cash_flow?.auto ? ` (${CF_LABEL[account.cash_flow.auto]})` : ""}
@@ -229,7 +229,7 @@ export function ModalFormAkun({ account, accounts = [], onClose, onSuccess }) {
               placeholder="Catatan tambahan tentang akun ini..."
               value={memo}
               onChange={(e) => setMemo(e.target.value)}
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
+              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
             />
           </div>
 
@@ -241,7 +241,7 @@ export function ModalFormAkun({ account, accounts = [], onClose, onSuccess }) {
                 id="is_header"
                 checked={isHeader}
                 onChange={(e) => setIsHeader(e.target.checked)}
-                className="rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4"
+                className="rounded text-brand-600 focus:ring-brand-500 h-4 w-4"
               />
               <label htmlFor="is_header" className="text-xs font-medium text-slate-700 cursor-pointer">
                 Jadikan Akun Header / Kategori (tidak menampung transaksi langsung)
@@ -255,7 +255,7 @@ export function ModalFormAkun({ account, accounts = [], onClose, onSuccess }) {
                   id="is_active"
                   checked={Boolean(isActive)}
                   onChange={(e) => setIsActive(e.target.checked ? 1 : 0)}
-                  className="rounded text-emerald-600 focus:ring-emerald-500 h-4 w-4"
+                  className="rounded text-brand-600 focus:ring-brand-500 h-4 w-4"
                 />
                 <label htmlFor="is_active" className="text-xs font-medium text-slate-700 cursor-pointer">
                   Akun Aktif (bisa digunakan dalam jurnal)
@@ -277,7 +277,7 @@ export function ModalFormAkun({ account, accounts = [], onClose, onSuccess }) {
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition shadow-md shadow-emerald-600/20 active:scale-95"
+              className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700 transition shadow-md shadow-brand-600/20 active:scale-95"
             >
               {saving ? "Menyimpan..." : isEdit ? "Perbarui Akun" : "Simpan Akun"}
             </button>

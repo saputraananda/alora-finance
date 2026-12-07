@@ -2,7 +2,7 @@ import { HiOutlineExclamationTriangle } from "react-icons/hi2";
 import { useDashData } from "../data";
 import { Card, State, cn, ddmm, jt, rupiah } from "../ui";
 
-const COLOR = ["bg-emerald-500", "bg-sky-500", "bg-amber-500", "bg-rose-500"];
+const COLOR = ["bg-brand-500", "bg-sky-500", "bg-amber-500", "bg-rose-500"];
 
 // Aging piutang ritel = nota POS belum lunas, dibaca langsung dari POS (posisi hari ini).
 export default function Aging({ unit }) {

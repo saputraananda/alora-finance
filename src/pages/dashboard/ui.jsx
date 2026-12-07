@@ -49,7 +49,7 @@ export function Card({ title, subtitle, right, note, children, className }) {
 // Isi kartu saat memuat / gagal / kosong
 export function State({ entry, empty, children }) {
   if (!entry || (entry.loading && !entry.data)) {
-    return <div className="flex h-32 items-center justify-center"><div className="h-6 w-6 animate-spin rounded-full border-2 border-emerald-500 border-t-transparent" /></div>;
+    return <div className="flex h-32 items-center justify-center"><div className="h-6 w-6 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" /></div>;
   }
   if (entry.error && !entry.data) {
     return (

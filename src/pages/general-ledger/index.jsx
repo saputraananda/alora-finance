@@ -49,7 +49,7 @@ function getDefaultDateRange() {
 }
 
 const TYPE_CONFIG = {
-  ASET: { label: "Aset", color: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+  ASET: { label: "Aset", color: "bg-brand-50 text-brand-700 border-brand-200" },
   KEWAJIBAN: { label: "Kewajiban", color: "bg-rose-50 text-rose-700 border-rose-200" },
   EKUITAS: { label: "Ekuitas", color: "bg-purple-50 text-purple-700 border-purple-200" },
   PENDAPATAN: { label: "Pendapatan", color: "bg-blue-50 text-blue-700 border-blue-200" },
@@ -240,12 +240,12 @@ export default function BukuBesar() {
               {/* Total Mutasi Debit */}
               <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-1">
                 <div className="flex items-center justify-between text-slate-400">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-brand-700">
                     Total Debit
                   </span>
-                  <HiOutlineArrowTrendingUp className="h-4 w-4 text-emerald-600" />
+                  <HiOutlineArrowTrendingUp className="h-4 w-4 text-brand-600" />
                 </div>
-                <div className="font-mono text-base sm:text-lg font-bold text-emerald-700">
+                <div className="font-mono text-base sm:text-lg font-bold text-brand-700">
                   {formatRupiah(ledgerData.summary.period_debit)}
                 </div>
                 <div className="text-[11px] text-slate-400">
@@ -270,17 +270,17 @@ export default function BukuBesar() {
               </div>
 
               {/* Saldo Akhir */}
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-sm space-y-1">
-                <div className="flex items-center justify-between text-emerald-800">
+              <div className="rounded-2xl border border-brand-200 bg-brand-50/50 p-4 shadow-sm space-y-1">
+                <div className="flex items-center justify-between text-brand-800">
                   <span className="text-[11px] font-bold uppercase tracking-wider">
                     Saldo Akhir
                   </span>
-                  <HiOutlineBuildingLibrary className="h-4 w-4 text-emerald-600" />
+                  <HiOutlineBuildingLibrary className="h-4 w-4 text-brand-600" />
                 </div>
-                <div className="font-mono text-base sm:text-lg font-bold text-emerald-800">
+                <div className="font-mono text-base sm:text-lg font-bold text-brand-800">
                   {formatRupiah(ledgerData.summary.ending_balance)}
                 </div>
-                <div className="text-[11px] text-emerald-700/80">
+                <div className="text-[11px] text-brand-700/80">
                   Posisi saldo berjalan per {formatDate(ledgerData.period.to)}
                 </div>
               </div>
@@ -309,7 +309,7 @@ export default function BukuBesar() {
                     <tr>
                       <td colSpan={ledgerData?.all ? 9 : 8} className="py-12 text-center text-slate-400">
                         <div className="flex flex-col items-center justify-center gap-2">
-                          <HiOutlineArrowPath className="h-6 w-6 animate-spin text-emerald-600" />
+                          <HiOutlineArrowPath className="h-6 w-6 animate-spin text-brand-600" />
                           <span>Menghitung buku besar dan saldo kumulatif...</span>
                         </div>
                       </td>
@@ -350,7 +350,7 @@ export default function BukuBesar() {
                         </tr>
                       ) : (
                         ledgerData.mutations.map((m, idx) => (
-                          <tr key={m.line_id || idx} onClick={() => setDetailModalId(m.entry_id)} title="Klik untuk melihat detail jurnal" className="cursor-pointer hover:bg-emerald-50/50 transition">
+                          <tr key={m.line_id || idx} onClick={() => setDetailModalId(m.entry_id)} title="Klik untuk melihat detail jurnal" className="cursor-pointer hover:bg-brand-50/50 transition">
                             <td className="py-2.5 px-4 text-center text-slate-400 font-bold">
                               {idx + 1}
                             </td>
@@ -358,7 +358,7 @@ export default function BukuBesar() {
                               {formatDate(m.entry_date)}
                             </td>
                             <td className="py-2.5 px-4 font-mono font-bold text-slate-800">
-                              <span className="text-emerald-700">{m.entry_no}</span>
+                              <span className="text-brand-700">{m.entry_no}</span>
                             </td>
                             {ledgerData.all && <td className="py-2.5 px-4 text-slate-700"><span className="font-mono font-bold">{m.account_code}</span> {m.account_name}</td>}
                             <td className="py-2.5 px-4 text-slate-800 font-medium">
@@ -389,13 +389,13 @@ export default function BukuBesar() {
                       <td colSpan={ledgerData.all ? 6 : 5} className="py-3 px-4 text-right">
                         {ledgerData.all ? "Total Mutasi Periode:" : "Total Mutasi Periode & Saldo Akhir:"}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono text-emerald-700">
+                      <td className="py-3 px-4 text-right font-mono text-brand-700">
                         {formatRupiah(ledgerData.summary.period_debit)}
                       </td>
                       <td className="py-3 px-4 text-right font-mono text-blue-700">
                         {formatRupiah(ledgerData.summary.period_credit)}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono text-emerald-800 text-sm">
+                      <td className="py-3 px-4 text-right font-mono text-brand-800 text-sm">
                         {ledgerData.all ? "-" : formatRupiah(ledgerData.summary.ending_balance)}
                       </td>
                     </tr>

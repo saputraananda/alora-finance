@@ -7,10 +7,10 @@ const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
 const dmy = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "-");
 const th = "whitespace-nowrap px-2.5 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-500";
-const selectCls = "w-full min-w-[200px] rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10";
+const selectCls = "w-full min-w-[200px] rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 
 const STATUS = {
-  NEW: ["Baru", "bg-emerald-50 text-emerald-700"],
+  NEW: ["Baru", "bg-brand-50 text-brand-700"],
   EXISTS: ["Sudah ada", "bg-sky-50 text-sky-700"],
   SIMILAR: ["Mirip", "bg-amber-50 text-amber-700"],
   IMPORTED: ["Sudah diimpor", "bg-slate-100 text-slate-500"],
@@ -31,7 +31,7 @@ const encode = (s) => (s?.action === "LINK" ? `LINK:${s.link_code}` : s?.action 
 const decode = (v) => (v.startsWith("LINK:") ? { action: "LINK", link_code: v.slice(5) } : { action: v });
 
 function Chip({ label, value, tone }) {
-  const t = { green: "border-emerald-200 bg-emerald-50/60 text-emerald-700", amber: "border-amber-200 bg-amber-50/60 text-amber-700", sky: "border-sky-200 bg-sky-50/60 text-sky-700" }[tone] || "border-slate-200 bg-slate-50 text-slate-600";
+  const t = { green: "border-brand-200 bg-brand-50/60 text-brand-700", amber: "border-amber-200 bg-amber-50/60 text-amber-700", sky: "border-sky-200 bg-sky-50/60 text-sky-700" }[tone] || "border-slate-200 bg-slate-50 text-slate-600";
   return <span className={cn("rounded-full border px-3 py-1 text-[11px] font-bold", t)}>{label} <span className="tabular-nums">{value}</span></span>;
 }
 
@@ -154,7 +154,7 @@ export default function ImportAsetDialog({ onClose, onDone }) {
 
           {step === 1 && (
             <>
-              <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 px-4 py-8 text-center hover:border-emerald-400"
+              <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-slate-200 px-4 py-8 text-center hover:border-brand-400"
                 onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files?.[0]; if (f) setFile(f); }}>
                 <HiOutlineArrowUpTray className="h-6 w-6 text-slate-400" />
                 <span className="font-bold text-slate-700">{file ? file.name : "Pilih atau seret file Excel (.xlsx)"}</span>
@@ -162,7 +162,7 @@ export default function ImportAsetDialog({ onClose, onDone }) {
                 <input type="file" accept=".xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setFile(f); }} />
               </label>
               <label className="block font-semibold text-slate-500">Penyusutan dihitung sampai
-                <input type="month" value={until} onChange={(e) => e.target.value && setUntil(e.target.value)} className="mt-1 block w-44 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/10" />
+                <input type="month" value={until} onChange={(e) => e.target.value && setUntil(e.target.value)} className="mt-1 block w-44 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10" />
                 <span className="mt-1 block text-[11px] font-normal text-slate-400">Penyusutan sebelum bulan ini dianggap sudah berjalan dan dicatat sebagai akumulasi awal.</span>
               </label>
             </>
@@ -181,10 +181,10 @@ export default function ImportAsetDialog({ onClose, onDone }) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap gap-1.5">
                   {FILTERS.map(([k, l]) => (
-                    <button key={k} type="button" onClick={() => setFilter(k)} className={cn("rounded-lg border px-3 py-1.5 text-[11px] font-bold", filter === k ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-emerald-400")}>{l}</button>
+                    <button key={k} type="button" onClick={() => setFilter(k)} className={cn("rounded-lg border px-3 py-1.5 text-[11px] font-bold", filter === k ? "border-brand-600 bg-brand-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-brand-400")}>{l}</button>
                   ))}
                 </div>
-                <button type="button" onClick={applySuggestions} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-600 hover:border-emerald-400">Terapkan saran ke semua</button>
+                <button type="button" onClick={applySuggestions} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-bold text-slate-600 hover:border-brand-400">Terapkan saran ke semua</button>
               </div>
               <div className="overflow-x-auto rounded-xl border border-slate-200">
                 <table className="w-full text-left text-[11px]">
@@ -205,7 +205,7 @@ export default function ImportAsetDialog({ onClose, onDone }) {
 
           {step === 3 && result && (
             <>
-              <p className="flex items-center gap-2 text-sm font-extrabold text-emerald-800"><HiOutlineCheckCircle className="h-5 w-5" /> Import selesai</p>
+              <p className="flex items-center gap-2 text-sm font-extrabold text-success-800"><HiOutlineCheckCircle className="h-5 w-5" /> Import selesai</p>
               <p>{result.created} aset dibuat, {result.linked} dihubungkan, {result.skipped} dilewati.</p>
               {result.errors?.length > 0 && (
                 <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-rose-700">
@@ -221,16 +221,16 @@ export default function ImportAsetDialog({ onClose, onDone }) {
           {step === 1 && (
             <>
               <button type="button" onClick={close} disabled={busy} className="rounded-xl border border-slate-200 bg-white px-5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-              <button type="button" onClick={read} disabled={!file || busy} className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">{busy ? "Membaca..." : "Baca file"}</button>
+              <button type="button" onClick={read} disabled={!file || busy} className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">{busy ? "Membaca..." : "Baca file"}</button>
             </>
           )}
           {step === 2 && (
             <>
               <button type="button" onClick={() => { setStep(1); setError(""); }} disabled={busy} className="rounded-xl border border-slate-200 bg-white px-5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Kembali</button>
-              <button type="button" onClick={commit} disabled={busy || toImport === 0} className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50">{busy ? "Mengimpor..." : `Impor ${toImport} aset`}</button>
+              <button type="button" onClick={commit} disabled={busy || toImport === 0} className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">{busy ? "Mengimpor..." : `Impor ${toImport} aset`}</button>
             </>
           )}
-          {step === 3 && <button type="button" onClick={finish} className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white hover:bg-emerald-700">Tutup</button>}
+          {step === 3 && <button type="button" onClick={finish} className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white hover:bg-brand-700">Tutup</button>}
         </div>
       </div>
     </div>,
