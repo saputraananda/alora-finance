@@ -184,21 +184,40 @@ export async function listPettyCash(req, res) {
     const s = String(search || '').trim();
     if (s) { where.push('(description LIKE ? OR category LIKE ?)'); params.push(`%${s}%`, `%${s}%`); }
 
-    if (status === STATUS.DONE) {
-      if (!doneIds.length) return res.json({ success: true, data: [], total: 0, outlets: await getOutlets() });
-      where.push('id IN (?)'); params.push(doneIds);
-    } else if (status === STATUS.REJECTED) {
-      where.push(rejectedIds.length ? `(status = 'Ditolak' OR id IN (?))` : `status = 'Ditolak'`);
-      if (rejectedIds.length) params.push(rejectedIds);
-      if (doneIds.length) { where.push('id NOT IN (?)'); params.push(doneIds); }
-    } else if (status === STATUS.PENDING) {
-      where.push(`status <> 'Ditolak'`);
-      const all = [...doneIds, ...rejectedIds];
-      if (all.length) { where.push('id NOT IN (?)'); params.push(all); }
-    }
+    // Syarat per status (dipakai untuk daftar dan jumlah di tombol filter)
+    const statusCond = (st) => {
+      const cond = [];
+      const p = [];
+      if (st === STATUS.DONE) {
+        if (!doneIds.length) cond.push('1=0');
+        else { cond.push('id IN (?)'); p.push(doneIds); }
+      } else if (st === STATUS.REJECTED) {
+        cond.push(rejectedIds.length ? `(status = 'Ditolak' OR id IN (?))` : `status = 'Ditolak'`);
+        if (rejectedIds.length) p.push(rejectedIds);
+        if (doneIds.length) { cond.push('id NOT IN (?)'); p.push(doneIds); }
+      } else if (st === STATUS.PENDING) {
+        cond.push(`status <> 'Ditolak'`);
+        const all = [...doneIds, ...rejectedIds];
+        if (all.length) { cond.push('id NOT IN (?)'); p.push(all); }
+      }
+      return { cond, p };
+    };
+    const countFor = async (st) => {
+      const c = statusCond(st);
+      const [[row]] = await myWaschenPool.query(
+        `SELECT COUNT(*) AS n FROM tr_petty_cash WHERE ${[...where, ...c.cond].join(' AND ')}`,
+        [...params, ...c.p]
+      );
+      return Number(row.n);
+    };
+    const [all, pending, done, rejected] = await Promise.all(['', STATUS.PENDING, STATUS.DONE, STATUS.REJECTED].map(countFor));
+    const counts = { '': all, [STATUS.PENDING]: pending, [STATUS.DONE]: done, [STATUS.REJECTED]: rejected };
 
+    const picked = statusCond(status);
+    where.push(...picked.cond);
+    params.push(...picked.p);
     const sqlWhere = where.join(' AND ');
-    const [[{ total }]] = await myWaschenPool.query(`SELECT COUNT(*) AS total FROM tr_petty_cash WHERE ${sqlWhere}`, params);
+    const total = counts[status || ''] ?? all;
     const [rows] = await myWaschenPool.query(
       `${SELECT_POS} WHERE ${sqlWhere} ORDER BY transaction_date DESC, id DESC LIMIT ? OFFSET ?`,
       [...params, limit, (page - 1) * limit]
@@ -210,7 +229,8 @@ export async function listPettyCash(req, res) {
     res.json({
       success: true,
       data: rows.map((r) => shape(r, reviews.get(Number(r.id)), oName.get(Number(r.outlet_id)), names)),
-      total: Number(total),
+      total,
+      counts,
       page,
       limit,
       outlets,

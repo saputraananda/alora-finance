@@ -111,14 +111,20 @@ export default function PettyCash() {
             <option value="">Semua Outlet</option>
             {outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </FieldSelect>
-          <FieldSelect value={status} onChange={reset(setStatus)} title="Status">
-            <option value="">Semua Status</option>
-            {Object.entries(STATUS_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
-          </FieldSelect>
           <RefreshButton onClick={() => load()} spinning={loading} />
         </PageHeader>
 
-        <DateFilter f={date} />
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <DateFilter f={date} />
+          <div className="flex flex-wrap gap-1.5">
+            {[["", "Semua"], ...Object.entries(STATUS_META).map(([k, v]) => [k, v.label])].map(([k, l]) => (
+              <button key={k || "all"} type="button" aria-pressed={status === k} onClick={() => reset(setStatus)(k)}
+                className={cn("rounded-xl px-3.5 py-1.5 text-xs font-bold transition", status === k ? "bg-brand-600 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-600 hover:border-brand-400")}>
+                {l} ({data?.counts?.[k] ?? 0})
+              </button>
+            ))}
+          </div>
+        </div>
 
         {notice && (
           <p className="flex items-center justify-between rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-semibold text-brand-700">
