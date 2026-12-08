@@ -7,10 +7,12 @@ import waschenLogo from "../../assets/logo/waschen.webp";
 import cleanoxLogo from "../../assets/logo/cleanox.png";
 
 const OPTIONS = [
-  { id: "waschen", name: "Waschen", desc: "Atur sistem keuangan Waschen", logo: waschenLogo, size: "max-h-40 max-w-[88%]", to: "/finance-ho/dashboard", ready: true },
-  { id: "cleanox", name: "Cleanox", desc: "Atur sistem keuangan Cleanox", logo: cleanoxLogo, size: "max-h-28 max-w-[80%]", to: "/cleanox", ready: false },
+  { id: "waschen", name: "Waschen", desc: "Atur sistem keuangan Waschen", logo: waschenLogo, size: "max-h-32 max-w-[82%]", to: "/finance-ho/dashboard", ready: true },
+  { id: "cleanox", name: "Cleanox", desc: "Atur sistem keuangan Cleanox", logo: cleanoxLogo, size: "max-h-24 max-w-[72%]", to: "/cleanox", ready: false },
 ];
 
+// Pilihan lain: "'Playfair Display', serif" atau "'Cormorant Garamond', serif" (keduanya cocok dengan tebal 700).
+const TITLE_FONT = "'DM Serif Display', serif";
 const TITLE = ["Pilih", "bisnis", "yang", "ingin", "Anda", "atur"];
 
 // Halaman pilihan setelah login: mengatur sistem untuk Waschen atau Cleanox. Seluruh kartu bisa diklik.
@@ -33,7 +35,7 @@ export default function PilihBisnis() {
         @keyframes pb-shine { to { background-position: 200% center; } }
         @keyframes pb-drift { 0%,100% { transform: translate(0,0); } 50% { transform: translate(28px,-22px); } }
         .pb-rise { animation: pb-rise .7s cubic-bezier(.2,.7,.2,1) backwards; }
-        .pb-shine { background-size: 200% auto; animation: pb-shine 3.5s linear 1s infinite; }
+        .pb-shine { background-size: 200% auto; animation: pb-shine 3.5s linear infinite; }
         .pb-drift { animation: pb-drift 14s ease-in-out infinite; }
         @media (prefers-reduced-motion: reduce) { .pb-rise, .pb-shine, .pb-drift { animation: none; } }
       `}</style>
@@ -50,10 +52,10 @@ export default function PilihBisnis() {
             </span>
             <span className="h-px w-10 bg-gradient-to-l from-transparent to-emerald-500/70 sm:w-16" />
           </div>
-          <h1 className="mx-auto mt-6 max-w-lg text-3xl font-bold leading-tight tracking-tight text-emerald-800 sm:text-4xl">
+          <h1 className="mx-auto mt-6 max-w-lg text-3xl font-normal leading-tight text-emerald-800 sm:text-4xl" style={{ fontFamily: TITLE_FONT }}>
             {TITLE.map((w, i) => (
               <span key={i} className="pb-rise mr-[0.28em] inline-block last:mr-0" style={{ animationDelay: `${150 + i * 90}ms` }}>
-                {w === "bisnis" ? <span className="pb-shine bg-gradient-to-r from-emerald-600 via-emerald-400 to-emerald-700 bg-clip-text text-transparent">{w}</span> : w}
+                <span className="pb-shine bg-gradient-to-r from-emerald-800 via-emerald-400 to-emerald-800 bg-clip-text text-transparent" style={{ animationDelay: `${1000 + i * 220}ms` }}>{w}</span>
               </span>
             ))}
           </h1>
@@ -66,19 +68,20 @@ export default function PilihBisnis() {
               type="button"
               onClick={() => pick(o)}
               style={{ animationDelay: `${650 + i * 140}ms` }}
-              className="pb-rise group relative flex aspect-square w-full flex-col items-center justify-center gap-5 overflow-hidden rounded-3xl bg-white px-8 py-0 text-center shadow-xl shadow-emerald-900/15 ring-1 ring-emerald-900/10 transition duration-300 hover:-translate-y-1.5 hover:shadow-2xl hover:shadow-emerald-900/25 hover:ring-2 hover:ring-emerald-400 focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-300"
+              className="pb-rise group relative flex aspect-[4/3] w-full flex-col items-center justify-center gap-3 overflow-hidden rounded-[1.75rem] bg-white px-8 text-center shadow-xl shadow-emerald-900/15 ring-1 ring-emerald-900/10 transition duration-300 hover:-translate-y-1.5 hover:shadow-2xl hover:shadow-emerald-900/25 focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-300"
             >
               {!o.ready && (
                 <span className="absolute right-4 top-4 z-10 rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-semibold text-amber-700">Segera hadir</span>
               )}
-              <div className="flex h-40 w-full items-center justify-center">
+              <div className="relative flex h-32 w-full items-center justify-center">
                 <img
                   src={o.logo}
                   alt={`Logo ${o.name}`}
                   className={`block w-full ${o.size} object-contain transition duration-300 group-hover:scale-105 ${o.ready ? "" : "opacity-80"}`}
                 />
               </div>
-              <p className="text-xs font-medium tracking-wide text-slate-500">{o.desc}</p>
+              <span className="relative h-px w-12 bg-gradient-to-r from-transparent via-emerald-500 to-transparent transition-all duration-500 group-hover:w-28" />
+              <p className="relative text-xs font-medium tracking-wide text-slate-500">{o.desc}</p>
             </button>
           ))}
         </div>
