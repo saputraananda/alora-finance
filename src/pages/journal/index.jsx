@@ -19,6 +19,7 @@ import { periodText } from "../../components/ui/PeriodFilter";
 import { useLocation, useNavigate } from "react-router-dom";
 import PageHeader, { FieldDateRange, FieldSelect, PrimaryButton, RefreshButton, SearchBox } from "../../components/ui/PageHeader";
 import DetailJurnalModal, { JOURNAL_STATUS } from "../../components/DetailJurnalModal";
+import StalePosJournals from "./StalePosJournals";
 
 function cn(...classes) {
   return classes.filter(Boolean).join(" ");
@@ -75,6 +76,8 @@ export default function JurnalUmum() {
   const navigate = useNavigate();
   const location = useLocation();
   const [detailId, setDetailId] = useState(null);
+  const [autoCompare, setAutoCompare] = useState(false); // dibuka dari peringatan jurnal POS
+  const [staleTick, setStaleTick] = useState(0);
   const [toastMessage, setToastMessage] = useState("");
   const [exporting, setExporting] = useState(false);
 
@@ -191,11 +194,13 @@ export default function JurnalUmum() {
       <DetailJurnalModal
         open={Boolean(detailId)}
         journalId={detailId}
-        onClose={() => setDetailId(null)}
+        autoCompare={autoCompare}
+        onClose={() => { setDetailId(null); setAutoCompare(false); }}
         onReversed={() => fetchJournals(pagination.page)}
         onChanged={(msg) => {
           showToast(msg);
           fetchJournals(pagination.page);
+          setStaleTick((n) => n + 1);
         }}
         onEdit={(id) => {
           setDetailId(null);
@@ -230,9 +235,11 @@ export default function JurnalUmum() {
               <option value="REVERSED">Dibalik</option>
             </FieldSelect>
             <PrimaryButton onClick={() => navigate("/finance-ho/jurnal-umum/baru")} icon={HiOutlinePlus}>Jurnal manual</PrimaryButton>
-            <RefreshButton onClick={() => fetchJournals(pagination.page)} spinning={loading} />
+            <RefreshButton onClick={() => { fetchJournals(pagination.page); setStaleTick((n) => n + 1); }} spinning={loading} />
           </PageHeader>
 
+
+          <StalePosJournals from={period.from} to={period.to} outletName={outlets.find((o) => String(o.id) === String(outletFilter))?.name} tick={staleTick} onOpen={(id) => { setAutoCompare(true); setDetailId(id); }} />
 
           {/* Kartu daftar */}
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

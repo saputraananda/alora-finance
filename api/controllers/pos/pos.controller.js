@@ -24,6 +24,8 @@ export const ROLES = {
   PIUTANG_EDC: { label: "Piutang EDC", code: "1-1420" },
   PIUTANG_USAHA: { label: "Piutang Usaha (Nota)", code: "1-1401" },
   DEPOSIT_MEMBER: { label: "Deposit Member", code: "2-1200" },
+  SALDO_GRATIS: { label: "Pemakaian saldo Kompensasi / Partnership / KOL", code: "6-2400" },
+  SALDO_DEPOSIT: { label: "Pemakaian saldo Deposit (non-member)", code: "2-1200" },
   PENDAPATAN: { label: "Pendapatan Layanan (bawaan)", code: "4-1100" },
   PENDAPATAN_B2B: { label: "Pendapatan B2B / Event", code: "4-1200" },
   // Bawaan sama dengan Pendapatan Layanan agar angka tidak berubah sampai finance memetakan akun sendiri
@@ -32,7 +34,7 @@ export const ROLES = {
 };
 
 // Peran sisi pembayaran (urutan tampil)
-const PAYMENT_ROLES = ["KAS", "BANK", "PIUTANG_QRIS", "PIUTANG_EDC", "DEPOSIT_MEMBER"];
+const PAYMENT_ROLES = ["KAS", "BANK", "PIUTANG_QRIS", "PIUTANG_EDC", "DEPOSIT_MEMBER", "SALDO_GRATIS", "SALDO_DEPOSIT"];
 
 function methodToRole(method = "") {
   const m = String(method).trim().toLowerCase();
@@ -40,6 +42,9 @@ function methodToRole(method = "") {
   if (m.startsWith("transfer")) return "BANK";
   if (m.startsWith("qris")) return "PIUTANG_QRIS";
   if (m.startsWith("edc")) return "PIUTANG_EDC";
+  // Hanya saldo member yang memotong akun Deposit Member
+  if (/^potong saldo (kompensasi|partnership|kol)\b/.test(m)) return "SALDO_GRATIS";
+  if (/^potong saldo deposit\b/.test(m)) return "SALDO_DEPOSIT";
   if (m.startsWith("potong saldo")) return "DEPOSIT_MEMBER";
   return null;
 }
@@ -406,7 +411,9 @@ export async function getPosDay(req, res) {
 }
 
 // ── Posting satu outlet (dipakai juga oleh post-all) ────────────────────
-async function postOutletDay(date, outletId, actorId) {
+// replace = {revenue, payments} → "Perbarui jurnal": jurnal lama dibalik lalu dibuat ulang dalam satu transaksi.
+// Nilainya = angka yang dilihat Finance di perbandingan; bila POS sudah berubah lagi, dibatalkan.
+async function postOutletDay(date, outletId, actorId, replace = null) {
   const conn = await pool.getConnection();
   try {
     const [accMap, rows, ov] = await Promise.all([loadAccountMap(), computeDay(date), loadOutletOverrides()]);
@@ -425,7 +432,10 @@ async function postOutletDay(date, outletId, actorId) {
     if (missing.length) {
       return { ok: false, message: `Pemetaan akun belum lengkap: ${missing.map((m) => ROLES[m].label).join(", ")}.` };
     }
-    if (!lines.length) return { ok: false, message: "Tidak ada transaksi untuk diposting." };
+    if (!lines.length && !replace) return { ok: false, message: "Tidak ada transaksi untuk diposting." };
+    if (replace && (Math.abs(row.revenue - Number(replace.revenue)) > 0.001 || Math.abs(row.payments_total - Number(replace.payments)) > 0.001)) {
+      return { ok: false, message: "Data POS baru saja berubah lagi. Buka perbandingannya sekali lagi." };
+    }
 
     const totalDebit = toFixed2(lines.reduce((s, l) => s + l.debit, 0));
     const totalCredit = toFixed2(lines.reduce((s, l) => s + l.credit, 0));
@@ -441,9 +451,17 @@ async function postOutletDay(date, outletId, actorId) {
        WHERE b.outlet_id = ? AND b.batch_date = ? FOR UPDATE`,
       [row.outlet_id, date]
     );
-    if (existing.length && existing[0].journal_status !== "REVERSED") {
+    const posted = existing.length > 0 && existing[0].journal_status !== "REVERSED";
+    if (replace ? !posted || existing[0].journal_status !== "POSTED" : posted) {
       await conn.rollback();
-      return { ok: false, message: "Hari ini untuk outlet ini sudah diposting." };
+      return { ok: false, message: replace ? "Jurnal ini sudah dibalik atau belum ada. Muat ulang halaman." : "Hari ini untuk outlet ini sudah diposting." };
+    }
+    const reversedNo = replace ? await reverseForRefresh(conn, existing[0].journal_id, date, actorId) : null;
+    if (!lines.length) {
+      // Semua transaksi hari itu sudah hilang di POS: cukup dibalik
+      await conn.query(`UPDATE tr_pos_batch SET revenue=0, payments=0, notes_count=? WHERE id=?`, [row.notes_count, existing[0].id]);
+      await conn.commit();
+      return { ok: true, entry_no: null, reversed_no: reversedNo, outlet_name: row.outlet_name };
     }
 
     const base = `JU-POS-${row.outlet_code || row.outlet_id}-${date.slice(2, 4)}${date.slice(5, 7)}${date.slice(8, 10)}`;
@@ -492,7 +510,7 @@ async function postOutletDay(date, outletId, actorId) {
     }
 
     await conn.commit();
-    return { ok: true, entry_no: entryNo, id: entryId, outlet_name: row.outlet_name };
+    return { ok: true, entry_no: entryNo, id: entryId, reversed_no: reversedNo, outlet_name: row.outlet_name };
   } catch (err) {
     await conn.rollback().catch(() => {});
     console.error("[postOutletDay] Error:", err);
@@ -500,6 +518,138 @@ async function postOutletDay(date, outletId, actorId) {
   } finally {
     conn.release();
   }
+}
+
+// Jurnal pembalik (debit ↔ kredit) di tanggal yang sama, supaya angka tanggal itu bersih. Jurnal lama tetap tersimpan.
+async function reverseForRefresh(conn, journalId, date, actorId) {
+  const [[orig]] = await conn.query(`SELECT * FROM tr_journal_entries WHERE id = ? FOR UPDATE`, [journalId]);
+  const entryNo = `${orig.entry_no}-B`;
+  const [h] = await conn.query(
+    `INSERT INTO tr_journal_entries
+       (entry_no, entry_date, description, status, total_amount, reverses_entry_id, created_by, source_type, source_ref, outlet_id)
+     VALUES (?, ?, ?, 'POSTED', ?, ?, ?, 'POS', ?, ?)`,
+    [entryNo, date, `Pembalik ${orig.entry_no}: data POS diperbarui`, orig.total_amount, orig.id, actorId, entryNo, orig.outlet_id]
+  );
+  await conn.query(
+    `INSERT INTO tr_journal_lines (entry_id, line_no, account_id, debit, credit, memo, outlet_id)
+     SELECT ?, line_no, account_id, credit, debit, CONCAT('[Pembalik] ', COALESCE(memo, '')), outlet_id FROM tr_journal_lines WHERE entry_id = ?`,
+    [h.insertId, orig.id]
+  );
+  await conn.query(`UPDATE tr_journal_entries SET status = 'REVERSED', reversed_by_entry_id = ? WHERE id = ?`, [h.insertId, orig.id]);
+  await conn.query(
+    `INSERT INTO tr_audit_logs (entity, entity_id, action, actor_id, after_value) VALUES ('tr_journal_entries', ?, 'REVERSE', ?, ?)`,
+    [orig.id, actorId, JSON.stringify({ reversed_by: entryNo, reason: "Perbarui jurnal POS" })]
+  );
+  return entryNo;
+}
+
+// ── GET /pos/refresh/list?from=&to= — jurnal POS yang penjualan/pembayarannya tidak lagi sama dengan POS ──
+// Satu query per sumber untuk seluruh rentang (definisi sama dengan computeDay).
+export async function getRefreshList(req, res) {
+  try {
+    const { from, to } = req.query;
+    if (!isValidDate(from) || !isValidDate(to)) return res.status(422).json({ message: "Rentang tanggal tidak valid." });
+    const [batches] = await pool.query(
+      `SELECT b.outlet_id, DATE_FORMAT(b.batch_date, '%Y-%m-%d') AS d, b.revenue, b.payments, b.journal_id, je.entry_no
+       FROM tr_pos_batch b JOIN tr_journal_entries je ON je.id = b.journal_id AND je.status = 'POSTED'
+       WHERE b.batch_date BETWEEN ? AND ? ORDER BY b.batch_date DESC, b.outlet_id`,
+      [from, to]
+    );
+    if (!batches.length) return res.json({ rows: [] });
+    const [sales] = await myWaschenPool.query(
+      `SELECT outlet_id, DATE_FORMAT(order_date, '%Y-%m-%d') AS d, SUM(grand_total) AS amount
+       FROM tr_transaction WHERE order_date >= ? AND order_date < DATE_ADD(?, INTERVAL 1 DAY) AND is_delete_requested = 0
+       GROUP BY outlet_id, d`,
+      [from, to]
+    );
+    const [pays] = await myWaschenPool.query(
+      `SELECT t.outlet_id, DATE_FORMAT(l.created_at, '%Y-%m-%d') AS d, l.payment_method, SUM(l.amount) AS amount
+       FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
+       WHERE l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY)
+         AND l.log_type IN ('DP', 'Lunas', 'Pelunasan') AND t.is_delete_requested = 0
+       GROUP BY t.outlet_id, d, l.payment_method`,
+      [from, to]
+    );
+    const key = (r) => `${r.outlet_id}|${r.d}`;
+    const salesBy = new Map(sales.map((r) => [key(r), Number(r.amount) || 0]));
+    const paysBy = new Map();
+    for (const r of pays) if (methodToRole(r.payment_method)) paysBy.set(key(r), (paysBy.get(key(r)) || 0) + (Number(r.amount) || 0));
+    const [outlets] = await myWaschenPool.query(`SELECT id, name FROM mst_outlet`);
+    const nameOf = new Map(outlets.map((o) => [Number(o.id), o.name]));
+    const rows = batches
+      .map((b) => ({
+        journal_id: b.journal_id,
+        journal_no: b.entry_no,
+        date: b.d,
+        outlet_name: nameOf.get(Number(b.outlet_id)) || `Outlet #${b.outlet_id}`,
+        revenue_diff: toFixed2((salesBy.get(key(b)) || 0) - Number(b.revenue)),
+        payments_diff: toFixed2((paysBy.get(key(b)) || 0) - Number(b.payments)),
+      }))
+      .filter((r) => Math.abs(r.revenue_diff) > 0.001 || Math.abs(r.payments_diff) > 0.001);
+    return res.json({ rows });
+  } catch (err) {
+    console.error("[getRefreshList]", err);
+    return res.status(500).json({ message: "Gagal memeriksa jurnal POS" });
+  }
+}
+
+// ── GET /pos/refresh?date=&outlet_id= — perbandingan jurnal sekarang vs data POS sekarang ──
+export async function getRefreshPreview(req, res) {
+  try {
+    const { date } = req.query;
+    const outletId = Number(req.query.outlet_id);
+    if (!isValidDate(date) || !outletId) return res.status(422).json({ message: "Tanggal dan outlet wajib diisi." });
+    const [accMap, rows, batches, ov, starts] = await Promise.all([loadAccountMap(), computeDay(date), loadBatches(date), loadOutletOverrides(), loadStartDates()]);
+    const row = rows.find((r) => r.outlet_id === outletId);
+    const batch = batches.get(outletId);
+    if (!row || !batch || batch.journal_status !== "POSTED") return res.status(409).json({ message: "Cabang ini belum punya jurnal untuk tanggal tersebut." });
+
+    const { lines, missing } = buildLines(row, ov.forOutlet(outletId, accMap));
+    const blocked =
+      (beforeStart(starts, outletId, date) && startMessage(starts, outletId, row.outlet_name)) ||
+      (await dayLockMessage(date, [outletId])) ||
+      (row.issues.length || row.unmapped.length ? `Gagal validasi: ${row.issues.slice(0, 3).map((i) => i.text).join("; ") || "metode bayar tidak dikenal"}.` : null) ||
+      (missing.length ? `Pemetaan akun belum lengkap: ${missing.map((m) => ROLES[m].label).join(", ")}.` : null);
+
+    const [oldLines] = await pool.query(
+      `SELECT a.code, a.name, l.debit, l.credit FROM tr_journal_lines l JOIN mst_coa a ON a.id = l.account_id WHERE l.entry_id = ?`,
+      [batch.journal_id]
+    );
+    const byAccount = new Map();
+    const add = (side, code, name, debit, credit) => {
+      if (!byAccount.has(code)) byAccount.set(code, { code, name, old_debit: 0, old_credit: 0, new_debit: 0, new_credit: 0 });
+      const a = byAccount.get(code);
+      a[`${side}_debit`] = toFixed2(a[`${side}_debit`] + Number(debit));
+      a[`${side}_credit`] = toFixed2(a[`${side}_credit`] + Number(credit));
+    };
+    oldLines.forEach((l) => add("old", l.code, l.name, l.debit, l.credit));
+    if (!missing.length) lines.map(lineView).forEach((l) => add("new", l.account_code, l.account_name, l.debit, l.credit));
+    const accounts = [...byAccount.values()]
+      .map((a) => ({ ...a, changed: Math.abs(a.old_debit - a.new_debit) > 0.001 || Math.abs(a.old_credit - a.new_credit) > 0.001 }))
+      .sort((x, y) => x.code.localeCompare(y.code));
+
+    const [[old]] = await pool.query(`SELECT revenue, payments, notes_count FROM tr_pos_batch WHERE outlet_id = ? AND batch_date = ?`, [outletId, date]);
+    return res.json({
+      journal_no: batch.entry_no,
+      old: { revenue: toFixed2(old.revenue), payments: toFixed2(old.payments), notes_count: Number(old.notes_count) },
+      new: { revenue: row.revenue, payments: row.payments_total, notes_count: row.notes_count },
+      accounts,
+      same: !blocked && !accounts.some((a) => a.changed),
+      blocked,
+    });
+  } catch (err) {
+    console.error("[getRefreshPreview]", err);
+    return res.status(500).json({ message: "Gagal membuat perbandingan" });
+  }
+}
+
+// ── POST /pos/refresh {date, outlet_id, revenue, payments} ──
+export async function postRefresh(req, res) {
+  const { date, outlet_id, revenue, payments } = req.body || {};
+  if (!isValidDate(date) || !outlet_id || revenue == null || payments == null) return res.status(422).json({ message: "Data tidak lengkap." });
+  const r = await postOutletDay(date, outlet_id, req.user?.id || null, { revenue, payments });
+  if (!r.ok) return res.status(422).json({ message: r.message });
+  return res.json({ message: r.entry_no ? `Jurnal diperbarui: ${r.entry_no}. Jurnal lama dibalik (${r.reversed_no}).` : `Jurnal lama dibalik (${r.reversed_no}). Tidak ada transaksi pada tanggal ini.` });
 }
 
 // ── Jurnal otomatis: data POS yang sudah valid langsung dijurnal (tanpa tombol posting) ──

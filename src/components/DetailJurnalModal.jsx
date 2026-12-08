@@ -11,6 +11,7 @@ import {
   HiOutlineXMark,
 } from "react-icons/hi2";
 import { api } from "../lib/api";
+import RefreshJournal from "./RefreshJournal";
 
 function cn(...classes) {
   return classes.filter(Boolean).join(" ");
@@ -50,7 +51,7 @@ const SOURCE_LABEL = { POS: "POS", MANUAL: "Manual", REKONSILIASI: "Rekonsiliasi
 // ════════════════════════════════════════════════════════════════════════════
 // MODAL DETAIL JURNAL — lihat, ubah draft, ajukan, setujui/tolak, balik
 // ════════════════════════════════════════════════════════════════════════════
-export function DetailJurnalModal({ open, journalId, onClose, onReversed, onEdit, onChanged }) {
+export function DetailJurnalModal({ open, journalId, onClose, onReversed, onEdit, onChanged, autoCompare = false }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -214,6 +215,16 @@ export function DetailJurnalModal({ open, journalId, onClose, onReversed, onEdit
                   <HiOutlineArrowTopRightOnSquare className="h-4 w-4" />
                   {data.source_type === "POS" ? "Telusuri ke batch POS dan nota" : "Telusuri ke hasil rekonsiliasi"}
                 </Link>
+              )}
+
+              {data.source_type === "POS" && data.status === "POSTED" && !data.reverses_entry_no && data.outlet_id && (
+                <RefreshJournal
+                  key={data.id}
+                  date={String(data.entry_date).slice(0, 10)}
+                  outletId={data.outlet_id}
+                  autoOpen={autoCompare}
+                  onDone={(msg) => { onChanged?.(msg); onClose(); }}
+                />
               )}
 
               <div>

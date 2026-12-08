@@ -1,6 +1,6 @@
 import express from 'express';
 import { authenticateToken } from '../../middleware/auth.js';
-import { getPosDay, getPosDetail, postPos, postPosAll, postSync } from '../../controllers/pos/pos.controller.js';
+import { getPosDay, getPosDetail, postPos, postPosAll, postSync, getRefreshPreview, postRefresh, getRefreshList } from '../../controllers/pos/pos.controller.js';
 
 import { getNota } from '../../controllers/pos/nota.controller.js';
 import { getSetoran, getSetoranDetail, koreksiSetoran, postSetoranSync } from '../../controllers/pos/setoran.controller.js';
@@ -13,6 +13,9 @@ router.use(authenticateToken);
 
 router.get('/pos/day', getPosDay);
 router.get('/pos/detail', getPosDetail);
+router.get('/pos/refresh/list', getRefreshList);
+router.get('/pos/refresh', getRefreshPreview);
+router.post('/pos/refresh', postRefresh);
 router.get('/pos/foc/meta', getFocMeta);
 router.get('/pos/transactions/export', exportTransactions);
 router.get('/pos/transactions', getTransactions);
