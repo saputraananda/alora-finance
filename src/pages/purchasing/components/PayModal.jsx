@@ -1,16 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { HiOutlineXMark } from "react-icons/hi2";
+import { HiOutlineArrowUpTray, HiOutlinePlus, HiOutlineTrash, HiOutlineXMark } from "react-icons/hi2";
 import { getToken } from "../../../lib/api";
 import { api } from "../../../lib/api";
-import { cn, rp, selectCls } from "../utils/format";
-import MultiAccountSelect from "./MultiAccountSelect";
+import { cn, rp } from "../utils/format";
+import AccountSelect from "./AccountSelect";
+import AttachmentPreview from "./AttachmentPreview";
 
 const WASCHEN_COMPANY_ID = 5;
+const ADMIN_PRESETS = [2500, 6500]; // biaya transfer yang umum
+const ADMIN_FALLBACK_CODE = "6-1800";
+
+let rowSeq = 0;
+const newRow = (extra) => ({ key: ++rowSeq, id: "", nominal: "", ...extra });
+const sumRows = (rows) => rows.reduce((a, r) => a + (Number(r.nominal) || 0), 0);
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
 const inputCls =
-  "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
+  "h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 
 const nowLocal = () => {
   const d = new Date(Date.now() + 7 * 3600 * 1000);
@@ -35,16 +42,108 @@ function buildTargets(scope = []) {
   return targets;
 }
 
-export default function PayModal({ pr, scope, onClose, onDone }) {
+// Isian rupiah: tampil dengan pemisah ribuan, nilainya disimpan sebagai angka polos.
+function Money({ value, onChange, label }) {
+  return (
+    <div>
+      <input
+        type="text" inputMode="numeric" aria-label={label} placeholder="0"
+        value={value ? rp(value) : ""}
+        onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, "").replace(/^0+/, ""))}
+        className={cn(inputCls, "text-right font-semibold tabular-nums text-slate-800")}
+      />
+    </div>
+  );
+}
+
+const gridCls = "grid grid-cols-[minmax(0,1fr)_8rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_11rem]";
+const capCls = "text-[10px] font-bold uppercase tracking-wider text-slate-400";
+
+// Satu sisi jurnal (Debit atau Kredit): baris akun + nominal yang bisa ditambah dan dihapus.
+function Lines({ title, rows, accounts, onChange, onRemove, onAdd, extra }) {
+  return (
+    <div className="px-4 py-3.5">
+      <p className="mb-2 text-xs font-bold text-slate-800">{title}</p>
+      <div className="space-y-2">
+        {rows.map((r, i) => (
+          <div key={r.key} className={gridCls}>
+            <div className="flex min-w-0 items-center gap-2">
+              {rows.length > 1 && (
+                <button type="button" onClick={() => onRemove(r.key)} aria-label="Hapus baris" title="Hapus baris" className="shrink-0 text-slate-400 transition hover:text-rose-500"><HiOutlineTrash className="h-4 w-4" /></button>
+              )}
+              <div className="min-w-0 flex-1 [&_button]:h-9 [&_button]:rounded-lg">
+              <AccountSelect accounts={accounts} value={r.id} onChange={(id) => onChange(r.key, { id })} placeholder="Pilih akun…" ariaLabel={`Akun ${title} baris ${i + 1}`} />
+              </div>
+            </div>
+            <Money value={r.nominal} onChange={(nominal) => onChange(r.key, { nominal, auto: false })} label={`Nominal ${title} baris ${i + 1}`} />
+          </div>
+        ))}
+      </div>
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onClick={onAdd} className="inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline"><HiOutlinePlus className="h-3.5 w-3.5" /> Tambah baris</button>
+        {extra && <div className="ml-auto">{extra}</div>}
+      </div>
+    </div>
+  );
+}
+
+function Section({ title, children }) {
+  return (
+    <section>
+      <h4 className={cn(capCls, "mb-2")}>{title}</h4>
+      {children}
+    </section>
+  );
+}
+
+// Ringkasan yang perlu dilihat saat mengisi nominal: total, tujuan transfer, alasan, rincian klasifikasi/outlet.
+function Summary({ pr, scope = [], classifications = [], allocations = [] }) {
+  const outlets = [...new Set(scope.map((s) => s.outlet_name || s.company_name).filter(Boolean))].join(", ") || pr.outlet_name;
+  const rows = allocations.length
+    ? allocations.map((a) => [`${a.classification_name} · ${a.outlet_name || "Semua outlet"}`, a.nominal])
+    : classifications.map((c) => [c.classification_name, c.nominal]);
+  const info = [
+    ["Rekening tujuan", pr.bank_name ? `${pr.bank_name} ${pr.nomor_rekening || ""} a.n. ${pr.atas_nama || "-"}` : null],
+    ["Outlet", outlets],
+    ["Jumlah", pr.qty ? `${Number(pr.qty)} ${pr.satuan_name || ""}` : null],
+    ["Alasan", pr.alasan_pembelian || pr.deskripsi],
+  ];
+  return (
+    <div className="rounded-2xl bg-slate-50 p-4">
+      <p className={capCls}>Total yang perlu dibayar</p>
+      <p className="mt-0.5 text-2xl font-bold tabular-nums text-brand-700">Rp {rp(pr.amount)}</p>
+      <dl className="mt-3 space-y-1.5 border-t border-slate-200/70 pt-3 text-xs">
+        {info.map(([k, v]) => (
+          <div key={k} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3">
+            <dt className="text-slate-400">{k}</dt>
+            <dd className="whitespace-pre-line break-words font-medium text-slate-700">{v || "-"}</dd>
+          </div>
+        ))}
+      </dl>
+      {rows.length > 0 && (
+        <ul className="mt-3 space-y-1 border-t border-slate-200/70 pt-3 text-xs">
+          {rows.map(([label, n], i) => (
+            <li key={i} className="flex justify-between gap-3">
+              <span className="text-slate-500">{label}</span>
+              <span className="shrink-0 font-semibold tabular-nums text-slate-700">{Number(n) ? `Rp ${rp(n)}` : "-"}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export default function PayModal({ pr, scope, classifications, allocations, attachments = [], onClose, onDone }) {
   const [accounts, setAccounts] = useState([]);
-  const [debits, setDebits] = useState([]);
-  const [credits, setCredits] = useState([]);
+  // Baris jurnal. Baris Kredit pertama "auto": nominalnya mengikuti total Debit sampai diketik sendiri.
+  const [debits, setDebits] = useState(() => [newRow({ nominal: Number(pr.amount) > 0 ? String(Math.round(pr.amount)) : "" })]);
+  const [credits, setCredits] = useState(() => [newRow({ auto: true })]);
   const [creditTouched, setCreditTouched] = useState(false);
+  const [adminAccId, setAdminAccId] = useState("");
   const [method, setMethod] = useState("cash");
   const [terminValue, setTerminValue] = useState("");
   const [terminUnit, setTerminUnit] = useState("hari");
-  const [nominal, setNominal] = useState(Number(pr.nominal_bayar) > 0 ? String(Math.round(pr.nominal_bayar)) : "");
-  const [adminFee, setAdminFee] = useState("");
   const [paidAt, setPaidAt] = useState(nowLocal());
   const [note, setNote] = useState("");
   const [files, setFiles] = useState([]);
@@ -54,49 +153,83 @@ export default function PayModal({ pr, scope, onClose, onDone }) {
 
   useEffect(() => {
     api("/finance-ho/accounts/select?headers=1").then((r) => setAccounts(r.data || [])).catch((e) => setError(e.message));
+    api("/finance-ho/purchasing/pay-accounts").then((r) => setAdminAccId(r.admin_fee_account_id ? String(r.admin_fee_account_id) : "")).catch(() => {});
   }, []);
+
+  const accountByCode = (code) => String(accounts.find((a) => a.code === code)?.id || "");
+  const adminId = adminAccId || accountByCode(ADMIN_FALLBACK_CODE);
 
   // Kredit bawaan: tunai → Bank (1-1301), kredit → Utang Usaha (2-1100); boleh diganti
   useEffect(() => {
     if (creditTouched) return;
     const code = method === "kredit" ? "2-1100" : "1-1301";
-    const id = accounts.find((a) => a.code === code)?.id;
-    setCredits(id ? [{ id: String(id), nominal: "" }] : []);
+    const id = String(accounts.find((a) => a.code === code)?.id || "");
+    setCredits((rows) => rows.map((r, i) => (i === 0 ? { ...r, id } : r)));
   }, [method, accounts, creditTouched]);
+
+  const totalDebit = sumRows(debits);
+  const creditRows = credits.map((r) => (r.auto ? { ...r, nominal: String(Math.max(0, totalDebit - sumRows(credits.filter((x) => x.key !== r.key))) || "") } : r));
+  const totalCredit = sumRows(creditRows);
+  const feeNum = sumRows(debits.filter((r) => adminId && r.id === adminId));
+  const nominalNum = totalDebit - feeNum; // nilai pengajuan yang dicatat di SuperApp
+  const diff = totalDebit - totalCredit;
+  const balanced = totalDebit > 0 && Math.round(diff) === 0;
+
+  const patch = (setter) => (key, v) => setter((rows) => rows.map((r) => (r.key === key ? { ...r, ...v } : r)));
+  const removeRow = (setter) => (key) => setter((rows) => rows.filter((r) => r.key !== key));
+  const patchCredit = (key, v) => { setCreditTouched(true); patch(setCredits)(key, v); };
+
+  // Biaya admin otomatis: baris Debit Beban Administrasi Bank. Untuk kredit (hutang), biaya admin
+  // dibayar dari Bank, jadi baris Kredit Bank ikut ditambahkan supaya tidak masuk Utang Usaha.
+  const addAdmin = (amount) => {
+    setError("");
+    if (!adminId) return setError("Akun Beban Administrasi Bank belum dipetakan di Pengaturan.");
+    const nominal = amount ? String(amount) : "";
+    setDebits((rows) => (rows.some((r) => r.id === adminId)
+      ? rows.map((r) => (r.id === adminId ? { ...r, nominal } : r))
+      : [...rows, newRow({ id: adminId, nominal })]));
+    if (method === "kredit") {
+      setCredits((rows) => (rows.some((r) => r.fromAdmin)
+        ? rows.map((r) => (r.fromAdmin ? { ...r, nominal } : r))
+        : [...rows, newRow({ id: accountByCode("1-1301"), nominal, fromAdmin: true })]));
+    }
+  };
+  const removeDebit = (key) => {
+    if (debits.find((r) => r.key === key)?.id === adminId) setCredits((rows) => rows.filter((r) => !r.fromAdmin));
+    removeRow(setDebits)(key);
+  };
+  const changeMethod = (v) => {
+    setMethod(v);
+    if (v === "cash") setCredits((rows) => rows.filter((r) => !r.fromAdmin));
+  };
+
+  // Lampiran yang sudah ada otomatis jadi bukti bayar; kalau Finance mengunggah file, file itu yang dipakai.
+  const proofId = attachments.length ? Math.max(...attachments.map((a) => a.attachment_id)) : null;
 
   const targets = useMemo(() => buildTargets(scope), [scope]);
   const needGrid = targets.length > 1;
-  const nominalNum = Number(nominal) || 0;
   const cellKey = (t) => `${t.company_id}|${t.outlet_id || 0}`;
   const gridSum = targets.reduce((s, t) => s + (Number(cells[cellKey(t)]) || 0), 0);
 
   const submit = async () => {
     setError("");
-    if (!debits.length) return setError("Pilih akun Debit.");
-    if (!credits.length) return setError("Pilih akun Kredit.");
-    if (debits.some((d) => credits.some((c) => c.id === d.id))) return setError("Akun Debit dan Kredit tidak boleh sama.");
-    if (!nominalNum) return setError("Nominal bayar wajib diisi.");
-    for (const [lbl, list] of [["Debit", debits], ["Kredit", credits]]) {
-      if (list.length > 1) {
-        if (list.some((x) => !Number(x.nominal))) return setError(`Isi nominal untuk setiap akun ${lbl}.`);
-        const sm = list.reduce((a, x) => a + Number(x.nominal), 0);
-        if (Math.round(sm) !== Math.round(nominalNum)) return setError(`Total nominal akun ${lbl} (Rp ${rp(sm)}) harus sama dengan nominal bayar (Rp ${rp(nominalNum)}).`);
-      }
+    for (const [label, rows] of [["Debit", debits], ["Kredit", creditRows]]) {
+      if (rows.some((r) => !r.id || !(Number(r.nominal) > 0))) return setError(`Setiap baris ${label} wajib punya akun dan nominal.`);
+      if (new Set(rows.map((r) => r.id)).size !== rows.length) return setError(`Akun ${label} tidak boleh dipakai dua kali.`);
     }
+    if (debits.some((d) => creditRows.some((c) => c.id === d.id))) return setError("Akun Debit dan Kredit tidak boleh sama.");
+    if (!balanced) return setError(`Total Debit (Rp ${rp(totalDebit)}) harus sama dengan total Kredit (Rp ${rp(totalCredit)}).`);
+    if (nominalNum <= 0) return setError("Isi baris Debit untuk nilai pengajuan, bukan hanya biaya admin.");
     if (method === "kredit" && (!terminValue || Number(terminValue) <= 0)) return setError("Termin wajib diisi untuk kredit.");
-    if (!files.length) return setError("Bukti pembayaran wajib dilampirkan.");
+    if (!files.length && !proofId) return setError("Bukti pembayaran wajib diunggah.");
     if (needGrid && Math.round(gridSum) !== Math.round(nominalNum)) {
       return setError(`Total alokasi (Rp ${rp(gridSum)}) harus sama dengan nominal bayar (Rp ${rp(nominalNum)}).`);
     }
 
     const fd = new FormData();
-    fd.append("postings", JSON.stringify({
-      debit: debits.map((x) => ({ account_id: Number(x.id), nominal: Number(x.nominal) || nominalNum })),
-      credit: credits.map((x) => ({ account_id: Number(x.id), nominal: Number(x.nominal) || nominalNum })),
-    }));
+    const toLines = (rows) => rows.map((r) => ({ account_id: Number(r.id), nominal: Number(r.nominal) }));
+    fd.append("postings", JSON.stringify({ debit: toLines(debits), credit: toLines(creditRows) }));
     fd.append("payment_method", method);
-    fd.append("nominal_bayar", String(nominalNum));
-    if (adminFee) fd.append("admin_fee", adminFee);
     if (method === "kredit") {
       fd.append("termin_value", terminValue);
       fd.append("termin_unit", terminUnit);
@@ -110,6 +243,7 @@ export default function PayModal({ pr, scope, onClose, onDone }) {
       );
     }
     files.forEach((f) => fd.append("attachments", f));
+    if (!files.length && proofId) fd.append("proof_attachment_id", String(proofId));
 
     setBusy(true);
     try {
@@ -128,110 +262,119 @@ export default function PayModal({ pr, scope, onClose, onDone }) {
     }
   };
 
-  const lbl = "text-[11px] font-bold text-slate-500";
+  const lbl = "block text-[11px] font-semibold text-slate-500";
 
   return createPortal(
     <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={busy ? undefined : onClose} />
-      <div className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex items-start justify-between border-b border-slate-100 p-5">
-          <div>
+      <div className="relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-4">
+          <div className="min-w-0">
             <h3 className="text-base font-bold text-slate-800">Bayar pengajuan</h3>
-            <p className="text-xs text-slate-500">{pr.pr_code} · {pr.nama_barang}</p>
+            <p className="truncate text-xs text-slate-400">{pr.pr_code} · {pr.nama_barang}</p>
           </div>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Tutup"><HiOutlineXMark className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600" aria-label="Tutup"><HiOutlineXMark className="h-5 w-5" /></button>
         </div>
 
-        <div className="space-y-4 overflow-auto p-5">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className={lbl}>Waktu pembayaran
-              <input type="datetime-local" value={paidAt} onChange={(e) => setPaidAt(e.target.value)} className={cn(inputCls, "mt-1")} />
-            </label>
-            <label className={lbl}>Metode pembayaran
-              <select value={method} onChange={(e) => setMethod(e.target.value)} className={cn(selectCls, "mt-1 w-full")}>
-                <option value="cash">Tunai / transfer langsung</option>
-                <option value="kredit">Kredit (hutang)</option>
-              </select>
-            </label>
-          </div>
+        <div className="space-y-6 overflow-y-auto overflow-x-hidden px-6 py-5">
+          <Summary pr={pr} scope={scope} classifications={classifications} allocations={allocations} />
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <p className={lbl}>Akun Debit</p>
-              <div className="mt-1"><MultiAccountSelect accounts={accounts} value={debits} onChange={setDebits} total={nominalNum} placeholder="— Pilih akun debit —" ariaLabel="Akun debit" /></div>
-            </div>
-            <div>
-              <p className={lbl}>Akun Kredit</p>
-              <div className="mt-1"><MultiAccountSelect accounts={accounts} value={credits} onChange={(v) => { setCreditTouched(true); setCredits(v); }} total={nominalNum} placeholder="— Pilih akun kredit —" ariaLabel="Akun kredit" /></div>
-            </div>
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className={lbl}>Bukti pembayaran (wajib, maks 5 file × 10 MB)
-              <input
-                type="file"
-                multiple
-                accept=".jpg,.jpeg,.png,.webp,.pdf"
-                onChange={(e) => setFiles(Array.from(e.target.files || []).slice(0, 5))}
-                className="mt-1 block w-full rounded-lg border border-slate-200 bg-white p-1.5 text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-brand-700"
-              />
-            </label>
-            <label className={lbl}>{method === "kredit" ? "Total tagihan (Rp)" : "Nominal bayar (Rp)"}
-              <input type="number" min="0" value={nominal} onChange={(e) => setNominal(e.target.value)} className={cn(inputCls, "mt-1")} placeholder="0" />
-            </label>
-            <label className={lbl}>Biaya admin (Rp, opsional)
-              <input type="number" min="0" value={adminFee} onChange={(e) => setAdminFee(e.target.value)} className={cn(inputCls, "mt-1")} placeholder="0" />
-            </label>
-            {method === "kredit" && (
-              <div>
-                <p className={lbl}>Termin</p>
-                <div className="mt-1 flex gap-2">
-                  <input type="number" min="1" value={terminValue} onChange={(e) => setTerminValue(e.target.value)} className={inputCls} placeholder="30" />
-                  <select value={terminUnit} onChange={(e) => setTerminUnit(e.target.value)} className={selectCls}>
-                    <option value="hari">hari</option>
-                    <option value="bulan">bulan</option>
-                    <option value="tahun">tahun</option>
-                  </select>
+          <Section title="Pembayaran">
+            <div className={cn("grid gap-3", method === "kredit" ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
+              <label className={lbl}>Waktu
+                <input type="datetime-local" value={paidAt} onChange={(e) => setPaidAt(e.target.value)} className={cn(inputCls, "mt-1")} />
+              </label>
+              <label className={lbl}>Metode
+                <select value={method} onChange={(e) => changeMethod(e.target.value)} className={cn(inputCls, "mt-1")}>
+                  <option value="cash">Tunai / transfer langsung</option>
+                  <option value="kredit">Kredit (hutang)</option>
+                </select>
+              </label>
+              {method === "kredit" && (
+                <div>
+                  <p className={lbl}>Termin</p>
+                  <div className="mt-1 flex gap-2">
+                    <input type="number" min="1" value={terminValue} onChange={(e) => setTerminValue(e.target.value)} className={cn(inputCls, "min-w-0 flex-1")} placeholder="30" aria-label="Lama termin" />
+                    <select value={terminUnit} onChange={(e) => setTerminUnit(e.target.value)} className={cn(inputCls, "!w-24 shrink-0")} aria-label="Satuan termin">
+                      <option value="hari">hari</option>
+                      <option value="bulan">bulan</option>
+                      <option value="tahun">tahun</option>
+                    </select>
+                  </div>
                 </div>
+              )}
+            </div>
+          </Section>
+
+          <Section title="Jurnal">
+            <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 shadow-sm">
+              <Lines
+                title="Debit" rows={debits} accounts={accounts} onChange={patch(setDebits)} onRemove={removeDebit} onAdd={() => setDebits((r) => [...r, newRow()])}
+                extra={
+                  <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+                    Biaya admin
+                    {[...ADMIN_PRESETS, 0].map((v) => (
+                      <button key={v} type="button" onClick={() => addAdmin(v)} className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-600 transition hover:bg-brand-50 hover:text-brand-700">{v ? rp(v) : "Lainnya"}</button>
+                    ))}
+                  </span>
+                }
+              />
+              <Lines title="Kredit" rows={creditRows} accounts={accounts} onChange={patchCredit} onRemove={removeRow(setCredits)} onAdd={() => setCredits((r) => [...r, newRow()])} />
+              <div className="space-y-1 bg-slate-50 px-4 py-3 text-xs">
+                {[["Total Debit", totalDebit], ["Total Kredit", totalCredit]].map(([k, v]) => (
+                  <div key={k} className={gridCls}>
+                    <span className="text-slate-500">{k}</span>
+                    <span className="pr-2.5 text-right font-bold tabular-nums text-slate-800">{rp(v)}</span>
+                  </div>
+                ))}
+                <p className={cn("pt-1 text-right text-[11px] font-bold", "pr-2.5", balanced ? "text-success-700" : "text-amber-600")}>
+                  {balanced ? "✓ Seimbang" : totalDebit || totalCredit ? `Belum seimbang, selisih Rp ${rp(Math.abs(diff))}` : "Isi nominal Debit dan Kredit"}
+                </p>
               </div>
-            )}
-          </div>
+            </div>
+          </Section>
 
           {needGrid && (
-            <div>
-              <p className="mb-1.5 text-[11px] font-bold text-slate-500">Alokasi nominal per outlet</p>
-              <div className="overflow-hidden rounded-lg border border-slate-100">
-                <table className="w-full text-xs">
-                  <tbody className="divide-y divide-slate-100">
-                    {targets.map((t) => (
-                      <tr key={cellKey(t)}>
-                        <td className="px-3 py-1.5 text-slate-600">{t.label}</td>
-                        <td className="w-40 px-3 py-1.5">
-                          <input type="number" min="0" value={cells[cellKey(t)] || ""} onChange={(e) => setCells((p) => ({ ...p, [cellKey(t)]: e.target.value }))} className={cn(inputCls, "text-right")} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+            <Section title="Alokasi per outlet">
+              <div className="space-y-2 rounded-2xl border border-slate-200 px-4 py-3.5">
+                {targets.map((t) => (
+                  <div key={cellKey(t)} className={gridCls}>
+                    <span className="text-xs text-slate-600">{t.label}</span>
+                    <Money value={cells[cellKey(t)]} onChange={(v) => setCells((p) => ({ ...p, [cellKey(t)]: v }))} label={`Alokasi ${t.label}`} />
+                  </div>
+                ))}
+                <p className={cn("pr-2.5 pt-1 text-right text-[11px] font-bold", Math.round(gridSum) === Math.round(nominalNum) ? "text-success-700" : "text-amber-600")}>
+                  Teralokasi Rp {rp(gridSum)} dari Rp {rp(nominalNum)}
+                </p>
               </div>
-              <p className={cn("mt-1 text-[11px] font-semibold", Math.round(gridSum) === Math.round(nominalNum) ? "text-brand-700" : "text-amber-600")}>
-                Total alokasi Rp {rp(gridSum)} dari Rp {rp(nominalNum)}
-              </p>
-            </div>
+            </Section>
           )}
 
-          <label className={cn("block", lbl)}>Catatan (opsional)
-            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} className={cn(inputCls, "mt-1")} />
-          </label>
-
-          <p className="text-[10px] text-slate-400">Jurnal dibuat otomatis: Debit akun debit, Kredit akun kredit. Biaya admin tetap Debit Beban Administrasi Bank, Kredit Bank.</p>
-
-          {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
+          <Section title="Bukti & catatan">
+            <div className="flex flex-wrap items-start gap-3">
+              {attachments.map((a) => (
+                <div key={a.attachment_id} className="w-36 min-w-0">
+                  <AttachmentPreview prId={pr.pr_id} file={a} />
+                </div>
+              ))}
+              <label className="flex h-28 w-36 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 px-2 text-center transition hover:border-brand-400 hover:bg-brand-50/40 focus-within:border-brand-500">
+                <HiOutlineArrowUpTray className="h-5 w-5 text-slate-400" />
+                <span className="line-clamp-2 max-w-full break-all text-[11px] font-semibold text-slate-700">
+                  {files.length ? files[0].name : attachments.length ? "Tambah bukti (opsional)" : <>Unggah bukti pembayaran <span className="text-rose-500">*</span></>}
+                </span>
+                <span className="text-[10px] text-slate-400">Foto / PDF · maks 10 MB</span>
+                <input type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" onChange={(e) => setFiles(Array.from(e.target.files || []).slice(0, 1))} className="sr-only" />
+              </label>
+            </div>
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Catatan (opsional)" aria-label="Catatan" className={cn(inputCls, "mt-2 h-auto py-2")} />
+          </Section>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 p-4">
-          <button type="button" onClick={onClose} disabled={busy} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-500">Batal</button>
-          <button type="button" onClick={submit} disabled={busy} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700 disabled:opacity-60">
+        {error && <p className="border-t border-rose-200 bg-rose-50 px-6 py-2.5 text-xs text-rose-700">{error}</p>}
+
+        <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-4">
+          <button type="button" onClick={onClose} disabled={busy} className="rounded-xl px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100">Batal</button>
+          <button type="button" onClick={submit} disabled={busy || !balanced} title={balanced ? "" : "Total Debit dan Kredit harus sama"} className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700 disabled:opacity-50">
             {busy ? "Memproses..." : "Catat pembayaran"}
           </button>
         </div>

@@ -6,7 +6,8 @@ import { dayLockMessage } from './dayLock.js';
 //
 //   Tunai : Dr Akun klasifikasi (beban/aset)   Cr Bank
 //   Kredit: Dr Akun klasifikasi (beban/aset)   Cr Utang Usaha
-//   Biaya admin (bila ada): Dr Beban Administrasi Bank   Cr Bank
+//   Biaya admin: baris Debit Beban Administrasi Bank yang diisi di modal Bayar (sisi Kredit ikut baris Kredit).
+//   Data lama (admin_fee terpisah): Dr Beban Administrasi Bank   Cr Bank
 //   Akun Debit (per klasifikasi) dan Kredit dapat dipilih Finance saat bayar (tr_purchase_pay_account);
 //   bila tidak dipilih, dipakai pemetaan di atas.
 //
@@ -45,7 +46,19 @@ export async function postPurchaseJournal(prId, actorId = null) {
   if (!pr.paid_date) return { status: 'TANPA_TANGGAL', message: 'Tanggal bayar belum terisi.' };
 
   const [picks] = await alfiPool.query(`SELECT classification_id, side, account_id, nominal FROM tr_purchase_pay_account WHERE pr_id = ?`, [prId]);
-  const pickedDebits = picks.filter((x) => x.side === 'D' && Number(x.classification_id) === 0);
+  const allDebits = picks.filter((x) => x.side === 'D' && Number(x.classification_id) === 0);
+  const fee = Number(pr.admin_fee) || 0;
+  let feeAcc = null;
+  if (fee > 0) {
+    const [[f]] = await alfiPool.query(`SELECT account_id FROM mst_account_map WHERE role = 'BEBAN_ADMIN_BANK'`).then(([r]) => [r]);
+    feeAcc = f?.account_id;
+    if (!feeAcc) return { status: 'AKUN_BELUM_ADA', message: "Peran akun 'Beban Administrasi Bank' belum dipetakan." };
+  }
+  // Biaya admin sudah menjadi baris Debit bila total baris Debit = nominal bayar + biaya admin
+  const feeInLines = fee > 0
+    && allDebits.some((x) => Number(x.account_id) === Number(feeAcc))
+    && Math.round(allDebits.reduce((a, x) => a + Number(x.nominal || 0), 0)) === Math.round(total + fee);
+  const pickedDebits = feeInLines ? allDebits.filter((x) => Number(x.account_id) !== Number(feeAcc)) : allDebits;
   const pickedDebit = pickedDebits[0];
   const pickedCredits = picks.filter((x) => x.side === 'K');
   const pickedCredit = pickedCredits[0];
@@ -118,15 +131,8 @@ export async function postPurchaseJournal(prId, actorId = null) {
     fundId = b?.account_id;
     if (!fundId) return { status: 'AKUN_BELUM_ADA', message: "Peran akun 'Bank' belum dipetakan di Pengaturan." };
   }
-  const fee = Number(pr.admin_fee) || 0;
-  let feeAcc = null;
-  if (fee > 0) {
-    const [[f]] = await alfiPool.query(`SELECT account_id FROM mst_account_map WHERE role = 'BEBAN_ADMIN_BANK'`).then(([r]) => [r]);
-    feeAcc = f?.account_id;
-    if (!feeAcc) return { status: 'AKUN_BELUM_ADA', message: "Peran akun 'Beban Administrasi Bank' belum dipetakan." };
-  }
   let bankId = fundId;
-  if (fee > 0 && kredit) {
+  if (fee > 0 && !feeInLines && kredit) {
     const [[bk]] = await alfiPool.query(`SELECT account_id FROM mst_account_map WHERE role = 'BANK'`).then(([r]) => [r]);
     bankId = bk?.account_id;
     if (!bankId) return { status: 'AKUN_BELUM_ADA', message: "Peran akun 'Bank' belum dipetakan di Pengaturan." };
@@ -154,18 +160,19 @@ export async function postPurchaseJournal(prId, actorId = null) {
     const [acc, out] = k.split('|');
     return { account_id: Number(acc), outlet_id: Number(out) || null, debit: v, credit: 0, memo: pr.nama_barang };
   });
+  if (feeInLines) lines.push({ account_id: Number(feeAcc), outlet_id: null, debit: fee, credit: 0, memo: 'Biaya admin' });
   const debitSum = lines.reduce((s, l) => s + l.debit, 0);
   if (pickedCredits.length > 1 && pickedCredits.every((x) => Number(x.nominal) > 0)) {
     let left = debitSum;
     pickedCredits.forEach((x, i) => {
       const part = i === pickedCredits.length - 1 ? left : Math.min(left, Number(x.nominal));
       left -= part;
-      lines.push({ account_id: Number(x.account_id), outlet_id: null, debit: 0, credit: part, memo: kredit ? 'Utang usaha' : 'Pembayaran pengajuan' });
+      if (part > 0) lines.push({ account_id: Number(x.account_id), outlet_id: null, debit: 0, credit: part, memo: kredit ? 'Utang usaha' : 'Pembayaran pengajuan' });
     });
   } else {
     lines.push({ account_id: fundId, outlet_id: null, debit: 0, credit: debitSum, memo: kredit ? 'Utang usaha' : 'Pembayaran pengajuan' });
   }
-  if (fee > 0) {
+  if (fee > 0 && !feeInLines) {
     lines.push({ account_id: feeAcc, outlet_id: null, debit: fee, credit: 0, memo: 'Biaya admin' });
     lines.push({ account_id: bankId, outlet_id: null, debit: 0, credit: fee, memo: 'Biaya admin' });
   }

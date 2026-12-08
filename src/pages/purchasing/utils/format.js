@@ -16,7 +16,7 @@ export const STATUS_META = {
   1: { label: "Telah Diajukan", cls: "bg-amber-50 text-amber-700 border-amber-200" },
   2: { label: "Disetujui Supervisor", cls: "bg-blue-50 text-blue-700 border-blue-200" },
   3: { label: "Disetujui Direktur", cls: "bg-success-50 text-success-700 border-success-200" },
-  4: { label: "PR Ready", cls: "bg-indigo-50 text-indigo-700 border-indigo-200" },
+  4: { label: "PR Ready", cls: "bg-brand-50 text-brand-700 border-brand-200" },
   5: { label: "Menunggu Bayar", cls: "bg-orange-50 text-orange-700 border-orange-200" },
   6: { label: "Terbayar", cls: "bg-cyan-50 text-cyan-700 border-cyan-200" },
   7: { label: "Selesai", cls: "bg-success-50 text-success-700 border-success-200" },
@@ -53,10 +53,3 @@ export const filterSelectCls =
   "rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-400 transition";
 
 export const thCls = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400";
-
-// Lampiran disimpan SuperApp di folder purchase/. Tautan aktif bila VITE_SUPERAPP_ASSET_URL diisi
-// (mis. http://localhost:5001/assets), selain itu hanya nama file yang ditampilkan.
-export const assetUrl = (filePath) => {
-  const base = (import.meta.env.VITE_SUPERAPP_ASSET_URL || "").replace(/\/$/, "");
-  return base && filePath ? `${base}/${String(filePath).replace(/^\/+/, "")}` : null;
-};

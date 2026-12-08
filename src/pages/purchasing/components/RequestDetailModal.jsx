@@ -4,9 +4,10 @@ import { Link } from "react-router-dom";
 import { settingsPath } from "../../settings/sections";
 import ConfirmModal from "../../../components/ui/ConfirmModal";
 import PayModal from "./PayModal";
-import { HiOutlineArrowUpTray, HiOutlineXMark } from "react-icons/hi2";
-import { api, getToken } from "../../../lib/api";
-import { TYPE_LABEL, getStatusDisplay, assetUrl, cn, dmy, dmyTime, rp } from "../utils/format";
+import AttachmentPreview from "./AttachmentPreview";
+import { HiOutlineXMark } from "react-icons/hi2";
+import { api } from "../../../lib/api";
+import { TYPE_LABEL, getStatusDisplay, cn, dmy, dmyTime, rp } from "../utils/format";
 
 function Field({ label, children }) {
   return (
@@ -31,36 +32,7 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [paying, setPaying] = useState(false);
-  const [newFiles, setNewFiles] = useState([]);
-  const [uploading, setUploading] = useState(false);
-  const [fileKey, setFileKey] = useState(0);
   const [notice, setNotice] = useState("");
-
-  const uploadFiles = async () => {
-    if (!newFiles.length) return;
-    setUploading(true);
-    setActionError("");
-    try {
-      const fd = new FormData();
-      newFiles.forEach((f) => fd.append("attachments", f));
-      const base = (import.meta.env.VITE_API_URL || "").replace(/[/]+$/, "");
-      const res = await fetch(`${base}/api/finance-ho/purchasing/requests/${id}/attachments`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${getToken()}` },
-        body: fd,
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.message || "Gagal mengunggah lampiran");
-      setNotice(json.message || "Lampiran ditambahkan.");
-      setNewFiles([]);
-      setFileKey((k) => k + 1);
-      await reload();
-    } catch (e) {
-      setActionError(e.message);
-    } finally {
-      setUploading(false);
-    }
-  };
 
   const reload = () => api(`/finance-ho/purchasing/requests/${id}`).then(setD).catch(() => {});
 
@@ -250,37 +222,10 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
                 {d.attachments.length === 0 ? (
                   <p className="text-xs text-slate-400">Belum ada lampiran.</p>
                 ) : (
-                  <ul className="space-y-1 text-xs">
-                    {d.attachments.map((a) => {
-                      const url = assetUrl(a.file_path);
-                      const name = a.original_name || a.file_path;
-                      return (
-                        <li key={a.attachment_id} className="truncate text-slate-600">
-                          {url ? <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-brand-700 hover:underline">{name}</a> : name}
-                        </li>
-                      );
-                    })}
-                  </ul>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {d.attachments.map((a) => <AttachmentPreview key={a.attachment_id} prId={id} file={a} />)}
+                  </div>
                 )}
-                <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-dashed border-slate-200 p-3">
-                  <input
-                    key={fileKey}
-                    type="file"
-                    multiple
-                    accept=".jpg,.jpeg,.png,.webp,.pdf"
-                    onChange={(e) => setNewFiles(Array.from(e.target.files || []).slice(0, 10))}
-                    className="min-w-0 flex-1 text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-brand-700"
-                  />
-                  <button
-                    type="button"
-                    disabled={!newFiles.length || uploading}
-                    onClick={uploadFiles}
-                    className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50"
-                  >
-                    <HiOutlineArrowUpTray className="h-4 w-4" /> {uploading ? "Mengunggah..." : "Unggah lampiran"}
-                  </button>
-                  <p className="w-full text-[10px] text-slate-400">JPG, PNG, WEBP, atau PDF · maks 10 file × 10 MB</p>
-                </div>
               </div>
 
               <div>
@@ -321,7 +266,7 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
                 />
                 <div className="flex justify-end gap-2">
                   <button type="button" onClick={() => { setRejecting(false); setReason(""); }} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-500">Batal</button>
-                  <button type="button" disabled={busy || !reason.trim()} onClick={() => act(canPay ? "reject-payment" : "reject", { reason })} className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
+                  <button type="button" disabled={busy || !reason.trim()} onClick={() => act("reject", { reason })} className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white disabled:opacity-50">
                     {busy ? "Memproses..." : "Tolak pengajuan"}
                   </button>
                 </div>
@@ -330,26 +275,14 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[11px] text-slate-500">{canPay ? "Sudah disetujui — siap dibayar." : paidNoJournal ? "Sudah dibayar, belum ada jurnal." : canDecide ? "Menunggu keputusan Finance." : ""}</p>
                 <div className="flex gap-2">
-                  {(canDecide || canPay) && (
-                    <button type="button" onClick={() => setRejecting(true)} className="rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50">Tolak</button>
-                  )}
-                  {(canDecide || canPay) && (
+                  {canDecide && (
                     <>
-                      {canDecide ? (
-                        <button type="button" onClick={() => setConfirmApprove(true)} className="rounded-xl bg-success-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-success-700">1. Setujui</button>
-                      ) : (
-                        <button type="button" disabled title="Sudah disetujui" className="cursor-default rounded-xl border border-success-600 bg-success-600 px-4 py-2 text-xs font-bold text-white">1. Disetujui ✓</button>
-                      )}
-                      <button
-                        type="button"
-                        disabled={!canPay}
-                        title={canPay ? "Catat pembayaran" : "Setujui dulu sebelum membayar"}
-                        onClick={() => setPaying(true)}
-                        className={canPay ? "rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700" : "cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-bold text-slate-300"}
-                      >
-                        2. Bayar
-                      </button>
+                      <button type="button" onClick={() => setRejecting(true)} className="rounded-xl border border-rose-200 bg-white px-4 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50">Tolak</button>
+                      <button type="button" onClick={() => setConfirmApprove(true)} className="rounded-xl bg-success-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-success-700">Setujui</button>
                     </>
+                  )}
+                  {canPay && (
+                    <button type="button" onClick={() => setPaying(true)} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700">Bayar</button>
                   )}
                   {paidNoJournal && (
                     <button type="button" disabled={busy} onClick={journalNow} className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60">{busy ? "Memproses..." : "Buat jurnal"}</button>
@@ -365,6 +298,9 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
         <PayModal
           pr={pr}
           scope={d.scope || []}
+          classifications={d.classifications}
+          allocations={d.allocations}
+          attachments={d.attachments}
           onClose={() => { setPaying(false); if (hideMain) onClose(); }}
           onDone={(res) => {
             setPaying(false);

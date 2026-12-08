@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import { mainPool } from '../../db/pool.js';
 import { mstOutlet } from '../../utils/outletSource.js';
 import { loadMe } from '../../utils/pengajuanAccess.js';
@@ -15,7 +17,8 @@ import { sanitize, audit, loadPr, writeLog } from './pengajuanActions.controller
 //   termin_value + termin_unit (hari|bulan|tahun, wajib bila kredit),
 //   nominal_bayar, admin_fee, payment_note, paid_at (YYYY-MM-DDTHH:mm),
 //   allocations (JSON [{classification_id, company_id, outlet_id, nominal}]) bila ada >1 sel,
-//   classification_splits (JSON {id: nominal}), attachments[] (bukti, wajib, maks 5)
+//   classification_splits (JSON {id: nominal}), attachments[] (bukti baru, maks 5)
+//   atau proof_attachment_id (lampiran yang sudah ada dipakai sebagai bukti)
 //
 // Setelah pembayaran tercatat, jurnal dibuat otomatis. Kegagalan jurnal TIDAK membatalkan
 // pembayaran; pengajuan bisa dijurnalkan ulang lewat POST /requests/:id/journal.
@@ -148,23 +151,45 @@ function classificationLabel(classRows, splits, allocRows, targetsCount) {
   return classRows.map((c) => (splits[c.id] ? `${c.classification_name} (${rpFmt(splits[c.id])})` : c.classification_name)).join(', ');
 }
 
-// postings = { debit: [{account_id, nominal}], credit: [{account_id, nominal}] } (dipilih Finance di modal Bayar)
-// Bentuk lama { debit: id, credit: id } tetap diterima (satu akun, nominal = seluruhnya).
-const parseSide = (v) => {
-  const list = Array.isArray(v) ? v : v == null || v === '' ? [] : [v];
-  const out = [];
-  for (const it of list) {
-    const id = Number(typeof it === 'object' && it ? it.account_id : it);
-    if (!Number.isInteger(id) || id <= 0 || out.some((x) => x.account_id === id)) continue;
-    const n = typeof it === 'object' && it ? Math.round(Number(it.nominal)) : NaN;
-    out.push({ account_id: id, nominal: Number.isFinite(n) && n > 0 ? n : null });
-  }
-  return out;
-};
+// postings = { debit: [{account_id, nominal}], credit: [{account_id, nominal}] } — baris jurnal yang diisi Finance di modal Bayar.
+// Biaya admin = baris Debit berakun Beban Administrasi Bank (tidak ada isian terpisah).
+const parseSide = (v) =>
+  (Array.isArray(v) ? v : []).map((it) => {
+    const id = Number(it?.account_id);
+    const n = Math.round(Number(it?.nominal));
+    return { account_id: Number.isInteger(id) && id > 0 ? id : null, nominal: Number.isFinite(n) && n > 0 ? n : null };
+  });
 const parsePostings = (raw) => {
   const p = parseJson(raw);
   return { debit: parseSide(p?.debit), credit: parseSide(p?.credit) };
 };
+
+const adminFeeAccountId = async () => {
+  const [[row]] = await alfiPool.query(`SELECT account_id FROM mst_account_map WHERE role = 'BEBAN_ADMIN_BANK'`);
+  return row?.account_id ? Number(row.account_id) : null;
+};
+
+// GET /purchasing/pay-accounts — akun bawaan untuk modal Bayar
+export async function getPayAccounts(req, res) {
+  try {
+    res.json({ admin_fee_account_id: await adminFeeAccountId() });
+  } catch (err) {
+    console.error('[purchasing.getPayAccounts]', err);
+    res.status(500).json({ success: false, message: 'Gagal memuat akun pembayaran.' });
+  }
+}
+
+// Setiap baris wajib punya akun & nominal, akun tidak berulang, total Debit = total Kredit.
+function checkLines(pk) {
+  for (const [label, list] of [['Debit', pk.debit], ['Kredit', pk.credit]]) {
+    if (!list.length) return `Isi minimal satu baris ${label}.`;
+    if (list.some((x) => !x.account_id || !x.nominal)) return `Setiap baris ${label} wajib punya akun dan nominal.`;
+    if (new Set(list.map((x) => x.account_id)).size !== list.length) return `Akun ${label} tidak boleh dipakai dua kali.`;
+  }
+  const sum = (list) => list.reduce((a, x) => a + x.nominal, 0);
+  if (sum(pk.debit) !== sum(pk.credit)) return `Total Debit (${rpFmt(sum(pk.debit))}) harus sama dengan total Kredit (${rpFmt(sum(pk.credit))}).`;
+  return null;
+}
 
 // Akun harus aktif dan bukan header. Mengembalikan pesan galat atau null.
 async function checkPostingAccounts(pk) {
@@ -236,20 +261,22 @@ export async function payRequest(req, res) {
     const bad = await checkPostingAccounts(pk);
     if (bad) return fail(400, bad);
   }
-  {
-    // banyak akun: nominal tiap akun wajib terisi dan jumlahnya = nominal bayar (satu akun = seluruhnya)
-    const total = Math.round(Number(b.nominal_bayar) || 0);
-    for (const [label, list] of [['Debit', pk.debit], ['Kredit', pk.credit]]) {
-      if (list.length === 1) { list[0].nominal = total || null; continue; }
-      if (list.length > 1) {
-        if (list.some((x) => !x.nominal)) return fail(400, `Isi nominal untuk setiap akun ${label}.`);
-        if (total && list.reduce((a, x) => a + x.nominal, 0) !== total) return fail(400, `Total nominal akun ${label} harus sama dengan nominal bayar.`);
-      }
-    }
+  // Alur baris jurnal: nominal bayar = total Debit di luar biaya admin; biaya admin = baris Debit akun Beban Administrasi Bank
+  let lineNominal = null;
+  let lineFee = null;
+  if (!classIds.length) {
+    const bad = checkLines(pk);
+    if (bad) return fail(400, bad);
+    const feeId = await adminFeeAccountId();
+    lineFee = pk.debit.filter((x) => x.account_id === feeId).reduce((a, x) => a + x.nominal, 0) || null;
+    lineNominal = pk.debit.reduce((a, x) => a + x.nominal, 0) - (lineFee || 0);
+    if (lineNominal <= 0) return fail(400, 'Isi baris Debit untuk nilai pengajuan, bukan hanya biaya admin.');
   }
   const method = ['cash', 'kredit'].includes(b.payment_method) ? b.payment_method : null;
   if (!method) return fail(400, 'Metode pembayaran (Tunai/Kredit) wajib dipilih.');
-  if (!files.length) return fail(400, 'Bukti pembayaran wajib dilampirkan.');
+  // Bukti boleh berupa file baru atau lampiran pengajuan yang sudah ada
+  const proofAttachmentId = Number(b.proof_attachment_id) || 0;
+  if (!files.length && !proofAttachmentId) return fail(400, 'Bukti pembayaran wajib dilampirkan.');
 
   let terminValue = null;
   let terminUnit = null;
@@ -265,8 +292,8 @@ export async function payRequest(req, res) {
     jatuhTempo = d.toISOString().split('T')[0];
   }
   const note = b.payment_note ? sanitize(b.payment_note) : null;
-  const nominal = Number(b.nominal_bayar) || null;
-  const adminFee = Number(b.admin_fee) || null;
+  const nominal = classIds.length ? Number(b.nominal_bayar) || null : lineNominal;
+  const adminFee = classIds.length ? Number(b.admin_fee) || null : lineFee;
   const paidRaw = b.paid_at ? String(b.paid_at).trim() : '';
   const paidAt = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(paidRaw) ? paidRaw.replace('T', ' ') : null;
 
@@ -317,7 +344,16 @@ export async function payRequest(req, res) {
 
     const reimburse = pr.type === 'reimburse';
     const toStatus = reimburse ? 7 : 6;
-    const proofPath = `purchase/${files[0].filename}`;
+    let proofPath = null;
+    if (proofAttachmentId) {
+      const [[att]] = await conn.query(`SELECT file_path FROM tr_purchase_request_attachment WHERE attachment_id = ? AND pr_id = ?`, [proofAttachmentId, id]);
+      if (!att) {
+        await conn.rollback();
+        return fail(400, 'Lampiran yang dipilih sebagai bukti tidak ditemukan.');
+      }
+      proofPath = att.file_path;
+    }
+    proofPath = proofPath || `purchase/${files[0].filename}`;
     const paidSql = paidAt ? '?' : 'NOW()';
     const paidParam = paidAt ? [paidAt] : [];
     const completeSql = reimburse ? `, completed_by = ?, completed_at = ${paidSql}, invoice_proof_path = ?` : '';
@@ -473,6 +509,29 @@ export async function journalRequest(req, res) {
   } catch (err) {
     console.error('[purchasing.journalRequest]', err);
     res.status(500).json({ success: false, message: 'Gagal membuat jurnal.' });
+  }
+}
+
+// GET /purchasing/requests/:id/attachments/:attachmentId/file — isi file lampiran (baca saja) untuk preview.
+// Diambil dari folder assets SuperApp; bila tidak ada di komputer ini, diambil dari server SuperApp.
+export async function getAttachmentFile(req, res) {
+  try {
+    const [[row]] = await mainPool.query(
+      `SELECT file_path FROM tr_purchase_request_attachment WHERE attachment_id = ? AND pr_id = ?`,
+      [Number(req.params.attachmentId) || 0, Number(req.params.id) || 0]
+    );
+    if (!row?.file_path) return res.status(404).end();
+    const file = path.basename(String(row.file_path));
+    const local = process.env.SUPERAPP_ASSETS_DIR ? path.resolve(process.env.SUPERAPP_ASSETS_DIR, 'purchase', file) : null;
+    if (local && fs.existsSync(local)) return res.sendFile(local);
+    const remote = String(process.env.SUPERAPP_ASSET_BASE_URL || '').replace(/[/]+$/, '');
+    if (!remote) return res.status(404).end();
+    const r = await fetch(`${remote}/assets/purchase/${encodeURIComponent(file)}`);
+    if (!r.ok) return res.status(404).end();
+    res.type(r.headers.get('content-type') || 'application/octet-stream').send(Buffer.from(await r.arrayBuffer()));
+  } catch (err) {
+    console.error('[purchasing.getAttachmentFile]', err);
+    res.status(500).end();
   }
 }
 

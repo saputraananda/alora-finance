@@ -13,7 +13,7 @@ import {
   saveClassificationAccount,
 } from '../../controllers/purchasing/pengajuan.controller.js';
 import { approveFinance, rejectFinance } from '../../controllers/purchasing/pengajuanActions.controller.js';
-import { payRequest, rejectPayment, journalRequest, addAttachments } from '../../controllers/purchasing/pengajuanPayment.controller.js';
+import { payRequest, getPayAccounts, rejectPayment, journalRequest, addAttachments, getAttachmentFile } from '../../controllers/purchasing/pengajuanPayment.controller.js';
 import { createRequest, getFormOptions } from '../../controllers/purchasing/pengajuanCreate.controller.js';
 import { listVendors, lookupPr, listVouchers, listVoucherLines, getVoucher, createVoucher, listReturns, createReturn } from '../../controllers/purchasing/pengajuanVoucher.controller.js';
 import { purchaseProofUpload, purchaseAttachmentUpload } from '../../utils/purchaseUpload.js';
@@ -28,10 +28,12 @@ router.get('/purchasing/me', getMe);
 // Selebihnya hanya tim Finance — termasuk detail (di SuperApp endpoint detail tidak dicek role).
 router.use('/purchasing', requireFinance);
 router.get('/purchasing/summary', getSummary);
+router.get('/purchasing/pay-accounts', getPayAccounts);
 router.get('/purchasing/form-options', getFormOptions);
 router.get('/purchasing/requests', listRequests);
 router.post('/purchasing/requests', purchaseAttachmentUpload, createRequest);
 router.get('/purchasing/requests/:id', getRequest);
+router.get('/purchasing/requests/:id/attachments/:attachmentId/file', getAttachmentFile);
 router.get('/purchasing/credit', listCredit);
 router.get('/purchasing/classifications', listClassifications);
 router.get('/purchasing/companies', listCompanies);
