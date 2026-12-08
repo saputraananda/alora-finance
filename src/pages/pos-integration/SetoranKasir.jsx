@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  HiOutlineBookOpen,
   HiOutlineCheckCircle,
   HiOutlineClock,
   HiOutlineChevronLeft,
@@ -58,12 +59,18 @@ function SetoranModal({ id, onClose, onSaved }) {
     <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex items-center justify-between bg-slate-900 px-5 py-4 text-white">
-          <div className="flex items-center gap-3">
-            <h3 className="text-sm font-bold">{edit ? "Edit" : "Detail"} Jurnal Setoran Kasir <span className="ml-1 font-mono text-brand-300">{d?.entry.entry_no}</span></h3>
-            {d && <span className={cn("rounded-full px-2.5 py-0.5 text-[10px] font-bold", canEdit ? "bg-brand-100 text-brand-800" : "bg-slate-200 text-slate-700")}>{canEdit ? "Posted" : "Sudah dikoreksi"}</span>}
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><HiOutlineBookOpen className="h-5 w-5" /></div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-base font-bold tracking-tight text-slate-800">{edit ? "Edit" : "Detail"} Jurnal Setoran Kasir</h3>
+                {d && <span className={cn("rounded-full border px-2.5 py-0.5 text-[10px] font-bold", canEdit ? "border-brand-200 bg-brand-50 text-brand-700" : "border-slate-200 bg-slate-100 text-slate-600")}>{canEdit ? "Posted" : "Sudah dikoreksi"}</span>}
+              </div>
+              <p className="mt-0.5 font-mono text-xs text-slate-400">{d?.entry.entry_no || "Memuat..."}</p>
+            </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Tutup" className="text-slate-300 hover:text-white"><HiOutlineXMark className="h-5 w-5" /></button>
+          <button type="button" onClick={onClose} aria-label="Tutup" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"><HiOutlineXMark className="h-5 w-5" /></button>
         </div>
 
         <div className="overflow-auto p-5 text-xs">

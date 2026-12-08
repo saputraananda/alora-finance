@@ -121,18 +121,42 @@ export default function Home({ embedded = false }) {
       <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-grow flex-col gap-5 p-3 sm:p-4 lg:gap-6 lg:p-6">
         {/* Banner */}
         <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-r from-white to-white p-5 shadow-[0_10px_24px_-14px_rgb(var(--brand-700)/0.35),inset_0_-4px_0_rgb(var(--gold-400))] sm:rounded-3xl sm:p-8">
-          {/* Ilustrasi gedung bank, dibuat samar seperti bayangan */}
-          <svg aria-hidden="true" viewBox="0 0 260 150" fill="none" className="pointer-events-none absolute -bottom-3 right-4 hidden h-[88%] w-auto text-brand-700 sm:block">
-            <path d="M130 14 L218 52 H42Z" fill="currentColor" opacity=".08" />
-            <circle cx="130" cy="36" r="8" fill="rgb(var(--gold-400))" opacity=".35" />
-            <g fill="currentColor" opacity=".07">
-              <rect x="56" y="60" width="22" height="58" rx="3" />
-              <rect x="95" y="60" width="22" height="58" rx="3" />
-              <rect x="134" y="60" width="22" height="58" rx="3" />
-              <rect x="173" y="60" width="22" height="58" rx="3" />
+          {/* Ilustrasi dompet dan koin, dibuat samar seperti bayangan */}
+          <svg aria-hidden="true" viewBox="0 0 260 150" fill="none" className="pointer-events-none absolute bottom-3 right-5 hidden h-[88%] overflow-visible w-auto md:right-10 lg:right-16 text-brand-700 sm:block">
+            {/* Bayangan alas */}
+            <ellipse cx="132" cy="150" rx="96" ry="3.5" fill="currentColor" opacity=".06" />
+            {/* Dompet: tutup, badan, kantong kancing — dimiringkan supaya tidak kaku */}
+            <g transform="translate(0 -8) rotate(-8 105 94)">
+            <path d="M46 50 L136 22 Q147 19 150 30 L156 50 Z" fill="currentColor" opacity=".06" />
+            <rect x="34" y="50" width="142" height="88" rx="16" fill="currentColor" opacity=".08" />
+            <path d="M48 64 H160" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 5" strokeLinecap="round" opacity=".14" />
+            <rect x="130" y="78" width="54" height="32" rx="11" fill="currentColor" opacity=".09" />
+            <circle cx="148" cy="94" r="6" fill="rgb(var(--gold-400))" opacity=".55" />
             </g>
-            <rect x="40" y="118" width="180" height="10" rx="3" fill="currentColor" opacity=".09" />
-            <rect x="30" y="128" width="200" height="8" rx="3" fill="rgb(var(--gold-400))" opacity=".3" />
+            {/* Koin: digambar utuh lalu disamarkan sekaligus supaya lapisannya tidak keruh */}
+            <g opacity=".48" transform="translate(-16 2.5)">
+              <path d="M195 125 v6 a22 6.5 0 0 0 44 0 v-6" fill="rgb(var(--gold-400))" stroke="white" strokeWidth="1.2" />
+              <ellipse cx="217" cy="125" rx="22" ry="6.5" fill="rgb(var(--gold-400))" />
+              <ellipse cx="217" cy="125" rx="22" ry="6.5" fill="white" opacity=".45" />
+              <path d="M193 116 v6 a22 6.5 0 0 0 44 0 v-6" fill="rgb(var(--gold-400))" stroke="white" strokeWidth="1.2" />
+              <ellipse cx="215" cy="116" rx="22" ry="6.5" fill="rgb(var(--gold-400))" />
+              <ellipse cx="215" cy="116" rx="22" ry="6.5" fill="white" opacity=".45" />
+              <path d="M196 107 v6 a22 6.5 0 0 0 44 0 v-6" fill="rgb(var(--gold-400))" stroke="white" strokeWidth="1.2" />
+              <ellipse cx="218" cy="107" rx="22" ry="6.5" fill="rgb(var(--gold-400))" />
+              <ellipse cx="218" cy="107" rx="22" ry="6.5" fill="white" opacity=".45" />
+              <path d="M194 98 v6 a22 6.5 0 0 0 44 0 v-6" fill="rgb(var(--gold-400))" stroke="white" strokeWidth="1.2" />
+              <ellipse cx="216" cy="98" rx="22" ry="6.5" fill="rgb(var(--gold-400))" />
+              <ellipse cx="216" cy="98" rx="22" ry="6.5" fill="white" opacity=".45" />
+              <ellipse cx="216" cy="98" rx="13" ry="3.6" stroke="rgb(var(--gold-400))" strokeWidth="1.3" />
+              <circle cx="192.24" cy="124" r="14" fill="rgb(var(--gold-400))" />
+              <circle cx="190" cy="124" r="14" fill="rgb(var(--gold-400))" stroke="white" strokeWidth="1.2" />
+              <circle cx="190" cy="124" r="13" fill="white" opacity=".45" />
+              <circle cx="190" cy="124" r="8.7" stroke="rgb(var(--gold-400))" strokeWidth="1.8" />
+            </g>
+            {/* Kilau */}
+            <path d="M203 36 Q203 51 218 51 Q203 51 203 66 Q203 51 188 51 Q203 51 203 36 Z" fill="rgb(var(--gold-400))" opacity=".55" />
+            <path d="M229 63 Q229 71 237 71 Q229 71 229 79 Q229 71 221 71 Q229 71 229 63 Z" fill="rgb(var(--gold-400))" opacity=".42" />
+            <path d="M184 28 Q184 34 190 34 Q184 34 184 40 Q184 34 178 34 Q184 34 184 28 Z" fill="rgb(var(--gold-400))" opacity=".32" />
           </svg>
           <p className="relative text-[11px] font-semibold uppercase tracking-widest text-slate-400">{today}</p>
           <h1 className="relative mt-2 tracking-tight">
