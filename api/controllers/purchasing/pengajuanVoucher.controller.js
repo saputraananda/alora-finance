@@ -134,6 +134,8 @@ export async function createVoucher(req, res) {
   const vendorId = Number(b.vendor_id) > 0 ? Number(b.vendor_id) : null;
   const bankId = Number(b.bank_account_id);
   if (!vendorName) return res.status(400).json({ success: false, message: 'Pembayaran ke (vendor) wajib diisi.' });
+  const itemName = clean(b.item_name, 200);
+  if (!itemName) return res.status(400).json({ success: false, message: 'Nama item wajib diisi.' });
   if (!Number.isInteger(bankId) || bankId <= 0) return res.status(400).json({ success: false, message: 'Bank / akun kas wajib dipilih.' });
   if (!isDate(b.pay_date)) return res.status(400).json({ success: false, message: 'Tanggal bayar wajib diisi.' });
   // Satu pembayaran = satu baris faktur (No. Faktur = nomor otomatis alfi)
@@ -160,8 +162,8 @@ export async function createVoucher(req, res) {
         [no, vendorId, vendorName, bankId, b.pay_date, fx(amount), clean(b.note, 255) || null, actor]
       );
       await conn.query(
-        `INSERT INTO tr_purchase_voucher_line (voucher_id, invoice_no, item_name, invoice_date, total, outstanding, discount, pay_amount) VALUES (?, ?, NULL, ?, ?, 0, 0, ?)`,
-        [h.insertId, no, b.pay_date, fx(amount), fx(amount)]
+        `INSERT INTO tr_purchase_voucher_line (voucher_id, invoice_no, item_name, invoice_date, total, outstanding, discount, pay_amount) VALUES (?, ?, ?, ?, ?, 0, 0, ?)`,
+        [h.insertId, no, itemName, b.pay_date, fx(amount), fx(amount)]
       );
       const entryNo = `JU-${no}`;
       const [j] = await conn.query(

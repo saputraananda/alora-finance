@@ -16,30 +16,40 @@ const today = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0
 
 const n = (v) => Number(v) || 0;
 
-// Form Faktur Pembelian: 4 isian — Pembayaran ke (vendor), Bank (akun bank), Nilai pembayaran, Tanggal bayar.
+// Form Faktur Pembelian: Pembayaran ke (vendor), Nama item, Bank (akun bank), Nilai pembayaran, Tanggal bayar.
 function FakturForm({ onClose, onDone }) {
   const [vendor, setVendor] = useState({ vendor_id: null, vendor_name: "" });
   const [accounts, setAccounts] = useState([]);
+  const [item, setItem] = useState("");
   const [bank, setBank] = useState("");
   const [payDate, setPayDate] = useState(today());
   const [amount, setAmount] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [credit, setCredit] = useState([]);
 
   useEffect(() => {
+    api("/finance-ho/purchasing/credit?paid=unpaid").then((r) => setCredit(r.data || [])).catch(() => {});
     api("/finance-ho/accounts/select?headers=1").then((r) => setAccounts((r.data || []).filter((a) => /^1-13\d\d$/.test(a.code) && !Number(a.is_header)))).catch((e) => setError(e.message));
   }, []);
+
+  // Vendor ini masih punya hutang pengajuan kredit? Bayarnya lewat Proses Pelunasan, bukan di sini.
+  const name = vendor.vendor_name.trim().toLowerCase();
+  const debts = name
+    ? credit.filter((r) => (vendor.vendor_id && Number(r.vendor_id) === Number(vendor.vendor_id)) || String(r.vendor || "").trim().toLowerCase() === name)
+    : [];
 
   const submit = async () => {
     setError("");
     if (!vendor.vendor_name.trim()) return setError("Pembayaran ke (vendor) wajib diisi.");
+    if (!item.trim()) return setError("Nama item wajib diisi.");
     if (!bank) return setError("Bank wajib dipilih.");
     if (!n(amount)) return setError("Nilai pembayaran wajib diisi.");
     setBusy(true);
     try {
       onDone(await api("/finance-ho/purchasing/vouchers", {
         method: "POST",
-        body: JSON.stringify({ ...vendor, bank_account_id: Number(bank), pay_date: payDate, amount: n(amount) }),
+        body: JSON.stringify({ ...vendor, item_name: item.trim(), bank_account_id: Number(bank), pay_date: payDate, amount: n(amount) }),
       }));
     } catch (e) {
       setError(e.message);
@@ -61,6 +71,16 @@ function FakturForm({ onClose, onDone }) {
         </div>
         <div className="space-y-4 overflow-auto p-5">
           <div><p className={lbl}>Pembayaran ke *</p><div className="mt-1"><VendorField value={vendor} onChange={setVendor} /></div></div>
+          {debts.length > 0 && (
+            <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+              <p className="font-bold">Vendor ini masih punya hutang dari pengajuan kredit.</p>
+              <ul className="mt-1 space-y-0.5">
+                {debts.map((r) => <li key={r.pr_id} className="flex justify-between gap-3"><span className="min-w-0 truncate">{r.pr_code} · {r.nama_barang}</span><span className="shrink-0 font-semibold tabular-nums">Rp {rp(r.sisa)}</span></li>)}
+              </ul>
+              <p className="mt-1.5">Kalau yang dibayar tagihan ini, pakai <b>Proses Pelunasan</b> di tab Pembayaran Vendor supaya tidak terbayar dua kali.</p>
+            </div>
+          )}
+          <label className={cn("block", lbl)}>Nama item *<input type="text" maxLength={200} value={item} onChange={(e) => setItem(e.target.value)} className={cn(inputCls, "mt-1")} placeholder="Mis. Hanger kawat 500 pcs" /></label>
           <div><p className={lbl}>Bank *</p><div className="mt-1"><AccountSelect accounts={accounts} value={bank} onChange={setBank} placeholder="— Pilih akun bank —" ariaLabel="Bank" /></div></div>
           <label className={cn("block", lbl)}>Nilai pembayaran *<input type="number" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} className={cn(inputCls, "mt-1")} placeholder="0" /></label>
           <label className={cn("block", lbl)}>Tanggal bayar *<input type="date" value={payDate} onChange={(e) => e.target.value && setPayDate(e.target.value)} className={cn(inputCls, "mt-1")} /></label>
@@ -219,8 +239,8 @@ export default function Faktur() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-slate-100 bg-slate-50"><tr>
-                  {["No. Faktur", "Tgl Faktur", "Total Faktur", "Terutang", "Bayar", "Diskon", "Pembayaran"].map((h, i) => (
-                    <th key={h} className={cn(thCls, i === 0 ? "text-left" : "text-center")}>{h}</th>
+                  {["No. Faktur", "Nama Item", "Tgl Faktur", "Total Faktur", "Terutang", "Bayar", "Diskon", "Pembayaran"].map((h, i) => (
+                    <th key={h} className={cn(thCls, i <= 1 ? "text-left" : "text-center")}>{h}</th>
                   ))}
                 </tr></thead>
                 <tbody className="divide-y divide-slate-100">
@@ -228,8 +248,9 @@ export default function Faktur() {
                     <tr key={r.id} onClick={() => setSuratId(r.voucher_id)} className="cursor-pointer hover:bg-slate-50/70">
                       <td className="px-3 py-2.5">
                         <p className="font-semibold text-slate-700">{r.invoice_no}</p>
-                        <p className="max-w-[320px] truncate text-[10px] text-slate-400">{r.item_name || "-"} · {r.vendor_name} · {r.voucher_no}</p>
+                        <p className="max-w-[240px] truncate text-[10px] text-slate-400">{r.vendor_name}</p>
                       </td>
+                      <td className="max-w-[260px] truncate px-3 py-2.5 text-slate-700" title={r.item_name || ""}>{r.item_name || "-"}</td>
                       <td className="whitespace-nowrap px-3 py-2.5 text-center tabular-nums text-slate-500">{dmy(r.invoice_date)}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums">{rp(r.total)}</td>
                       <td className="px-3 py-2.5 text-right tabular-nums text-slate-400">{n(r.outstanding) ? rp(r.outstanding) : "-"}</td>

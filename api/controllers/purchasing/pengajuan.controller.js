@@ -44,7 +44,7 @@ export const FROM_SQL = `
 
 const SELECT_SQL = `
   SELECT pr.pr_id, pr.pr_code, pr.type, pr.status, pr.nama_barang, pr.qty, pr.tanggal_pengajuan,
-         pr.payment_method, pr.jatuh_tempo, pr.paid_at, pr.termin_value, pr.termin_unit,
+         pr.payment_method, pr.jatuh_tempo, pr.paid_at, pr.termin_value, pr.termin_unit, pr.vendor, pr.vendor_id,
          ${AMOUNT_SQL} AS amount,
          e.full_name AS pengaju_name, d.department_name,
          ${OUTLET_SQL} AS outlet_name,

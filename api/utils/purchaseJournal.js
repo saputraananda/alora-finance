@@ -216,3 +216,84 @@ export async function postPurchaseJournal(prId, actorId = null) {
     conn.release();
   }
 }
+
+// ── JURNAL CICILAN KREDIT ────────────────────────────────────────────────────
+//   Dr Akun utang (yang dikredit jurnal pengajuan)   Cr akun Bank yang dipilih
+// Jurnal pengajuan (utang) harus ada dulu; bila belum, dibuat sekarang. Bila sebagian pengajuan milik
+// perusahaan yang tidak dibukukan di alfi, cicilan dijurnal sebanding dengan utang yang tercatat.
+export async function postInstallmentJournal(prId, paymentId, bankAccountId, actorId = null) {
+  const [[done]] = await alfiPool.query(
+    `SELECT pj.journal_id, e.entry_no FROM tr_purchase_journal pj
+     LEFT JOIN tr_journal_entries e ON e.id = pj.journal_id
+     WHERE pj.pr_id = ? AND pj.event_type = 'CICILAN' AND pj.payment_id = ?`,
+    [prId, paymentId]
+  );
+  if (done) return { status: 'SUDAH', journal_id: done.journal_id, entry_no: done.entry_no, message: 'Sudah dijurnal.' };
+
+  const [[pay]] = await mainPool.query(
+    `SELECT p.nominal_bayar, DATE_FORMAT(p.paid_at, '%Y-%m-%d') AS paid_date,
+            pr.pr_code, pr.nama_barang, pr.payment_method, pr.nominal_bayar AS total
+     FROM tr_purchase_request_payment p
+     JOIN tr_purchase_request pr ON pr.pr_id = p.pr_id AND pr.is_deleted = 0
+     WHERE p.pr_id = ? AND p.payment_id = ?`,
+    [prId, paymentId]
+  );
+  if (!pay || pay.payment_method !== 'kredit') return { status: 'TIDAK_ADA', message: 'Pembayaran cicilan tidak ditemukan.' };
+
+  const base = await postPurchaseJournal(prId, actorId);
+  if (!['DIJURNAL', 'SUDAH'].includes(base.status)) {
+    return { status: base.status, message: `Jurnal utang pengajuan belum bisa dibuat: ${base.message}` };
+  }
+  const [debts] = await alfiPool.query(
+    `SELECT l.account_id, SUM(l.credit) AS amount
+     FROM tr_purchase_journal pj
+     JOIN tr_journal_lines l ON l.entry_id = pj.journal_id AND l.credit > 0
+     JOIN mst_coa c ON c.id = l.account_id AND c.code LIKE '2-%'
+     WHERE pj.pr_id = ? AND pj.event_type = 'BAYAR'
+     GROUP BY l.account_id ORDER BY amount DESC`,
+    [prId]
+  );
+  if (!debts.length) return { status: 'TANPA_UTANG', message: 'Jurnal pengajuan ini tidak mencatat utang, jadi cicilan tidak dijurnal.' };
+
+  const debtTotal = debts.reduce((s, d) => s + Number(d.amount), 0);
+  const ratio = Math.min(1, debtTotal / (Number(pay.total) || debtTotal));
+  const amount = Math.round(Number(pay.nominal_bayar) * ratio * 100) / 100;
+  if (!(amount > 0)) return { status: 'TANPA_NOMINAL', message: 'Nominal cicilan kosong.' };
+
+  const [[bank]] = await alfiPool.query(
+    `SELECT id FROM mst_coa WHERE id = ? AND code REGEXP '^1-13[0-9]{2}$' AND (is_active IS NULL OR is_active = 1) AND (is_header IS NULL OR is_header = 0)`,
+    [bankAccountId]
+  );
+  if (!bank) return { status: 'AKUN_BELUM_ADA', message: 'Pilih akun Bank yang valid.' };
+  const lock = await dayLockMessage(pay.paid_date, []);
+  if (lock) return { status: 'TERKUNCI', message: lock };
+
+  const entryNo = `JU-PGJ-${prId}-C${paymentId}`;
+  const conn = await alfiPool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [h] = await conn.query(
+      `INSERT INTO tr_journal_entries (entry_no, entry_date, description, status, total_amount, created_by, source_type, source_ref, outlet_id, approved_by, approved_at)
+       VALUES (?, ?, ?, 'POSTED', ?, ?, 'PENGAJUAN', ?, NULL, ?, NOW())`,
+      [entryNo, pay.paid_date, `Cicilan ${pay.pr_code} - ${pay.nama_barang}`.slice(0, 500), fx(amount), actorId, pay.pr_code, actorId]
+    );
+    const line = (n, acc, debit, credit, memo) => conn.query(
+      `INSERT INTO tr_journal_lines (entry_id, line_no, account_id, debit, credit, memo, outlet_id) VALUES (?, ?, ?, ?, ?, ?, NULL)`,
+      [h.insertId, n, acc, fx(debit), fx(credit), memo]
+    );
+    await line(1, debts[0].account_id, amount, 0, 'Bayar utang');
+    await line(2, bank.id, 0, amount, 'Pembayaran cicilan');
+    await conn.query(
+      `INSERT INTO tr_purchase_journal (pr_id, event_type, payment_id, journal_id, amount, created_by) VALUES (?, 'CICILAN', ?, ?, ?, ?)`,
+      [prId, paymentId, h.insertId, fx(amount), actorId]
+    );
+    await conn.commit();
+    return { status: 'DIJURNAL', journal_id: h.insertId, entry_no: entryNo, amount, message: `Jurnal ${entryNo} dibuat.` };
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    if (err.code === 'ER_DUP_ENTRY') return { status: 'SUDAH', message: 'Sudah dijurnal.' };
+    throw err;
+  } finally {
+    conn.release();
+  }
+}

@@ -14,6 +14,7 @@ import {
 } from '../../controllers/purchasing/pengajuan.controller.js';
 import { approveFinance, rejectFinance } from '../../controllers/purchasing/pengajuanActions.controller.js';
 import { payRequest, getPayAccounts, rejectPayment, journalRequest, addAttachments, getAttachmentFile } from '../../controllers/purchasing/pengajuanPayment.controller.js';
+import { getInstallments, addInstallment, journalInstallment } from '../../controllers/purchasing/pengajuanInstallment.controller.js';
 import { createRequest, getFormOptions } from '../../controllers/purchasing/pengajuanCreate.controller.js';
 import { listVendors, lookupPr, listVouchers, listVoucherLines, getVoucher, createVoucher, listReturns, createReturn } from '../../controllers/purchasing/pengajuanVoucher.controller.js';
 import { purchaseProofUpload, purchaseAttachmentUpload } from '../../utils/purchaseUpload.js';
@@ -47,6 +48,9 @@ router.post('/purchasing/requests/:id/reject', rejectFinance);
 router.post('/purchasing/requests/:id/pay', purchaseProofUpload, payRequest);
 router.post('/purchasing/requests/:id/reject-payment', rejectPayment);
 router.post('/purchasing/requests/:id/journal', journalRequest);
+router.get('/purchasing/requests/:id/installments', getInstallments);
+router.post('/purchasing/requests/:id/installments', purchaseProofUpload, addInstallment);
+router.post('/purchasing/requests/:id/installments/:paymentId/journal', journalInstallment);
 router.post('/purchasing/requests/:id/attachments', purchaseAttachmentUpload, addAttachments);
 
 // Faktur Pembelian & Retur Pembelian — hanya DB alfi (SuperApp dibaca saja)

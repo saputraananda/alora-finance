@@ -4,6 +4,7 @@ import { api } from "../../lib/api";
 import PageHeader, { FilterButton, RefreshButton, SearchBox } from "../../components/ui/PageHeader";
 import FinanceOnly from "./components/FinanceOnly";
 import RequestDetailModal from "./components/RequestDetailModal";
+import PelunasanModal from "./components/PelunasanModal";
 import VendorFilterModal, { defaultVendorFilter, sortVendor, vendorActiveCount, vendorPeriodLabel, vendorRange } from "./components/VendorFilterModal";
 import { cn, dmy, rp } from "./utils/format";
 
@@ -34,6 +35,8 @@ export default function Pembayaran() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [openId, setOpenId] = useState(null);
+  const [payId, setPayId] = useState(null);
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
     document.title = "Pembayaran Vendor | Alora Finance";
@@ -77,6 +80,14 @@ export default function Pembayaran() {
     <FinanceOnly>
       <div className="space-y-4 p-4 sm:p-6">
         {openId && <RequestDetailModal id={openId} onClose={() => setOpenId(null)} onChanged={load} />}
+        {payId && (
+          <PelunasanModal prId={payId} onClose={() => { setPayId(null); load(); }}
+            onDone={(r) => {
+              setPayId(null);
+              setNotice(`${r.message} ${r.journal?.message || ""}`.trim());
+              load();
+            }} />
+        )}
         {filterOpen && (
           <VendorFilterModal value={filter} departments={departments} companies={companies} onClose={() => setFilterOpen(false)} onApply={(f) => { setFilter(f); setFilterOpen(false); }} />
         )}
@@ -107,6 +118,10 @@ export default function Pembayaran() {
           </div>
         </div>
 
+        {notice && (
+          <p className="flex items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-semibold text-brand-700">{notice}
+            <button type="button" onClick={() => setNotice("")} className="text-brand-500 hover:text-brand-700">Tutup</button></p>
+        )}
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
 
         <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-lg shadow-slate-300/40">
@@ -149,7 +164,12 @@ export default function Pembayaran() {
                           <div><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Sisa</p><p className="font-bold tabular-nums text-rose-600">Rp {rp(r.sisa)}</p></div>
                         </div>
                         <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-brand-500" style={{ width: `${pct}%` }} /></div>
-                        <button type="button" onClick={(e) => { e.stopPropagation(); setOpenId(r.pr_id); }} className="mt-3 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-brand-400 hover:text-brand-700">Detail PR</button>
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          {!r.is_lunas && Number(r.status) === 6 && (
+                            <button type="button" onClick={(e) => { e.stopPropagation(); setPayId(r.pr_id); }} className="rounded-lg bg-brand-600 px-3 py-1.5 text-xs font-bold text-white shadow-sm hover:bg-brand-700">Proses Pelunasan</button>
+                          )}
+                          <button type="button" onClick={(e) => { e.stopPropagation(); setOpenId(r.pr_id); }} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-brand-400 hover:text-brand-700">Detail PR</button>
+                        </div>
                       </div>
                     </div>
                   </div>
