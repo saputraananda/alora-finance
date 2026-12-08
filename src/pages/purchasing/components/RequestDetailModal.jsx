@@ -5,7 +5,9 @@ import { settingsPath } from "../../settings/sections";
 import ConfirmModal from "../../../components/ui/ConfirmModal";
 import PayModal from "./PayModal";
 import AttachmentPreview from "./AttachmentPreview";
-import { HiOutlineXMark } from "react-icons/hi2";
+import DocumentModal from "./DocumentModal";
+import { DOCUMENTS, documentsFor } from "../utils/dokumen";
+import { HiOutlineDocumentText, HiOutlineXMark } from "react-icons/hi2";
 import { api } from "../../../lib/api";
 import { TYPE_LABEL, getStatusDisplay, cn, dmy, dmyTime, rp } from "../utils/format";
 
@@ -32,6 +34,7 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
   const [paying, setPaying] = useState(false);
+  const [docKind, setDocKind] = useState(null);
   const [notice, setNotice] = useState("");
 
   const reload = () => api(`/finance-ho/purchasing/requests/${id}`).then(setD).catch(() => {});
@@ -217,6 +220,19 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
                 </div>
               )}
 
+              {documentsFor(pr).length > 0 && (
+                <div>
+                  <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Dokumen</p>
+                  <div className="flex flex-wrap gap-2">
+                    {documentsFor(pr).map((k) => (
+                      <button key={k} type="button" onClick={() => setDocKind(k)} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-600 transition hover:border-brand-400 hover:text-brand-700">
+                        <HiOutlineDocumentText className="h-4 w-4" /> {DOCUMENTS[k].label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Lampiran ({d.attachments.length})</p>
                 {d.attachments.length === 0 ? (
@@ -293,6 +309,8 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
           </div>
         )}
       </div>
+
+      {docKind && <DocumentModal prId={id} kind={docKind} onClose={() => setDocKind(null)} />}
 
       {paying && pr && (
         <PayModal

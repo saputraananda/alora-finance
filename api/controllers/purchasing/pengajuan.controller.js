@@ -287,6 +287,52 @@ export async function getRequest(req, res) {
   }
 }
 
+// GET /purchasing/requests/:id/document — data cetak PR / PO / Form Reimbursement (sama dengan getPOData SuperApp)
+export async function getDocumentData(req, res) {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return res.status(400).json({ success: false, message: 'ID tidak valid.' });
+
+    const [pr] = await q(
+      `SELECT pr.*,
+              e.full_name AS pengaju_name, e.employee_code, e.job_level_id AS pengaju_job_level,
+              d.department_name, s.satuan_name, bnk.bank_name,
+              COALESCE((SELECT GROUP_CONCAT(DISTINCT mc.company_name ORDER BY mc.company_name SEPARATOR ', ')
+                        FROM tr_purchase_request_scope prs JOIN mst_company mc ON mc.company_id = prs.company_id
+                        WHERE prs.pr_id = pr.pr_id), c.company_name) AS company_name,
+              c.address AS company_address,
+              ${OUTLET_SQL} AS outlet_name, o.address AS outlet_address,
+              spv.full_name AS spv_name, bod.full_name AS bod_name, ga.full_name AS ga_name,
+              fin.full_name AS finance_spv_name, dir.full_name AS director_name, paid.full_name AS finance_staff_name,
+              v.alamat AS vendor_alamat, v.no_telepon_1 AS vendor_telepon
+       FROM tr_purchase_request pr
+       LEFT JOIN mst_employee   e    ON e.employee_id   = pr.employee_id
+       LEFT JOIN mst_department d    ON d.department_id = pr.department_id
+       LEFT JOIN mst_satuan     s    ON s.satuan_id     = pr.satuan_id
+       LEFT JOIN mst_company    c    ON c.company_id    = pr.company_id
+       LEFT JOIN ${mstOutlet()} o    ON o.id            = pr.outlet_id
+       LEFT JOIN mst_bank       bnk  ON bnk.bank_id     = pr.bank_id
+       LEFT JOIN mst_employee   spv  ON spv.employee_id = pr.approved_spv_by
+       LEFT JOIN mst_employee   bod  ON bod.employee_id = pr.approved_bod_by
+       LEFT JOIN mst_employee   ga   ON ga.employee_id  = pr.approved_ga_by
+       LEFT JOIN mst_employee   fin  ON fin.employee_id = pr.approved_finance_by
+       LEFT JOIN mst_employee   dir  ON dir.employee_id = 2
+       LEFT JOIN mst_employee   paid ON paid.employee_id = pr.paid_by
+       LEFT JOIN mst_vendor     v    ON v.id            = pr.vendor_id
+       WHERE pr.pr_id = ? AND pr.is_deleted = 0`,
+      [id]
+    );
+    if (!pr) return res.status(404).json({ success: false, message: 'Pengajuan tidak ditemukan.' });
+    if (Number(pr.status) < 2 || Number(pr.status) === 9) {
+      return res.status(400).json({ success: false, message: 'Dokumen belum tersedia pada status ini.' });
+    }
+    res.json({ success: true, data: pr });
+  } catch (err) {
+    console.error('[purchasing.document]', err);
+    res.status(500).json({ success: false, message: 'Gagal memuat data dokumen.' });
+  }
+}
+
 // GET /purchasing/classifications — klasifikasi (SuperApp) + akun yang sudah dipetakan (alfi)
 export async function listClassifications(req, res) {
   try {

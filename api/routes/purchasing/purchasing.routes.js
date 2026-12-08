@@ -6,7 +6,7 @@ import {
   getSummary,
   listRequests,
   listCredit,
-  getRequest,
+  getRequest, getDocumentData,
   listClassifications,
   listCompanies,
   listDepartments,
@@ -33,6 +33,7 @@ router.get('/purchasing/form-options', getFormOptions);
 router.get('/purchasing/requests', listRequests);
 router.post('/purchasing/requests', purchaseAttachmentUpload, createRequest);
 router.get('/purchasing/requests/:id', getRequest);
+router.get('/purchasing/requests/:id/document', getDocumentData);
 router.get('/purchasing/requests/:id/attachments/:attachmentId/file', getAttachmentFile);
 router.get('/purchasing/credit', listCredit);
 router.get('/purchasing/classifications', listClassifications);
