@@ -3,14 +3,17 @@ import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { cutoffRange, currentCutoffMonth } from "../dashboard/dashboard.controller.js";
 
 // ════════════════════════════════════════════════════════════════════════════
-// CUSTOMER > RIWAYAT DEPOSIT (deposit transaksi reguler — BUKAN deposit paket member)
-// Deposit reguler = baris tr_customer_deposit tanpa membership_id; top-up paket member (membership_id terisi) tidak ikut.
+// CUSTOMER > RIWAYAT DEPOSIT — dua tab, dibedakan oleh "dompet" tr_customer_deposit.wallet:
+//   • Member     (wallet 'Member')  : uang yang dibayar pelanggan, belum dipakai. Termasuk top-up migrasi
+//                                     Smartlink yang tidak terhubung ke tr_membership (jangan pakai membership_id).
+//   • Non-member (wallet lainnya)   : Kompensasi, Partnership, KOL (disetujui lewat tr_deposit_request) dan Deposit (mis. refund jadi saldo).
+//   mst_customer.deposit_balance = gabungan kedua dompet.
 // "Saldo deposit di POS selalu sama dengan akun" — Konsep hal. 10:
 //   saldo semua member di POS  =  saldo akun Deposit Member (kewajiban) di jurnal.
 // Catatan sumber data POS:
 //   • Saldo member           : mst_customer.deposit_balance (saldo SAAT INI).
 //   • Top-up                 : tr_customer_deposit (type Topup; selisih balance_after−balance_before−amount = bonus).
-//   • Pemakaian saldo        : pembayaran bermetode "Potong Saldo Member" (tidak tercatat di tr_customer_deposit).
+//   • Pemakaian saldo member : pembayaran bermetode "Potong Saldo ..." selain dompet non-member (tidak semua tercatat di tr_customer_deposit).
 // ════════════════════════════════════════════════════════════════════════════
 
 const todayWib = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Jakarta" }).format(new Date());
@@ -19,6 +22,18 @@ const addMonths = (d, n) => {
   x.setUTCMonth(x.getUTCMonth() + n);
   return x.toISOString().slice(0, 10);
 };
+
+// Metode bayar yang memakai dompet non-member, mis. "Potong Saldo Kompensasi"
+const NON_MEMBER_METHOD = "Saldo (Deposit|Kompensasi|Partnership|KOL)";
+
+// Sisa saldo dompet non-member per customer (diberikan − terpakai)
+async function nonMemberBalances() {
+  const [rows] = await myWaschenPool.query(
+    `SELECT customer_id, SUM(CASE WHEN type = 'Payment_Debit' THEN -ABS(amount) ELSE amount END) AS bal
+     FROM tr_customer_deposit WHERE wallet <> 'Member' GROUP BY customer_id`
+  );
+  return new Map(rows.map((r) => [Number(r.customer_id), Number(r.bal) || 0]));
+}
 
 async function accountBalance(asOf) {
   const [m] = await pool.query(`SELECT m.account_id, a.code, a.name FROM mst_account_map m JOIN mst_coa a ON a.id = m.account_id WHERE m.role = 'DEPOSIT_MEMBER'`);
@@ -55,22 +70,23 @@ export async function getDepositOverview(req, res) {
       `SELECT c.id, c.name, c.phone, c.preferred_outlet_id, c.deposit_balance,
               DATE_FORMAT(c.last_transaction_at, '%Y-%m-%d') AS last_tx
        FROM mst_customer c
-       WHERE c.id IN (SELECT DISTINCT customer_id FROM tr_customer_deposit WHERE membership_id IS NULL)`
+       WHERE c.id IN (SELECT DISTINCT customer_id FROM tr_customer_deposit WHERE wallet = 'Member')`
     );
+    const nonMember = await nonMemberBalances();
     const [topups] = await myWaschenPool.query(
       `SELECT customer_id, SUM(amount) AS amt, SUM(balance_after - balance_before - amount) AS bonus
        FROM tr_customer_deposit
-       WHERE type = 'Topup' AND membership_id IS NULL AND created_at >= ? AND created_at < DATE_ADD(?, INTERVAL 1 DAY)
+       WHERE type = 'Topup' AND wallet = 'Member' AND created_at >= ? AND created_at < DATE_ADD(?, INTERVAL 1 DAY)
        GROUP BY customer_id`,
       [start, end]
     );
     const [used] = await myWaschenPool.query(
       `SELECT t.customer_id, SUM(l.amount) AS amt
        FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
-       WHERE l.payment_method LIKE 'Potong Saldo%' AND t.is_delete_requested = 0
+       WHERE l.payment_method LIKE 'Potong Saldo%' AND l.payment_method NOT REGEXP ? AND t.is_delete_requested = 0
          AND l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY)
        GROUP BY t.customer_id`,
-      [start, end]
+      [NON_MEMBER_METHOD, start, end]
     );
     const topBy = new Map(topups.map((r) => [Number(r.customer_id), r]));
     const usedBy = new Map(used.map((r) => [Number(r.customer_id), Number(r.amt)]));
@@ -79,7 +95,7 @@ export async function getDepositOverview(req, res) {
 
     const all = members
       .map((m) => {
-        const balance = toFixed2(m.deposit_balance);
+        const balance = toFixed2(Number(m.deposit_balance) - (nonMember.get(Number(m.id)) || 0));
         const dormant = balance > 0 && (!m.last_tx || m.last_tx < dormantBefore);
         const t = topBy.get(Number(m.id));
         return {
@@ -138,43 +154,125 @@ export async function getDepositOverview(req, res) {
   }
 }
 
-// ── GET /customers/deposit/:id — riwayat deposit reguler satu customer (Masuk = top-up, Keluar = dipakai bayar nota) ──
+// ── GET /customers/deposit/non-member — saldo tanpa membership (Deposit, Kompensasi, Partnership, KOL) ──
+export async function getNonMemberDeposits(req, res) {
+  try {
+    const outletId = req.query.outlet ? Number(req.query.outlet) : null;
+    const search = String(req.query.search || "").trim().toLowerCase();
+    const [wallets] = await myWaschenPool.query(
+      `SELECT d.customer_id, d.wallet, c.name, c.phone, c.preferred_outlet_id,
+              SUM(CASE WHEN d.type <> 'Payment_Debit' THEN d.amount ELSE 0 END) AS given,
+              SUM(CASE WHEN d.type = 'Payment_Debit' THEN ABS(d.amount) ELSE 0 END) AS used,
+              MAX(CASE WHEN d.type <> 'Payment_Debit' THEN d.outlet_id END) AS outlet_id
+       FROM tr_customer_deposit d JOIN mst_customer c ON c.id = d.customer_id
+       WHERE d.wallet <> 'Member'
+       GROUP BY d.customer_id, d.wallet, c.name, c.phone, c.preferred_outlet_id`
+    );
+    const [requests] = await myWaschenPool.query(
+      `SELECT r.customer_id, d.wallet, r.reason, r.reviewed_by_name, DATE_FORMAT(r.reviewed_at, '%Y-%m-%d') AS reviewed_date
+       FROM tr_deposit_request r JOIN tr_customer_deposit d ON d.id = r.deposit_id
+       WHERE r.status = 'Disetujui' AND d.wallet <> 'Member'
+       ORDER BY r.reviewed_at DESC, r.id DESC`
+    );
+    const outlets = await getOutlets();
+    const nameOf = new Map(outlets.map((o) => [o.id, o.name]));
+    const rows = wallets
+      .map((w) => {
+        const reqs = requests.filter((r) => Number(r.customer_id) === Number(w.customer_id) && r.wallet === w.wallet);
+        const oid = Number(w.outlet_id || w.preferred_outlet_id) || null;
+        return {
+          id: Number(w.customer_id),
+          name: w.name,
+          phone: w.phone,
+          category: w.wallet,
+          reason: [...new Set(reqs.map((r) => r.reason).filter(Boolean))].join("; "),
+          approved_by: reqs[0]?.reviewed_by_name || null,
+          approved_date: reqs[0]?.reviewed_date || null,
+          outlet_id: oid,
+          outlet_name: oid ? nameOf.get(oid) || `Outlet #${oid}` : "-",
+          given: toFixed2(w.given),
+          used: toFixed2(w.used),
+          balance: toFixed2(Number(w.given) - Number(w.used)),
+        };
+      })
+      .filter((r) => (!outletId || r.outlet_id === outletId) && (!search || `${r.name} ${r.phone || ""} ${r.category} ${r.reason}`.toLowerCase().includes(search)))
+      .sort((x, y) => y.balance - x.balance);
+    const sum = (key) => toFixed2(rows.reduce((t, r) => t + r[key], 0));
+    return res.json({
+      rows,
+      kpis: { given: sum("given"), used: sum("used"), balance: sum("balance"), customers: new Set(rows.map((r) => r.id)).size },
+      outlets: outlets.map((o) => ({ id: o.id, name: o.name })),
+    });
+  } catch (err) {
+    console.error("[getNonMemberDeposits]", err);
+    return res.status(500).json({ message: "Gagal memuat deposit non-member" });
+  }
+}
+
+// ── GET /customers/deposit/:id?wallet=non-member — riwayat saldo satu customer (Masuk / Keluar) ──
 export async function getMemberMutations(req, res) {
   try {
     const id = Number(req.params.id);
+    const nonMemberOnly = req.query.wallet === "non-member";
     const outlets = await getOutlets();
     const nameOf = new Map(outlets.map((o) => [o.id, o.name]));
-    const [topups] = await myWaschenPool.query(
-      `SELECT id, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i') AS at, outlet_id, amount, (balance_after - balance_before - amount) AS bonus,
-              balance_after, payment_method, payment_proof_url, notes
-       FROM tr_customer_deposit WHERE customer_id = ? AND type = 'Topup' AND membership_id IS NULL ORDER BY created_at DESC LIMIT 200`,
-      [id]
-    );
-    const [usage] = await myWaschenPool.query(
-      `SELECT l.id, DATE_FORMAT(l.created_at, '%Y-%m-%d %H:%i') AS at, t.outlet_id, l.amount, l.payment_method, l.payment_proof_url,
-              t.id AS transaction_id, t.order_no
-       FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
-       WHERE t.customer_id = ? AND l.payment_method LIKE 'Potong Saldo%' AND t.is_delete_requested = 0
-       ORDER BY l.created_at DESC LIMIT 200`,
-      [id]
-    );
-    const [c] = await myWaschenPool.query(`SELECT name, phone, deposit_balance FROM mst_customer WHERE id = ?`, [id]);
     const base = String(process.env.POS_ASSET_BASE_URL || "").replace(/\/+$/, "");
     const proof = (u) => (!u ? null : /^https?:\/\//i.test(u) ? u : base ? `${base}${u.startsWith("/") ? "" : "/"}${u}` : null);
-    const rows = [
-      ...topups.map((r) => ({
-        key: `t${r.id}`, at: r.at, tipe: "Masuk", kategori: r.bonus > 0 ? "Top-up + bonus" : "Top-up deposit", sumber: r.payment_method || "-",
-        keterangan: r.notes || "-", nominal: toFixed2(r.amount), proof: proof(r.payment_proof_url), has_proof: Boolean(r.payment_proof_url),
-        outlet_name: nameOf.get(Number(r.outlet_id)) || "-", transaction_id: null, order_no: null,
-      })),
-      ...usage.map((r) => ({
-        key: `u${r.id}`, at: r.at, tipe: "Keluar", kategori: "Pakai saldo", sumber: r.payment_method || "-",
-        keterangan: `Nota ${r.order_no}`, nominal: -toFixed2(r.amount), proof: proof(r.payment_proof_url), has_proof: Boolean(r.payment_proof_url),
-        outlet_name: nameOf.get(Number(r.outlet_id)) || "-", transaction_id: Number(r.transaction_id), order_no: r.order_no,
-      })),
-    ].sort((a, b) => (a.at < b.at ? 1 : -1));
-    return res.json({ member: { id, name: c[0]?.name || "-", phone: c[0]?.phone || null, balance: toFixed2(c[0]?.deposit_balance || 0) }, rows });
+    const row = (key, r, extra) => ({
+      key, at: r.at, sumber: r.payment_method || "-", proof: proof(r.payment_proof_url), has_proof: Boolean(r.payment_proof_url),
+      outlet_name: nameOf.get(Number(r.outlet_id)) || "-", transaction_id: null, order_no: null, ...extra,
+    });
+
+    let rows;
+    if (nonMemberOnly) {
+      const [list] = await myWaschenPool.query(
+        `SELECT d.id, DATE_FORMAT(d.created_at, '%Y-%m-%d %H:%i') AS at, d.outlet_id, d.type, d.wallet, d.amount,
+                d.payment_method, d.payment_proof_url, d.notes, t.id AS transaction_id, t.order_no
+         FROM tr_customer_deposit d LEFT JOIN tr_transaction t ON t.id = d.order_id
+         WHERE d.customer_id = ? AND d.wallet <> 'Member' ORDER BY d.created_at DESC, d.id DESC LIMIT 200`,
+        [id]
+      );
+      rows = list.map((r) => {
+        const out = r.type === "Payment_Debit";
+        return row(`d${r.id}`, r, {
+          tipe: out ? "Keluar" : "Masuk", kategori: r.wallet,
+          keterangan: out && r.order_no ? `Nota ${r.order_no}` : r.notes || "-",
+          nominal: out ? -toFixed2(Math.abs(r.amount)) : toFixed2(r.amount),
+          transaction_id: r.transaction_id ? Number(r.transaction_id) : null, order_no: r.order_no,
+        });
+      });
+    } else {
+      const [topups] = await myWaschenPool.query(
+        `SELECT id, type, DATE_FORMAT(created_at, '%Y-%m-%d %H:%i') AS at, outlet_id, amount, (balance_after - balance_before - amount) AS bonus,
+                payment_method, payment_proof_url, notes
+         FROM tr_customer_deposit WHERE customer_id = ? AND type <> 'Payment_Debit' AND wallet = 'Member' AND amount > 0 ORDER BY created_at DESC LIMIT 200`,
+        [id]
+      );
+      const [usage] = await myWaschenPool.query(
+        `SELECT l.id, DATE_FORMAT(l.created_at, '%Y-%m-%d %H:%i') AS at, t.outlet_id, l.amount, l.payment_method, l.payment_proof_url,
+                t.id AS transaction_id, t.order_no
+         FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
+         WHERE t.customer_id = ? AND l.payment_method LIKE 'Potong Saldo%' AND l.payment_method NOT REGEXP ? AND t.is_delete_requested = 0
+         ORDER BY l.created_at DESC LIMIT 200`,
+        [id, NON_MEMBER_METHOD]
+      );
+      rows = [
+        ...topups.map((r) => row(`t${r.id}`, r, {
+          tipe: "Masuk", kategori: r.type === "Refund" ? "Refund jadi saldo" : r.type === "Bonus" ? "Bonus" : r.bonus > 0 ? "Top-up + bonus" : "Top-up deposit", keterangan: r.notes || "-", nominal: toFixed2(r.amount),
+        })),
+        ...usage.map((r) => row(`u${r.id}`, r, {
+          tipe: "Keluar", kategori: "Pakai saldo", keterangan: `Nota ${r.order_no}`, nominal: -toFixed2(r.amount),
+          transaction_id: Number(r.transaction_id), order_no: r.order_no,
+        })),
+      ].sort((x, y) => (x.at < y.at ? 1 : -1));
+    }
+
+    const [c] = await myWaschenPool.query(`SELECT name, phone, deposit_balance FROM mst_customer WHERE id = ?`, [id]);
+    const other = (await nonMemberBalances()).get(id) || 0;
+    const balance = nonMemberOnly ? other : Number(c[0]?.deposit_balance || 0) - other;
+    return res.json({ member: { id, name: c[0]?.name || "-", phone: c[0]?.phone || null, balance: toFixed2(balance) }, rows });
   } catch (err) {
-    return res.status(500).json({ message: "Gagal memuat riwayat deposit", error: err.message });
+    console.error("[getMemberMutations]", err);
+    return res.status(500).json({ message: "Gagal memuat riwayat deposit" });
   }
 }

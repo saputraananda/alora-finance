@@ -6,7 +6,8 @@ import {
 } from "react-icons/hi2";
 import { api } from "../../lib/api";
 import DepositHistoryDialog from "./DepositHistoryDialog";
-import PageHeader, { FieldDateRange, FieldSelect, RefreshButton, SearchBox } from "../../components/ui/PageHeader";
+import DepositNonMember from "./DepositNonMember";
+import PageHeader, { FieldDateRange, FieldSelect, RefreshButton, SearchBox, SegmentedTabs } from "../../components/ui/PageHeader";
 import { currentCutoffKey, cutoffRangeForKey } from "../../lib/cutoff";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
@@ -24,7 +25,19 @@ function Kpi({ label, value, hint, tone }) {
   );
 }
 
+const TABS = [{ id: "non-member", label: "Non-Member" }, { id: "member", label: "Member" }];
+
+// Riwayat Deposit: tab Non-Member (saldo yang diberikan) dan Member (uang pelanggan yang belum dipakai).
 export default function DepositMember() {
+  const [tab, setTab] = useState("non-member");
+  useEffect(() => {
+    document.title = "Riwayat Deposit | Alora Finance";
+  }, []);
+  const subnav = <SegmentedTabs tabs={TABS} value={tab} onChange={setTab} label="Jenis deposit" />;
+  return tab === "member" ? <MemberTab subnav={subnav} /> : <DepositNonMember subnav={subnav} />;
+}
+
+function MemberTab({ subnav }) {
   // Periode bawaan = periode cutoff berjalan (26 bulan lalu – 25 bulan ini)
   const [range, setRange] = useState(() => cutoffRangeForKey(currentCutoffKey()));
   const [outlet, setOutlet] = useState("");
@@ -37,9 +50,6 @@ export default function DepositMember() {
   const [error, setError] = useState("");
   const [memberId, setMemberId] = useState(null);
 
-  useEffect(() => {
-    document.title = "Riwayat Deposit | Alora Finance";
-  }, []);
   useEffect(() => {
     const t = setTimeout(() => {
       setQ(search);
@@ -74,7 +84,7 @@ export default function DepositMember() {
     <div className="space-y-5 p-4 sm:p-6">
       {memberId && <DepositHistoryDialog id={memberId} onClose={() => setMemberId(null)} />}
 
-      <PageHeader crumb="Pelanggan" icon={HiOutlineUsers} tone="bg-rose-50 text-rose-700" title="Riwayat Deposit" subtitle="Deposit untuk transaksi reguler. Deposit paket member tidak termasuk." search={<SearchBox value={search} onChange={setSearch} placeholder="Cari nama atau telepon customer" />}>
+      <PageHeader crumb="Pelanggan" icon={HiOutlineUsers} tone="bg-rose-50 text-rose-700" title="Riwayat Deposit" subtitle="Saldo member: uang yang sudah dibayar pelanggan dan belum dipakai." subnav={subnav} search={<SearchBox value={search} onChange={setSearch} placeholder="Cari nama atau telepon customer" />}>
         <FieldSelect label="Cabang" value={outlet} onChange={(v) => { setOutlet(v); setPage(1); }}>
           <option value="">Semua</option>
           {(data?.outlets || []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
@@ -91,7 +101,7 @@ export default function DepositMember() {
 
       {k && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Kpi label="Total deposit" value={`Rp ${rp(k.topup_period)}`} hint={`Top-up periode ini · saldo tersisa Rp ${rp(k.pos_balance)}`} />
+          <Kpi label="Total deposit" value={`Rp ${rp(k.topup_period)}`} hint={`Top-up periode ini · saldo mengendap Rp ${rp(k.pos_balance)} · di pembukuan Rp ${rp(k.account_balance)}`} />
           <Kpi label="Total customer" value={rp(k.total_customers)} hint={`yang pernah deposit · ${rp(k.customers_period)} aktif di periode ini`} />
         </div>
       )}

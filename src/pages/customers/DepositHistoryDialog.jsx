@@ -9,9 +9,9 @@ const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).f
 const dmy = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)} ${d.slice(11, 16)}` : "-");
 const th = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400";
 
-// Riwayat deposit reguler satu customer. Klik baris "Keluar" (pakai saldo) → rincian nota + foto bukti;
+// Riwayat deposit satu customer (dompet member, atau non-member bila nonMember). Klik baris "Keluar" (pakai saldo) → rincian nota + foto bukti;
 // klik baris "Masuk" (top-up) → foto bukti top-up bila ada.
-export default function DepositHistoryDialog({ id, onClose }) {
+export default function DepositHistoryDialog({ id, nonMember = false, onClose }) {
   const [d, setD] = useState(null);
   const [q, setQ] = useState("");
   const [tipe, setTipe] = useState("");
@@ -19,8 +19,8 @@ export default function DepositHistoryDialog({ id, onClose }) {
   const [photo, setPhoto] = useState(null);
 
   useEffect(() => {
-    api(`/finance-ho/customers/deposit/${id}`).then(setD).catch(() => setD({ rows: [], member: { name: "-", balance: 0 } }));
-  }, [id]);
+    api(`/finance-ho/customers/deposit/${id}${nonMember ? "?wallet=non-member" : ""}`).then(setD).catch(() => setD({ rows: [], member: { name: "-", balance: 0 } }));
+  }, [id, nonMember]);
 
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -54,11 +54,11 @@ export default function DepositHistoryDialog({ id, onClose }) {
           ))}
         </div>
 
-        <div className="overflow-auto">
+        <div className="mx-5 mb-5 mt-3 overflow-auto rounded-xl border border-slate-100">
           {!d ? (
             <p className="p-10 text-center text-xs text-slate-400">Memuat...</p>
           ) : rows.length === 0 ? (
-            <p className="p-10 text-center text-xs text-slate-400">Belum ada riwayat deposit reguler.</p>
+            <p className="p-10 text-center text-xs text-slate-400">Belum ada riwayat deposit.</p>
           ) : (
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 bg-slate-50">

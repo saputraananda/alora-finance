@@ -6,7 +6,7 @@ import { filterQuery } from "./FocFilter";
 
 // Frontliner Kasir › Refund Pendapatan.
 // Pengajuan refund dari POS. Finance: Approve / Tolak → isi kronologi + rekening → unduh surat PDF → unggah bukti refund.
-// Keputusan disimpan di alfi saja (status di POS/SuperApp tidak ikut berubah).
+// Keputusan diteruskan ke POS/SuperApp. Jenis Deposit: Approve menambah saldo pelanggan, tanpa surat/bukti.
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
@@ -121,7 +121,7 @@ function ReviewModal({ id, onClose, onChanged }) {
       ) : (
         <>
           <button type="button" disabled={busy || posDone} onClick={() => setRejecting(true)} className="rounded-xl border border-rose-200 bg-white px-5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50">Tolak</button>
-          <button type="button" disabled={busy || posDone || isDeposit} onClick={() => decide("approve")} className="rounded-xl bg-success-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-success-600/20 hover:bg-success-700 disabled:cursor-not-allowed disabled:opacity-50">{busy ? "Memproses..." : "Approve"}</button>
+          <button type="button" disabled={busy || posDone} onClick={() => decide("approve")} className="rounded-xl bg-success-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-success-600/20 hover:bg-success-700 disabled:cursor-not-allowed disabled:opacity-50">{busy ? "Memproses..." : isDeposit ? "Approve, tambah saldo" : "Approve"}</button>
         </>
       )
     )}>
@@ -136,14 +136,19 @@ function ReviewModal({ id, onClose, onChanged }) {
               <textarea autoFocus rows={3} value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} className={inputCls} placeholder="Wajib diisi. Alasan ini juga tampil di POS/SuperApp." />
             </label>
           )}
-          {d.review && (
+          {d.review && !d.pos_decision && (
             <p className="rounded-xl bg-slate-50 p-3 text-slate-500">
               {d.review.status === "APPROVED" ? "Disetujui" : "Ditolak"} oleh <b>{d.review.reviewed_by_name || "-"}</b> pada {when(d.review.reviewed_at)}.
               {d.review.status === "REJECTED" && d.review.reject_reason ? ` Alasan: ${d.review.reject_reason}` : ""}
             </p>
           )}
-          {posDone && !d.review && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800">Di POS/SuperApp pengajuan ini sudah berstatus <b>{d.pos_status}</b>, jadi tidak bisa diputuskan lagi di alfi.</p>}
-          {isDeposit && d.state === "PENDING" && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800">Refund jenis <b>Deposit</b> menambah saldo member, jadi disetujui di SuperApp. Di alfi hanya bisa ditolak.</p>}
+          {d.pos_decision && (
+            <p className="rounded-xl bg-slate-50 p-3 text-slate-500">
+              {d.pos_status === "Approved" ? "Disetujui" : "Ditolak"} di POS/SuperApp{d.pos_decision.by_name ? <> oleh <b>{d.pos_decision.by_name}</b></> : null}{d.pos_decision.at ? ` pada ${when(d.pos_decision.at)}` : ""}.
+              {d.pos_status === "Rejected" && d.pos_decision.note ? ` Alasan: ${d.pos_decision.note}` : ""}
+            </p>
+          )}
+          {isDeposit && d.state === "PENDING" && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800">Refund jenis <b>Deposit</b>: saat disetujui, saldo {d.customer_name} bertambah <b>Rp {rp(d.amount)}</b>. Tidak ada uang yang ditransfer.</p>}
           {err && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 font-semibold text-rose-700">{err}</p>}
         </>
       )}
@@ -212,7 +217,7 @@ function SuratModal({ id, onClose, onChanged }) {
           <div className="rounded-xl bg-slate-50 px-3 py-2.5">
             <Label>Nomor surat</Label>
             <p className="mt-0.5 font-mono text-sm font-bold text-slate-800">{d.review?.letter_no || "Dibuat otomatis saat disimpan"}</p>
-            <p className="mt-1 text-[10px] text-slate-400">{d.review?.pos_synced ? "Status di POS/SuperApp: sudah Disetujui." : "Status di POS/SuperApp ikut berubah menjadi Disetujui setelah surat tersimpan dan bukti refund diunggah."}</p>
+            <p className="mt-1 text-[10px] text-slate-400">{d.review?.pos_synced || d.pos_status === "Approved" ? "Status di POS/SuperApp: sudah Disetujui." : "Status di POS/SuperApp ikut berubah menjadi Disetujui setelah surat tersimpan dan bukti refund diunggah."}</p>
           </div>
           <label className="block font-semibold text-slate-600">Kronologi
             <textarea rows={4} value={f.kronologi} onChange={set("kronologi")} className={inputCls} />
@@ -371,18 +376,18 @@ export default function RefundPendapatan({ filter, q, tick }) {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="border-b border-slate-100 bg-slate-50">
-              <tr><th className={th}>Nota</th><th className={th}>Pelanggan</th><th className={th}>Jenis</th><th className={cn(th, "text-right")}>Nominal</th><th className={th}>Alasan</th><th className={th}>Dibayar</th><th className={th}>Status</th><th className={cn(th, "text-center")}>Aksi</th></tr>
+              <tr><th className={th}>Nota</th><th className={th}>Pelanggan</th><th className={th}>Jenis</th><th className={cn(th, "text-right")}>Nominal</th><th className={th}>{rstatus === "rejected" ? "Alasan ditolak" : "Alasan"}</th><th className={th}>Dibayar</th><th className={th}>Status</th><th className={cn(th, "text-center")}>Aksi</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {rows.length === 0 ? (
                 <tr><td colSpan={8} className="py-10 text-center text-slate-400">{loading ? "Memuat..." : "Tidak ada pengajuan refund pada filter ini."}</td></tr>
               ) : rows.map((r) => (
-                <tr key={r.id} onClick={() => setModal({ id: r.id, mode: r.state === "PENDING" || r.state === "REJECTED" ? "review" : "surat" })} className="cursor-pointer hover:bg-slate-50/70">
+                <tr key={r.id} onClick={() => setModal({ id: r.id, mode: r.state === "PENDING" || r.state === "REJECTED" || r.refund_type === "Deposit" ? "review" : "surat" })} className="cursor-pointer hover:bg-slate-50/70">
                   <td className="px-3 py-3"><p className="font-mono font-bold text-brand-800">{r.order_no}</p><p className="text-[10px] text-slate-400">{when(r.order_date)}</p></td>
                   <td className="px-3 py-3"><p className="font-bold text-slate-800">{r.customer_name}</p>{r.customer_phone && <p className="text-[10px] text-sky-700">{r.customer_phone}</p>}</td>
                   <td className="px-3 py-3"><span className="rounded-full border border-sky-200 bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">{r.refund_type}</span></td>
                   <td className="whitespace-nowrap px-3 py-3 text-right text-sm font-extrabold tabular-nums text-sky-800">Rp {rp(r.amount)}</td>
-                  <td className="max-w-[240px] px-3 py-3 text-slate-600"><p className="line-clamp-2" title={r.reason || ""}>{r.reason || "-"}</p></td>
+                  <td className="max-w-[240px] px-3 py-3 text-slate-600"><p className="line-clamp-2" title={(rstatus === "rejected" ? r.reject_reason : r.reason) || ""}>{(rstatus === "rejected" ? r.reject_reason : r.reason) || "-"}</p></td>
                   <td className="px-3 py-3"><p className="font-bold tabular-nums text-slate-800">Rp {rp(r.paid_amount)}</p><p className="max-w-[160px] truncate text-[10px] text-sky-700" title={r.methods || ""}>{r.methods || "-"}</p></td>
                   <td className="px-3 py-3"><Badge state={r.state} /></td>
                   <td className="px-3 py-3">
@@ -393,7 +398,7 @@ export default function RefundPendapatan({ filter, q, tick }) {
                           <button type="button" onClick={(e) => { e.stopPropagation(); setModal({ id: r.id, mode: "review" }); }} className="rounded-full border border-rose-200 bg-white px-3.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-50">Tolak</button>
                         </>
                       )}
-                      {(r.state === "APPROVED" || r.state === "DONE") && (
+                      {(r.state === "APPROVED" || r.state === "DONE") && r.refund_type !== "Deposit" && (
                         <>
                           <IconAction done={r.letter_saved} icon={HiOutlineDocumentText} label="Surat refund (PDF)" onClick={() => setModal({ id: r.id, mode: "surat" })} />
                           <IconAction done={r.has_proof} icon={HiOutlineArrowUpTray} label="Upload bukti refund" onClick={() => setModal({ id: r.id, mode: "bukti" })} />

@@ -7,12 +7,13 @@ import { pool as alfiPool, myWaschenPool, mainPool } from "../../db/pool.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { loadMe } from "../../utils/pengajuanAccess.js";
 import { employeeNames, assetUrl, posNotaUrl } from "./nota.controller.js";
+import { addDepositBalance, walletFromMethod, httpError } from "../../utils/posWallet.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // REFUND PENDAPATAN (Frontliner Kasir › Refund Pendapatan)
-// Pengajuan refund dibuat di POS (myWaschen.tr_transaction_refund, HANYA DIBACA di sini).
-// Keputusan Finance (setujui/tolak), kronologi, rekening penerima, nomor surat, dan bukti refund
-// disimpan di database alfi (tr_refund_review). Status di POS/SuperApp TIDAK ikut berubah.
+// Pengajuan refund dibuat di POS (myWaschen.tr_transaction_refund).
+// Kronologi, rekening penerima, nomor surat, dan bukti refund disimpan di database alfi (tr_refund_review).
+// Keputusan diteruskan ke POS/SuperApp. Jenis Deposit: Approve menambah saldo pelanggan di POS, tanpa surat/bukti.
 // ════════════════════════════════════════════════════════════════════════════
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -79,10 +80,13 @@ async function reviewRows(ids = null) {
   return rows;
 }
 
-const reviewState = (rv) => {
-  if (!rv) return "PENDING";
-  if (rv.status === "REJECTED") return "REJECTED";
-  return rv.letter_saved_at && rv.proof_url ? "DONE" : "APPROVED";
+// Keputusan yang sudah ada di POS/SuperApp menang; selama di sana masih Pending, berlaku keputusan alfi.
+const reviewState = (rv, posStatus, type) => {
+  if (posStatus === "Rejected") return "REJECTED";
+  const approved = posStatus === "Approved" || rv?.status === "APPROVED";
+  if (!approved) return rv?.status === "REJECTED" ? "REJECTED" : "PENDING";
+  if (type === "Deposit") return "DONE"; // tidak ada uang yang ditransfer
+  return rv?.letter_saved_at && rv?.proof_url ? "DONE" : "APPROVED";
 };
 
 // ── GET /pos/refunds?rstatus=pending|approved|rejected&from&to&outlets&search&page ──
@@ -103,26 +107,28 @@ export async function listRefunds(req, res) {
     const decided = await reviewRows();
     const approvedIds = decided.filter((r) => r.status === "APPROVED").map((r) => Number(r.pos_refund_id));
     const rejectedIds = decided.filter((r) => r.status === "REJECTED").map((r) => Number(r.pos_refund_id));
-    const countIn = async (ids) => (ids.length
-      ? Number((await myWaschenPool.query(`SELECT COUNT(*) AS n ${FROMQ} WHERE ${baseWhere} AND r.id IN (?)`, [...p, ids]))[0][0].n)
-      : 0);
+    // Aturan status sama dengan reviewState: POS dulu, baru keputusan alfi
+    const inIds = (ids) => (ids.length ? ids : [0]);
+    const COND = {
+      approved: ["(r.status = 'Approved' OR (r.status <> 'Rejected' AND r.id IN (?)))", inIds(approvedIds)],
+      rejected: ["(r.status = 'Rejected' OR (r.status <> 'Approved' AND r.id IN (?)))", inIds(rejectedIds)],
+      pending: ["(r.status NOT IN ('Approved', 'Rejected') AND r.id NOT IN (?))", inIds([...approvedIds, ...rejectedIds])],
+    };
+    const countOf = async ([cond, ids]) => Number((await myWaschenPool.query(`SELECT COUNT(*) AS n ${FROMQ} WHERE ${baseWhere} AND ${cond}`, [...p, ids]))[0][0].n);
+    const [nPending, nApproved, nRejected] = await Promise.all([countOf(COND.pending), countOf(COND.approved), countOf(COND.rejected)]);
     const [[all]] = await myWaschenPool.query(`SELECT COUNT(*) AS n ${FROMQ} WHERE ${baseWhere}`, p);
-    const [nApproved, nRejected] = await Promise.all([countIn(approvedIds), countIn(rejectedIds)]);
-    const counts = { all: Number(all.n), approved: nApproved, rejected: nRejected, pending: Number(all.n) - nApproved - nRejected };
+    const counts = { all: Number(all.n), approved: nApproved, rejected: nRejected, pending: nPending };
 
     const rstatus = String(req.query.rstatus || "").toLowerCase();
     const w2 = [baseWhere];
     const p2 = [...p];
-    const decidedIds = [...approvedIds, ...rejectedIds];
-    if (rstatus === "pending" && decidedIds.length) { w2.push("r.id NOT IN (?)"); p2.push(decidedIds); }
-    if (rstatus === "approved") { w2.push(approvedIds.length ? "r.id IN (?)" : "1=0"); if (approvedIds.length) p2.push(approvedIds); }
-    if (rstatus === "rejected") { w2.push(rejectedIds.length ? "r.id IN (?)" : "1=0"); if (rejectedIds.length) p2.push(rejectedIds); }
+    if (COND[rstatus]) { w2.push(COND[rstatus][0]); p2.push(COND[rstatus][1]); }
     const w2sql = w2.join(" AND ");
 
     const [[sum]] = await myWaschenPool.query(`SELECT COUNT(*) AS n, COALESCE(SUM(r.amount), 0) AS total ${FROMQ} WHERE ${w2sql}`, p2);
     const [rows] = await myWaschenPool.query(
       `SELECT r.id, r.transaction_id, t.order_no, t.order_date, t.outlet_id, t.paid_amount, t.payment_method,
-              c.name AS customer_name, c.phone AS customer_phone, r.refund_type, r.source, r.amount, r.reason, r.requested_at,
+              c.name AS customer_name, c.phone AS customer_phone, r.refund_type, r.source, r.amount, r.reason, r.requested_at, r.status AS pos_status, r.decline_notes,
               (SELECT GROUP_CONCAT(DISTINCT l.payment_method SEPARATOR ', ') FROM tr_payment_log l WHERE l.transaction_id = t.id AND l.log_type IN ('DP','Lunas','Pelunasan')) AS methods
        ${FROMQ} WHERE ${w2sql} ORDER BY r.requested_at DESC, r.id DESC LIMIT ? OFFSET ?`,
       [...p2, limit, (page - 1) * limit]
@@ -137,8 +143,9 @@ export async function listRefunds(req, res) {
           outlet_name: om.get(Number(r.outlet_id)) || "-",
           customer_name: r.customer_name || "-", customer_phone: r.customer_phone || null,
           refund_type: r.refund_type, source: r.source, amount: toFixed2(r.amount), reason: r.reason, requested_at: r.requested_at,
+          reject_reason: r.decline_notes || v?.reject_reason || null,
           paid_amount: toFixed2(r.paid_amount), methods: r.methods || r.payment_method || null,
-          state: reviewState(v), letter_saved: Boolean(v?.letter_saved_at), has_proof: Boolean(v?.proof_url),
+          state: reviewState(v, r.pos_status, r.refund_type), letter_saved: Boolean(v?.letter_saved_at), has_proof: Boolean(v?.proof_url),
         };
       }),
       counts,
@@ -155,6 +162,7 @@ export async function listRefunds(req, res) {
 async function loadRefund(id) {
   const [rows] = await myWaschenPool.query(
     `SELECT r.id, r.transaction_id, r.refund_type, r.source, r.amount, r.reason, r.status AS pos_status, r.payment_proof_url, r.attachment_url,
+            r.reviewed_by_employee_id, r.reviewed_at, r.decline_notes,
             r.requested_at, t.order_no, t.order_date, t.outlet_id, t.grand_total, t.paid_amount, t.payment_method, t.cashier_employee_id,
             c.name AS customer_name, c.phone AS customer_phone,
             (SELECT GROUP_CONCAT(DISTINCT l.payment_method SEPARATOR ', ') FROM tr_payment_log l WHERE l.transaction_id = t.id AND l.log_type IN ('DP','Lunas','Pelunasan')) AS methods
@@ -222,7 +230,12 @@ export async function getRefund(req, res) {
       refund_type: r.refund_type, source: r.source, amount: toFixed2(r.amount), grand_total: toFixed2(r.grand_total), reason: r.reason,
       paid_amount: toFixed2(r.paid_amount), methods: r.methods || r.payment_method || null, pos_status: r.pos_status,
       proof_image: assetUrl(r.payment_proof_url) || assetUrl(r.attachment_url),
-      state: reviewState(review),
+      state: reviewState(review, r.pos_status, r.refund_type),
+      // diisi bila keputusan dibuat di POS/SuperApp, bukan di alfi
+      pos_decision: ["Approved", "Rejected"].includes(r.pos_status) && review?.status !== r.pos_status.toUpperCase() ? {
+        by_name: (await employeeNames([r.reviewed_by_employee_id])).get(Number(r.reviewed_by_employee_id)) || null,
+        at: r.reviewed_at, note: r.decline_notes || null,
+      } : null,
       review: review ? {
         status: review.status, reviewed_by_name: review.reviewed_by_name, reviewed_at: review.reviewed_at,
         kronologi: review.kronologi, recipient_name: review.recipient_name, recipient_bank: review.recipient_bank, recipient_account: review.recipient_account,
@@ -248,10 +261,10 @@ async function decide(req, res, status) {
     if (d.r.pos_status !== "Pending") return res.status(409).json({ message: `Refund ini sudah berstatus ${d.r.pos_status} di POS/SuperApp, jadi tidak bisa diputuskan lagi di alfi.` });
     const rejecting = status === "REJECTED";
     const note = String(req.body?.note || "").trim().slice(0, 500);
-    if (status === "APPROVED" && d.r.refund_type === "Deposit") return res.status(409).json({ message: "Refund jenis Deposit diproses di SuperApp karena menambah saldo member." });
     if (rejecting && !note) return res.status(422).json({ message: "Alasan penolakan wajib diisi." });
     const me = await loadMe(req);
     if (!me?.employee_id) return res.status(403).json({ message: "Data karyawan Anda tidak ditemukan, keputusan tidak bisa diteruskan ke POS." });
+    if (!rejecting && d.r.refund_type === "Deposit") return await approveToDeposit(req, res, id, me);
     const group = rejecting ? null : await requesterGroup(d.r.cashier_employee_id);
 
     // Tolak langsung diteruskan ke POS/SuperApp (hanya bila di sana masih Pending); Approve diteruskan saat refund selesai
@@ -275,6 +288,51 @@ async function decide(req, res, status) {
     return res.status(500).json({ message: "Gagal menyimpan keputusan", error: err.message });
   }
 }
+// Refund jadi saldo: satu transaksi POS (kunci pengajuan → tambah saldo → catat mutasi → status Approved), meniru SuperApp.
+// Dipakai Potong Saldo X → kembali ke saldo X; dibayar uang → masuk saldo Deposit.
+async function approveToDeposit(req, res, id, me) {
+  const conn = await myWaschenPool.getConnection();
+  let out;
+  try {
+    await conn.beginTransaction();
+    const [[r]] = await conn.query(
+      `SELECT rf.status, rf.refund_type, rf.amount, rf.transaction_id, t.order_no, t.customer_id, t.outlet_id, t.payment_method
+       FROM tr_transaction_refund rf JOIN tr_transaction t ON t.id = rf.transaction_id WHERE rf.id = ? FOR UPDATE`,
+      [id]
+    );
+    if (!r || r.status !== "Pending" || r.refund_type !== "Deposit") throw httpError(409, "Refund ini baru saja diproses atau diubah di POS/SuperApp. Muat ulang daftar.");
+    const dep = await addDepositBalance(conn, {
+      customerId: r.customer_id,
+      amount: Number(r.amount) || 0,
+      wallet: walletFromMethod(r.payment_method) || "Deposit",
+      type: "Refund",
+      orderId: r.transaction_id,
+      outletId: r.outlet_id || null,
+      employeeId: me.employee_id,
+      paymentMethod: "Refund Nota",
+      notes: `Refund nota ${r.order_no} jadi deposit (disetujui ${me.full_name})`,
+    });
+    await conn.query(
+      "UPDATE tr_transaction_refund SET status = 'Approved', reviewed_by_employee_id = ?, reviewed_at = NOW(), approve_notes = ?, deposit_mutation_id = ? WHERE id = ?",
+      [me.employee_id, "Disetujui melalui Alora Finance", dep.mutationId, id]
+    );
+    await conn.commit();
+    out = Number(r.amount);
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    if (err.status) return res.status(err.status).json({ message: err.message });
+    throw err;
+  } finally {
+    conn.release();
+  }
+  // Saldo sudah masuk; catatan di alfi hanya pelengkap, jadi kegagalannya tidak boleh dilaporkan sebagai gagal
+  await alfiPool.query(
+    "INSERT IGNORE INTO tr_refund_review (pos_refund_id, status, reviewed_by, reviewed_employee_id, reviewed_by_name, reviewed_by_position, pos_synced_at) VALUES (?, 'APPROVED', ?, ?, ?, ?, NOW())",
+    [id, req.user?.id ?? null, me.employee_id, me.full_name || null, me.position_name || null]
+  ).catch((err) => console.error("[approveToDeposit] catatan alfi gagal:", err.message));
+  return res.json({ message: `Refund disetujui, saldo pelanggan bertambah Rp ${idr(out)}.` });
+}
+
 export const approveRefund = (req, res) => decide(req, res, "APPROVED");
 export const rejectRefund = (req, res) => decide(req, res, "REJECTED");
 
@@ -302,6 +360,19 @@ async function syncApprovedToPos(id, fallbackEmployeeId = null) {
   }
 }
 
+// Refund yang disetujui di POS/SuperApp belum punya baris di alfi; dibuat saat surat disimpan atau bukti diunggah.
+async function adoptPosApproval(d) {
+  if (d.review || d.r.pos_status !== "Approved") return d.review;
+  const by = d.r.reviewed_by_employee_id || null;
+  const name = by ? (await employeeNames([by])).get(Number(by)) || null : null;
+  await alfiPool.query(
+    "INSERT IGNORE INTO tr_refund_review (pos_refund_id, status, reviewed_employee_id, reviewed_by_name, pos_synced_at) VALUES (?, 'APPROVED', ?, ?, NOW())",
+    [d.r.id, by, name]
+  );
+  const [review] = await reviewRows([d.r.id]);
+  return review || null;
+}
+
 // ── PUT /pos/refunds/:id/surat {kronologi, recipient_name, recipient_account} ──
 // Nomor surat dibuat sekali saat pertama kali disimpan; simpan ulang hanya mengubah isi surat.
 export async function saveSurat(req, res) {
@@ -318,7 +389,9 @@ export async function saveSurat(req, res) {
   try {
     const d = await loadRefund(id);
     if (!d) return res.status(404).json({ message: "Refund tidak ditemukan." });
-    if (d.review?.status !== "APPROVED") return res.status(409).json({ message: "Surat hanya bisa dibuat untuk refund yang sudah disetujui." });
+    if (d.r.refund_type === "Deposit") return res.status(409).json({ message: "Refund jenis Deposit tidak memakai surat." });
+    d.review = await adoptPosApproval(d);
+    if (d.review?.status !== "APPROVED" || d.r.pos_status === "Rejected") return res.status(409).json({ message: "Surat hanya bisa dibuat untuk refund yang sudah disetujui." });
     const group = d.review.requester_group || (await requesterGroup(d.r.cashier_employee_id));
 
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -466,8 +539,9 @@ export async function uploadBukti(req, res) {
   try {
     const id = toId(req.params.id);
     if (!req.file) return res.status(422).json({ message: "File bukti tidak ditemukan." });
-    const [[cur]] = await alfiPool.query("SELECT status, proof_url FROM tr_refund_review WHERE pos_refund_id = ?", [id]);
-    if (cur?.status !== "APPROVED") {
+    const d = await loadRefund(id);
+    const cur = d ? await adoptPosApproval(d) : null;
+    if (cur?.status !== "APPROVED" || d.r.pos_status === "Rejected" || d.r.refund_type === "Deposit") {
       fs.unlink(req.file.path, () => {});
       return res.status(409).json({ message: "Bukti hanya bisa diunggah untuk refund yang sudah disetujui." });
     }
