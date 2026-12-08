@@ -64,7 +64,7 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
         const qs = new URLSearchParams({ tab, page: String(page), limit: String(limit) });
         if (search) qs.set("search", search);
         if (type) qs.set("type", type);
-        if (status && isAll && !isFaktur) qs.set("status", status);
+        if (status && isAll) qs.set("status", status);
         if (isFaktur && decision) qs.set("decision", decision);
         if (company) qs.set("company_id", company);
         if (method && isAll) qs.set("payment_method", method);
@@ -135,17 +135,17 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
       {openId && <RequestDetailModal direct={openDirect} id={openId} onClose={() => { setOpenId(null); setOpenDirect(false); }} onChanged={() => load()} />}
 
       <PageHeader crumb="Pembelian" {...headerProps} search={isFaktur ? undefined : <SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari nama barang, kode, atau nama pengaju..." />}>
-        <MoreFilters drawer count={activeFilters} onReset={resetAll}>
+        <MoreFilters count={activeFilters} onReset={resetAll}>
           <DateFilter f={date} />
           <FieldSelect label="Tipe" value={type} onChange={reset(setType)}>
             <option value="">Semua Tipe</option>
             <option value="pengajuan">Pengajuan</option>
             <option value="reimburse">Reimburse</option>
           </FieldSelect>
-          {isAll && !isFaktur && (
-            <FieldSelect label="Status" value={status} onChange={reset(setStatus)}>
+          {isAll && (
+            <FieldSelect label="Status" value={status} onChange={(v) => { setStatus(v); setDecision(""); setPage(1); }}>
               <option value="">Semua Status</option>
-              {Object.entries(STATUS_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+              {Object.entries(STATUS_META).filter(([k]) => !(isFaktur && k === "1")).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </FieldSelect>
           )}
           <FieldSelect label="Kategori" value={company} onChange={reset(setCompany)}>
@@ -178,8 +178,8 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
          <SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari nama barang, kode, atau nama pengaju..." />
          <div className="flex gap-1.5">
           {[["", "Semua"], ["disetujui", "Disetujui"], ["ditolak", "Ditolak"]].map(([k, l]) => (
-            <button key={k} type="button" onClick={() => { setDecision(k); setPage(1); }}
-              className={cn("rounded-xl px-3.5 py-1.5 text-xs font-bold transition", decision === k ? "bg-brand-600 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-600 hover:border-brand-400")}>{l}</button>
+            <button key={k} type="button" onClick={() => { setDecision(k); setStatus(""); setPage(1); }}
+              className={cn("rounded-xl px-3.5 py-1.5 text-xs font-bold transition", decision === k && !status ? "bg-brand-600 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-600 hover:border-brand-400")}>{l}</button>
           ))}
          </div>
         </div>
