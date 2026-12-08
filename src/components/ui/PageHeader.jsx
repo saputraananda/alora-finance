@@ -84,7 +84,7 @@ export function FieldSelect({ label, value, onChange, children, title, selectCla
 
 export function PrimaryButton({ onClick, disabled, icon: Icon, children }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className="flex h-9 items-center gap-1.5 rounded-lg bg-gold-400 px-3.5 text-xs font-bold text-gold-ink shadow-sm shadow-gold-400/30 hover:bg-gold-500 disabled:opacity-60">
+    <button type="button" onClick={onClick} disabled={disabled} className="flex h-9 items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#F8DE86] via-gold-400 to-[#C8991A] px-3.5 text-xs font-bold text-gold-ink shadow-sm shadow-gold-400/30 hover:brightness-105 disabled:opacity-60">
       {Icon && <Icon className="h-4 w-4" />} {children}
     </button>
   );
@@ -120,9 +120,9 @@ export function FieldDateRange({ label = "Periode", from, to, onChange, min, max
   );
 }
 
-// Filter tambahan (lebih dari 4 di header): tombol "Filter" + dialog. Isi dialog langsung berlaku (tanpa tombol Terapkan).
+// Filter tambahan (lebih dari 4 di header): tombol "Filter" + panel geser dari kanan. Isinya langsung berlaku; "Terapkan" hanya menutup panel.
 // count = jumlah filter di dalam dialog yang tidak bernilai default; onReset mengembalikan semuanya ke default.
-export function MoreFilters({ count = 0, onReset, title = "Filter", summary, drawer = false, children }) {
+export function MoreFilters({ count = 0, onReset, title = "Filter", summary, children }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return undefined;
@@ -134,7 +134,7 @@ export function MoreFilters({ count = 0, onReset, title = "Filter", summary, dra
     <>
       {summary && <span className="hidden rounded-full bg-brand-50 px-3 py-1.5 text-[11px] font-bold text-brand-800 lg:inline">{summary}</span>}
       <FilterButton count={count} onClick={() => setOpen(true)} />
-      {open && drawer && createPortal(
+      {open && createPortal(
         <div className="fixed inset-0 z-[9980] flex justify-end">
           <div className="absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
           <div role="dialog" aria-label={title} className="relative flex h-full w-full max-w-md flex-col bg-white shadow-2xl">
@@ -146,22 +146,6 @@ export function MoreFilters({ count = 0, onReset, title = "Filter", summary, dra
             <div className="grid grid-cols-2 gap-3 border-t border-slate-100 p-4">
               <button type="button" onClick={onReset} disabled={!onReset || !count} className="rounded-xl border border-slate-300 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40">Reset</button>
               <button type="button" onClick={() => setOpen(false)} className="rounded-xl bg-brand-600 py-2.5 text-xs font-bold text-white hover:bg-brand-700">Terapkan</button>
-            </div>
-          </div>
-        </div>,
-        document.body
-      )}
-      {open && !drawer && createPortal(
-        <div className="fixed inset-0 z-[80] flex items-start justify-center bg-slate-900/30 p-4 pt-24" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
-          <div role="dialog" aria-label={title} className="max-h-[80vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-              <p className="text-sm font-extrabold text-slate-800">{title}</p>
-              <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-2 py-1 text-xs font-bold text-slate-400 hover:bg-slate-100 hover:text-slate-700">Tutup</button>
-            </div>
-            <div className="space-y-3 p-4 [&>label]:justify-between [&>div]:justify-between [&_select]:min-w-[180px]">{children}</div>
-            <div className="flex justify-end gap-2 border-t border-slate-100 px-4 py-3">
-              {onReset && <button type="button" onClick={onReset} disabled={!count} className="h-9 rounded-lg px-3 text-xs font-bold text-slate-500 hover:text-rose-600 disabled:opacity-40">Reset</button>}
-              <PrimaryButton onClick={() => setOpen(false)}>Selesai</PrimaryButton>
             </div>
           </div>
         </div>,
