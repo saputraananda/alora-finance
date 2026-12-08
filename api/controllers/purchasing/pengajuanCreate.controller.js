@@ -7,14 +7,16 @@ import { sanitize, audit, writeLog } from './pengajuanActions.controller.js';
 // ════════════════════════════════════════════════════════════════════════════
 // PEMBELIAN › BUAT PENGAJUAN (oleh tim Finance) — MENULIS ke database SuperApp
 //
-// Meniru POST /pengajuan di SuperApp (createPR, type "pengajuan", jalur pengaju Finance) supaya Finance tidak
+// Meniru POST /pengajuan di SuperApp (createPR: pengajuan jalur pengaju Finance, dan reimburse) supaya Finance tidak
 // perlu bolak-balik ke SuperApp. Izin tulis ke SuperApp untuk pembuatan pengajuan diberikan user (2026-11-27);
 // berlaku HANYA untuk: tr_purchase_request, tr_purchase_request_scope, tr_purchase_request_attachment,
-// tr_purchase_request_log. Reimburse tidak termasuk.
+// tr_purchase_request_log. Reimburse ditambahkan atas permintaan user (2026-12-08). Master bank (mst_bank)
+// hanya dibaca: bank dipilih dari daftar, tidak dibuat dari alfi.
 //
 // Alur status (sama dengan SuperApp, pengaju Finance):
 //   Butuh approval GA (bawaan) : job level ≤ 3 → status 2 ; selain itu status 1
 //   Tidak butuh GA             : job level ≤ 3 → status 5 (SPV, Finance & Direktur otomatis) ; selain itu status 1
+//   Reimburse (kode RM-)       : job level ≤ 3 → status 2 ; selain itu status 1
 // ════════════════════════════════════════════════════════════════════════════
 
 const WASCHEN_COMPANY_ID = 5;
@@ -24,6 +26,8 @@ const titleCase = (str) => {
   if (str == null) return null;
   return String(str).toLowerCase().replace(/(?:^|\s+)\S/g, (c) => c.toUpperCase()).trim();
 };
+
+const digitsOnly = (v) => String(v || '').replace(/[^0-9]/g, '');
 
 const parseIdList = (raw) => {
   if (raw == null || raw === '') return [];
@@ -43,23 +47,28 @@ const parseIdList = (raw) => {
 // GET /purchasing/form-options — isi dropdown form Buat Pengajuan
 export async function getFormOptions(req, res) {
   try {
+    const me = await loadMe(req);
     const q = async (sql) => (await mainPool.query(sql))[0];
-    const [companies, outlets, satuan, vendors] = await Promise.all([
+    const [companies, outlets, satuan, vendors, banks, myBank] = await Promise.all([
       q(`SELECT company_id, company_name FROM mst_company WHERE is_active = 1 ORDER BY company_name`),
       q(`SELECT id AS outlet_id, name, full_name FROM ${mstOutlet()} ORDER BY name`),
       q(`SELECT satuan_id, satuan_name FROM mst_satuan WHERE is_active = 1 ORDER BY satuan_name`),
       q(`SELECT id AS vendor_id, nama_vendor, kategori FROM mst_vendor WHERE status = 'AKTIF' ORDER BY nama_vendor`),
+      q(`SELECT bank_id, TRIM(bank_name) AS bank_name FROM mst_bank WHERE is_active = 1 ORDER BY bank_name`),
+      me
+        ? mainPool.query(`SELECT full_name, bank_id, bank_account_number FROM mst_employee WHERE employee_id = ?`, [me.employee_id]).then(([r]) => r[0] || null)
+        : null,
     ]);
-    res.json({ success: true, companies, outlets, satuan, vendors, waschen_company_id: WASCHEN_COMPANY_ID });
+    res.json({ success: true, companies, outlets, satuan, vendors, banks, my_bank: myBank, waschen_company_id: WASCHEN_COMPANY_ID });
   } catch (err) {
     console.error('[purchasing.formOptions]', err);
     res.status(500).json({ success: false, message: 'Gagal memuat pilihan form.' });
   }
 }
 
-async function nextPrCode(conn) {
+async function nextPrCode(conn, codeType) {
   const d = new Date();
-  const prefix = `PR-${String(d.getFullYear()).slice(-2)}${String(d.getMonth() + 1).padStart(2, '0')}`;
+  const prefix = `${codeType}-${String(d.getFullYear()).slice(-2)}${String(d.getMonth() + 1).padStart(2, '0')}`;
   const exactLen = prefix.length + 3;
   const [rows] = await conn.query(
     `SELECT MAX(CAST(SUBSTRING(pr_code, ${exactLen - 2}) AS UNSIGNED)) AS max_seq
@@ -82,6 +91,7 @@ export async function createRequest(req, res) {
   if (!isFinance(me.position_name)) return bail(403, 'Buat Pengajuan dari alfi hanya untuk tim Finance.');
 
   const b = req.body || {};
+  const reimburse = b.type === 'reimburse';
   const namaBarang = sanitize(b.nama_barang);
   const alasan = sanitize(b.alasan_pembelian);
   const deskripsi = sanitize(b.deskripsi);
@@ -91,8 +101,13 @@ export async function createRequest(req, res) {
   const estimasi = b.estimasi_harga ? Number(b.estimasi_harga) : null;
   const tanggal = /^\d{4}-\d{2}-\d{2}$/.test(String(b.tanggal_pengajuan || '')) ? b.tanggal_pengajuan : new Date().toISOString().slice(0, 10);
 
-  if (!namaBarang) return bail(400, 'Nama barang wajib diisi');
+  const bankId = reimburse && b.bank_id ? Number(b.bank_id) : null;
+  const nomorRekening = reimburse ? digitsOnly(b.bank_account_number) || null : null;
+  const atasNama = reimburse ? titleCase(sanitize(b.atas_nama)) : null;
+
+  if (!namaBarang) return bail(400, reimburse ? 'Nama pengeluaran wajib diisi' : 'Nama barang wajib diisi');
   if (!alasan) return bail(400, 'Alasan pembelian wajib diisi');
+  if (reimburse && !atasNama) return bail(400, 'Atas Nama wajib diisi');
   if (!(qty > 0)) return bail(400, 'Jumlah harus lebih dari 0');
   if (estimasi != null && !(estimasi >= 0)) return bail(400, 'Estimasi harga tidak valid');
 
@@ -119,7 +134,7 @@ export async function createRequest(req, res) {
     // Status awal
     const employeeId = me.employee_id;
     const autoSpv = Number(me.job_level_id) <= 3;
-    const skipGa = String(b.requires_ga) === '0';
+    const skipGa = !reimburse && String(b.requires_ga) === '0';
     const initialStatus = skipGa ? (autoSpv ? 5 : 1) : autoSpv ? 2 : 1;
     const autoAll = skipGa && autoSpv; // SPV + Finance + Direktur otomatis
 
@@ -153,21 +168,24 @@ export async function createRequest(req, res) {
     let prId;
     let prCode;
     for (let attempt = 0; ; attempt += 1) {
-      prCode = await nextPrCode(conn);
+      prCode = await nextPrCode(conn, reimburse ? 'RM' : 'PR');
       try {
         const [ins] = await conn.query(
           `INSERT INTO tr_purchase_request
              (pr_code, type, requires_ga, employee_id, department_id, tanggal_pengajuan, company_id, outlet_id,
               nama_barang, deskripsi, merk, qty, satuan_id, estimasi_harga, alasan_pembelian,
               vendor_mode, vendor, vendor_id, link_url, link_title, status,
+              bank_id, nomor_rekening, atas_nama,
               approved_spv_by, approved_spv_at, approved_finance_by, approved_finance_at, approved_bod_by, approved_bod_at)
-           VALUES (?, 'pengajuan', ?, ?, ?, ?, ?, ?,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?,
                    ?, ?, ?, ?, ?, ?, ?,
                    ?, ?, ?, ?, ?, ?,
+                   ?, ?, ?,
                    ?, ${autoSpv ? 'NOW()' : 'NULL'}, ?, ${autoAll ? 'NOW()' : 'NULL'}, ?, ${autoAll ? 'NOW()' : 'NULL'})`,
-          [prCode, skipGa ? 0 : 1, employeeId, me.department_id, tanggal, companyId, outletId,
+          [prCode, reimburse ? 'reimburse' : 'pengajuan', skipGa ? 0 : 1, employeeId, me.department_id, tanggal, companyId, outletId,
             namaBarang, deskripsi, merk, qty, satuanId, estimasi, alasan,
             vendorMode, vendorName, vendorId, linkUrl, linkTitle, initialStatus,
+            bankId, nomorRekening, atasNama,
             autoSpv ? employeeId : null, autoAll ? employeeId : null, autoAll ? BOD_EMPLOYEE_ID : null]
         );
         prId = ins.insertId;
@@ -194,7 +212,7 @@ export async function createRequest(req, res) {
     }
 
     await writeLog(conn, prId, 'created', employeeId, me.full_name,
-      `${skipGa ? 'Pengajuan dibuat & diajukan (Finance — tanpa approval GA)' : 'Pengajuan dibuat & diajukan'} | Kategori: ${scopeLabel}`);
+      `${reimburse ? 'Reimburse dibuat & diajukan' : skipGa ? 'Pengajuan dibuat & diajukan (Finance — tanpa approval GA)' : 'Pengajuan dibuat & diajukan'} | Kategori: ${scopeLabel}`);
     if (skipGa && autoSpv) {
       await writeLog(conn, prId, 'approved_spv', employeeId, me.full_name, 'Disetujui supervisor (otomatis — pengaju adalah supervisor)');
       await writeLog(conn, prId, 'skip_ga', employeeId, me.full_name, 'Skip approval GA — dipilih Finance');
@@ -202,12 +220,12 @@ export async function createRequest(req, res) {
       const [dir] = await conn.query(`SELECT full_name FROM mst_employee WHERE employee_id = ? LIMIT 1`, [BOD_EMPLOYEE_ID]);
       await writeLog(conn, prId, 'approved_bod', BOD_EMPLOYEE_ID, dir[0]?.full_name || 'Direktur', 'Disetujui Direktur (otomatis — Finance skip GA)');
     } else if (autoSpv) {
-      await writeLog(conn, prId, 'approved_spv', employeeId, me.full_name, 'Disetujui supervisor (otomatis — pengaju adalah supervisor)');
+      await writeLog(conn, prId, 'approved_spv', employeeId, me.full_name, reimburse ? 'Disetujui SPV Departemen (otomatis — pengaju adalah supervisor)' : 'Disetujui supervisor (otomatis — pengaju adalah supervisor)');
     }
     await conn.commit();
 
     await audit(req, prId, 'CREATE', { pr_code: prCode, status: initialStatus, via: 'alfi' });
-    res.status(201).json({ success: true, message: `Pengajuan ${prCode} berhasil dibuat.`, pr_id: prId, pr_code: prCode, status: initialStatus });
+    res.status(201).json({ success: true, message: `${reimburse ? 'Reimburse' : 'Pengajuan'} ${prCode} berhasil dibuat.`, pr_id: prId, pr_code: prCode, status: initialStatus });
   } catch (err) {
     await conn.rollback().catch(() => {});
     removeUploaded(files);

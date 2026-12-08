@@ -15,6 +15,10 @@ const todayWib = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slic
 const digits = (s) => String(s || "").replace(/\D/g, "");
 
 const EMPTY = {
+  type: "pengajuan",
+  bank_id: "",
+  bank_account_number: "",
+  atas_nama: "",
   tanggal_pengajuan: todayWib(),
   company_ids: [],
   outlet_ids: [],
@@ -34,7 +38,7 @@ const EMPTY = {
   offline_desc: "",
 };
 
-// Form Buat Pengajuan untuk tim Finance — meniru form pengajuan SuperApp (jalur pengaju Finance), tanpa Reimburse.
+// Form Buat Pengajuan untuk tim Finance — meniru form pengajuan SuperApp (jalur pengaju Finance), termasuk Reimburse.
 export default function BuatPengajuanModal({ onClose, onDone }) {
   const [opt, setOpt] = useState(null);
   const [f, setF] = useState(EMPTY);
@@ -43,25 +47,40 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api("/finance-ho/purchasing/form-options").then(setOpt).catch((e) => setError(e.message));
+    api("/finance-ho/purchasing/form-options")
+      .then((r) => {
+        setOpt(r);
+        // Rekening reimburse diisi dari data karyawan, boleh diganti
+        const me = r.my_bank;
+        if (me) setF((p) => ({ ...p, bank_id: me.bank_id ? String(me.bank_id) : "", bank_account_number: me.bank_account_number || "", atas_nama: me.full_name || "" }));
+      })
+      .catch((e) => setError(e.message));
   }, []);
 
   const set = (k) => (e) => setF((p) => ({ ...p, [k]: e.target.value }));
   const needsOutlet = opt && f.company_ids.includes(String(opt.waschen_company_id));
-  const skipGa = f.requires_ga === "0";
+  const reimburse = f.type === "reimburse";
+  const skipGa = !reimburse && f.requires_ga === "0";
   const harga = Number(digits(f.harga)) || 0;
   const qty = Number(f.qty) || 0;
 
   const submit = async () => {
     setError("");
     if (!f.company_ids.length) return setError("Kategori wajib dipilih.");
-    if (!f.nama_barang.trim()) return setError("Nama barang wajib diisi.");
+    if (!f.nama_barang.trim()) return setError(reimburse ? "Nama pengeluaran wajib diisi." : "Nama barang wajib diisi.");
     if (!f.alasan_pembelian.trim()) return setError("Alasan pembelian wajib diisi.");
+    if (reimburse && !f.atas_nama.trim()) return setError("Atas nama wajib diisi.");
     if (!(qty > 0)) return setError("Jumlah harus lebih dari 0.");
     if (skipGa && f.vendor_mode === "offline" && !f.offline_desc.trim()) return setError("Keterangan tempat (offline) wajib diisi.");
     if (skipGa && f.vendor_mode === "link" && (!f.link_url.trim() || !f.link_title.trim())) return setError("Judul dan URL link wajib diisi untuk sumber Link.");
 
     const fd = new FormData();
+    fd.append("type", f.type);
+    if (reimburse) {
+      if (f.bank_id) fd.append("bank_id", f.bank_id);
+      fd.append("bank_account_number", f.bank_account_number.trim());
+      fd.append("atas_nama", f.atas_nama.trim());
+    }
     fd.append("tanggal_pengajuan", f.tanggal_pengajuan);
     fd.append("company_ids", JSON.stringify(f.company_ids));
     fd.append("outlet_ids", JSON.stringify(needsOutlet ? f.outlet_ids : []));
@@ -108,7 +127,7 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
       <div className="relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
         <div className="flex items-start justify-between border-b border-slate-100 p-5">
           <div>
-            <h3 className="text-base font-bold text-slate-800">Buat Pengajuan</h3>
+            <h3 className="text-base font-bold text-slate-800">{reimburse ? "Buat Reimburse" : "Buat Pengajuan"}</h3>
             <p className="text-xs text-slate-500">Dibuat atas nama Anda dan langsung masuk ke SuperApp.</p>
           </div>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Tutup"><HiOutlineXMark className="h-5 w-5" /></button>
@@ -118,9 +137,15 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
           {!opt && !error && <p className="py-8 text-center text-xs text-slate-400">Memuat...</p>}
           {opt && (
             <>
+              <div className="grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1">
+                {[["pengajuan", "Pengajuan Barang"], ["reimburse", "Reimburse"]].map(([v, text]) => (
+                  <button key={v} type="button" aria-pressed={f.type === v} onClick={() => setF((p) => ({ ...p, type: v }))} className={cn("rounded-xl py-2 text-xs font-bold transition", f.type === v ? "bg-white text-brand-700 shadow-sm" : "text-slate-500 hover:text-slate-700")}>{text}</button>
+                ))}
+              </div>
+
               <div className="grid gap-3 sm:grid-cols-2">
                 <div>
-                  <p className={lbl}>Kategori Pengajuan <span className="text-rose-500">*</span></p>
+                  <p className={lbl}>Kategori <span className="text-rose-500">*</span></p>
                   <div className="mt-1">
                     <MultiSelect
                       ariaLabel="Kategori pengajuan"
@@ -152,6 +177,7 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
                 </label>
               </div>
 
+              {!reimburse && (
               <div className="rounded-2xl border border-cyan-200/80 bg-cyan-50/40 p-3">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-cyan-700">Approval General Affair</p>
                 <div className="mt-2 flex flex-wrap gap-4">
@@ -165,9 +191,10 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
                   </label>
                 </div>
               </div>
+              )}
 
               <div className="space-y-3">
-                <label className={cn("block", lbl)}>Nama Barang <span className="text-rose-500">*</span>
+                <label className={cn("block", lbl)}>{reimburse ? "Nama Pengeluaran" : "Nama Barang"} <span className="text-rose-500">*</span>
                   <input value={f.nama_barang} onChange={set("nama_barang")} className={cn(inputCls, "mt-1")} placeholder="Contoh: Printer Epson L3150" />
                 </label>
                 <label className={cn("block", lbl)}>Deskripsi Lengkap
@@ -177,7 +204,7 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
                   <label className={lbl}>Merk / Brand
                     <input value={f.merk} onChange={set("merk")} className={cn(inputCls, "mt-1")} placeholder="Contoh: Canon, Epson" />
                   </label>
-                  <label className={lbl}>Estimasi Harga Satuan (Rp)
+                  <label className={lbl}>{reimburse ? "Harga Satuan (Rp)" : "Estimasi Harga Satuan (Rp)"}
                     <input inputMode="numeric" value={f.harga ? rp(Number(digits(f.harga))) : ""} onChange={(e) => setF((p) => ({ ...p, harga: digits(e.target.value) }))} className={cn(inputCls, "mt-1 tabular-nums")} placeholder="0" />
                     {harga > 0 && qty > 1 && <span className="mt-1 block text-[11px] font-semibold text-brand-700">Estimasi Total: Rp {rp(harga * qty)} ({qty} × {rp(harga)})</span>}
                   </label>
@@ -203,6 +230,26 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
                   </label>
                 </div>
               </div>
+
+              {reimburse && (
+                <div className="space-y-3 border-t border-slate-100 pt-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-cyan-700">Rekening Tujuan Reimburse</p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <label className={lbl}>Bank
+                      <select value={f.bank_id} onChange={set("bank_id")} className={cn(selectCls, "mt-1 w-full")}>
+                        <option value="">— Pilih bank —</option>
+                        {opt.banks.map((x) => <option key={x.bank_id} value={x.bank_id}>{x.bank_name}</option>)}
+                      </select>
+                    </label>
+                    <label className={lbl}>No. Rekening
+                      <input inputMode="numeric" value={f.bank_account_number} onChange={(e) => setF((p) => ({ ...p, bank_account_number: digits(e.target.value) }))} className={cn(inputCls, "mt-1")} />
+                    </label>
+                    <label className={lbl}>Atas Nama <span className="text-rose-500">*</span>
+                      <input value={f.atas_nama} maxLength={200} onChange={set("atas_nama")} className={cn(inputCls, "mt-1")} />
+                    </label>
+                  </div>
+                </div>
+              )}
 
               {skipGa && (
                 <div className="space-y-3 border-t border-slate-100 pt-3">
