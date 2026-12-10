@@ -5,7 +5,7 @@ import { getPosDay, getPosDetail, postPos, postPosAll, postSync, getRefreshPrevi
 import { getNota } from '../../controllers/pos/nota.controller.js';
 import { getSetoran, getSetoranDetail, koreksiSetoran, postSetoranSync } from '../../controllers/pos/setoran.controller.js';
 import { getFocMeta, getTransactions, getVoids, exportTransactions } from '../../controllers/pos/foc.controller.js';
-import { listRefunds, getRefund, approveRefund, rejectRefund, saveSurat, getSuratPdf, buktiMiddleware, uploadBukti } from '../../controllers/pos/refund.controller.js';
+import { listRefunds, getRefund, approveRefund, rejectRefund, saveSurat, getSuratPdf, buktiMiddleware, uploadBukti, journalRefund, getRefundJournalSuggestion } from '../../controllers/pos/refund.controller.js';
 
 const router = express.Router();
 
@@ -27,6 +27,8 @@ router.post('/pos/refunds/:id/reject', rejectRefund);
 router.put('/pos/refunds/:id/surat', saveSurat);
 router.get('/pos/refunds/:id/surat.pdf', getSuratPdf);
 router.post('/pos/refunds/:id/bukti', buktiMiddleware, uploadBukti);
+router.get('/pos/refunds/:id/journal', getRefundJournalSuggestion);
+router.post('/pos/refunds/:id/journal', journalRefund);
 router.get('/pos/setoran', getSetoran);
 router.post('/pos/setoran/sync', postSetoranSync);
 router.get('/pos/setoran/:id', getSetoranDetail);

@@ -37,8 +37,9 @@ const SOURCE_BADGE = {
   KAS_KECIL: { label: "Kas kecil", cls: "bg-amber-50 text-amber-700 border-amber-200" },
   REKON_BANK: { label: "Bank", cls: "bg-cyan-50 text-cyan-700 border-cyan-200" },
   PENGAJUAN: { label: "Pengajuan", cls: "bg-orange-50 text-orange-700 border-orange-200" },
-  ALOKASI: { label: "Alokasi", cls: "bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200" },
   SETORAN_KASIR: { label: "Setoran Kasir", cls: "bg-sky-50 text-sky-700 border-sky-200" },
+  REFUND: { label: "Refund", cls: "bg-rose-50 text-rose-700 border-rose-200" },
+  DEPOSIT: { label: "Deposit", cls: "bg-teal-50 text-teal-700 border-teal-200" },
 };
 
 const STATUS_BADGE = JOURNAL_STATUS;
@@ -223,8 +224,9 @@ export default function JurnalUmum() {
               <option value="REKONSILIASI">Rekonsiliasi</option>
               <option value="REKON_BANK">Bank (biaya admin)</option>
               <option value="PENGAJUAN">Pengajuan</option>
-              <option value="ALOKASI">Alokasi biaya pusat</option>
               <option value="SETORAN_KASIR">Setoran kasir</option>
+              <option value="REFUND">Refund pendapatan</option>
+              <option value="DEPOSIT">Deposit non-member</option>
               <option value="MANUAL">Manual</option>
             </FieldSelect>
             <FieldSelect label="Status" value={statusFilter} onChange={setStatusFilter}>

@@ -8,6 +8,7 @@ import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { loadMe } from "../../utils/pengajuanAccess.js";
 import { employeeNames, assetUrl, posNotaUrl } from "./nota.controller.js";
 import { addDepositBalance, walletFromMethod, httpError } from "../../utils/posWallet.js";
+import { postRefundJournal, suggestRefundJournal, refundJournalOf } from "../../utils/refundJournal.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // REFUND PENDAPATAN (Frontliner Kasir › Refund Pendapatan)
@@ -241,7 +242,11 @@ export async function getRefund(req, res) {
         kronologi: review.kronologi, recipient_name: review.recipient_name, recipient_bank: review.recipient_bank, recipient_account: review.recipient_account,
         requester_group: group, letter_no: review.letter_no, letter_date: review.letter_date ? String(review.letter_date).slice(0, 10) : null,
         letter_saved: saved, proof_url: proofLocalUrl(review), proof_uploaded_at: review.proof_uploaded_at, reject_reason: review.reject_reason, pos_synced: Boolean(review.pos_synced_at),
+        pay_account_id: review.pay_account_id ? Number(review.pay_account_id) : null,
       } : null,
+      journal: await refundJournalOf(Number(r.id)),
+      // Refund uang karena Hapus Nota tidak dijurnal (sudah tercakup Perbarui jurnal POS)
+      journal_not_needed: r.refund_type !== "Deposit" && /hapuss*nota/i.test(String(r.source || "")),
       default_kronologi: defaultKronologi(d),
       chat_text: review && saved ? chatText({ r, outlet_name: d.outlet_name, review }) : null,
     });
@@ -417,7 +422,8 @@ export async function saveSurat(req, res) {
           );
         }
         await conn.commit();
-        return res.json({ message: "Surat tersimpan." + (await syncApprovedToPos(id, (await loadMe(req))?.employee_id)) });
+        const synced = await syncApprovedToPos(id, (await loadMe(req))?.employee_id);
+        return res.json({ message: "Surat tersimpan."+ synced });
       } catch (err) {
         await conn.rollback().catch(() => {});
         if (err.code === "ER_DUP_ENTRY" && attempt < 2) continue; // nomor urut bentrok dengan pengguna lain → ambil ulang
@@ -547,10 +553,37 @@ export async function uploadBukti(req, res) {
     }
     await alfiPool.query("UPDATE tr_refund_review SET proof_url = ?, proof_uploaded_at = NOW() WHERE pos_refund_id = ?", [`/uploads/refunds/${req.file.filename}`, id]);
     if (cur.proof_url) fs.unlink(path.join(UPLOAD_DIR, path.basename(cur.proof_url)), () => {});
-    return res.status(201).json({ message: "Bukti refund tersimpan." + (await syncApprovedToPos(id, (await loadMe(req))?.employee_id)) });
+    const synced = await syncApprovedToPos(id, (await loadMe(req))?.employee_id);
+    return res.status(201).json({ message: "Bukti refund tersimpan." + synced });
   } catch (err) {
     console.error("[uploadBukti]", err);
     return res.status(500).json({ message: "Gagal menyimpan bukti", error: err.message });
+  }
+}
+
+// GET /pos/refunds/:id/journal — saran jurnal (bisa diedit Finance sebelum dibuat)
+export async function getRefundJournalSuggestion(req, res) {
+  try {
+    const id = toId(req.params.id);
+    if (!id) return res.status(400).json({ message: "ID tidak valid." });
+    return res.json(await suggestRefundJournal(id));
+  } catch (err) {
+    console.error("[getRefundJournalSuggestion]", err);
+    return res.status(500).json({ message: "Gagal menyiapkan saran jurnal", error: err.message });
+  }
+}
+
+// POST /pos/refunds/:id/journal {date, lines} — buat jurnal dari baris yang sudah diperiksa Finance
+export async function journalRefund(req, res) {
+  try {
+    const id = toId(req.params.id);
+    if (!id) return res.status(400).json({ message: "ID tidak valid." });
+    const j = await postRefundJournal(id, req.user?.id ?? null, req.body || {});
+    const ok = ["DIJURNAL", "SUDAH"].includes(j.status);
+    return res.status(ok ? 200 : 422).json({ ...j, message: j.message });
+  } catch (err) {
+    console.error("[journalRefund]", err);
+    return res.status(500).json({ message: "Gagal membuat jurnal", error: err.message });
   }
 }
 

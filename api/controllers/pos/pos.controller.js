@@ -31,12 +31,13 @@ export const ROLES = {
   // Bawaan sama dengan Pendapatan Layanan agar angka tidak berubah sampai finance memetakan akun sendiri
   PENDAPATAN_KECEPATAN: { label: "Pendapatan Ekspres (biaya kecepatan)", code: "4-1100" },
   DISKON_PENJUALAN: { label: "Diskon Penjualan", code: "4-1100" },
+  BIAYA_REFUND: { label: "Biaya Refund (Refund Pendapatan)", code: "6-2210" },
 };
 
 // Peran sisi pembayaran (urutan tampil)
 const PAYMENT_ROLES = ["KAS", "BANK", "PIUTANG_QRIS", "PIUTANG_EDC", "DEPOSIT_MEMBER", "SALDO_GRATIS", "SALDO_DEPOSIT"];
 
-function methodToRole(method = "") {
+export function methodToRole(method = "") {
   const m = String(method).trim().toLowerCase();
   if (m.startsWith("tunai")) return "KAS";
   if (m.startsWith("transfer")) return "BANK";
@@ -594,6 +595,40 @@ export async function getRefreshList(req, res) {
 }
 
 // ── GET /pos/refresh?date=&outlet_id= — perbandingan jurnal sekarang vs data POS sekarang ──
+// Semua nota tanggal itu yang dihapus, untuk menjelaskan selisih (penyebab paling umum).
+// Nota keluar dari hitungan POS sejak DIAJUKAN hapus; after_journal = diajukan setelah jurnal dibuat.
+// Info persetujuan dibaca dari teks delete_reason POS: "[APPROVED by KODE — Nama @ waktu ISO] Catatan: ...".
+async function deletedNotes(date, outletId, journalId) {
+  const [[je]] = await pool.query(`SELECT created_at FROM tr_journal_entries WHERE id = ?`, [journalId]);
+  const journalAt = je?.created_at ? new Date(je.created_at) : null;
+  const [rows] = await myWaschenPool.query(
+    `SELECT order_no, grand_total, delete_reason, delete_approval_status, delete_requested_at
+     FROM tr_transaction WHERE outlet_id = ? AND order_date >= ? AND order_date < DATE_ADD(?, INTERVAL 1 DAY) AND is_delete_requested = 1
+     ORDER BY delete_requested_at, id`,
+    [outletId, date, date]
+  );
+  const wib = (d) => (d ? new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Jakarta", dateStyle: "short", timeStyle: "short" }).format(d) : null);
+  return rows
+    .map((r) => {
+      const text = String(r.delete_reason || "");
+      const m = text.match(/\[APPROVED by [^\]]*?—\s*([^@\]]+?)\s*@\s*([^\]]+)\]/);
+      const approvedAt = m ? new Date(m[2].trim()) : null;
+      const note = (text.match(/Catatan:\s*([\s\S]*)$/) || [])[1];
+      const requestedAt = r.delete_requested_at ? new Date(r.delete_requested_at) : null;
+      return {
+        order_no: r.order_no,
+        amount: toFixed2(r.grand_total),
+        reason: text.split("[APPROVED")[0].trim() || "-",
+        note: note ? note.trim() : null,
+        approved: Number(r.delete_approval_status) === 1,
+        approved_by: m ? m[1].trim() : null,
+        approved_at: approvedAt && !Number.isNaN(approvedAt.getTime()) ? wib(approvedAt) : null,
+        requested_at: wib(requestedAt),
+        after_journal: Boolean(journalAt && requestedAt && requestedAt > journalAt),
+      };
+    });
+}
+
 export async function getRefreshPreview(req, res) {
   try {
     const { date } = req.query;
@@ -629,7 +664,11 @@ export async function getRefreshPreview(req, res) {
       .sort((x, y) => x.code.localeCompare(y.code));
 
     const [[old]] = await pool.query(`SELECT revenue, payments, notes_count FROM tr_pos_batch WHERE outlet_id = ? AND batch_date = ?`, [outletId, date]);
+    const deleted = await deletedNotes(date, outletId, batch.journal_id);
+    const [[jc]] = await pool.query(`SELECT DATE_FORMAT(created_at, '%Y-%m-%d %H:%i') AS at FROM tr_journal_entries WHERE id = ?`, [batch.journal_id]);
     return res.json({
+      deleted,
+      journal_created_at: jc?.at || null,
       journal_no: batch.entry_no,
       old: { revenue: toFixed2(old.revenue), payments: toFixed2(old.payments), notes_count: Number(old.notes_count) },
       new: { revenue: row.revenue, payments: row.payments_total, notes_count: row.notes_count },

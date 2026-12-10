@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { HiOutlineArrowUpTray, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineClipboardDocument, HiOutlineDocumentArrowDown, HiOutlineDocumentText, HiOutlinePhoto, HiOutlineXMark } from "react-icons/hi2";
 import { api, apiFileUrl, getToken } from "../../lib/api";
 import { filterQuery } from "./FocFilter";
+import AccountSelect from "../purchasing/components/AccountSelect";
 
 // Frontliner Kasir › Refund Pendapatan.
 // Pengajuan refund dari POS. Finance: Approve / Tolak → isi kronologi + rekening → unduh surat PDF → unggah bukti refund.
@@ -84,6 +85,75 @@ function Proof({ src, caption }) {
   );
 }
 
+// Jurnal refund: form Debit (akun) · Kredit (akun) · Nominal berisi SARAN; jurnal dibuat saat Finance klik Buat jurnal.
+const num = (v) => (typeof v === "number" ? Math.round(v) : Number(String(v ?? "").replace(/[^0-9]/g, "")) || 0);
+function JournalInfo({ d, onDone }) {
+  const [sug, setSug] = useState(null);
+  const [accounts, setAccounts] = useState([]);
+  const [debit, setDebit] = useState("");
+  const [credit, setCredit] = useState("");
+  const [amount, setAmount] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [err, setErr] = useState("");
+  const open = d.state === "DONE" && !d.journal;
+
+  useEffect(() => {
+    if (!open) return;
+    api(`/finance-ho/pos/refunds/${d.id}/journal`).then((r) => {
+      setSug(r);
+      if (r.status === "SARAN") {
+        setDebit(r.debit_account_id ? String(r.debit_account_id) : "");
+        setCredit(r.credit_account_id ? String(r.credit_account_id) : "");
+        setAmount(num(r.amount));
+      }
+    }).catch((e) => setErr(e.message));
+    api("/finance-ho/accounts/select?headers=1").then((r) => setAccounts(r.data || [])).catch(() => {});
+  }, [open, d.id]);
+
+  if (d.state !== "DONE") return null;
+  if (d.journal) return <div className="rounded-xl border border-slate-200 bg-slate-50 p-3"><Label>Jurnal</Label><p className="mt-1 text-slate-700">Sudah dijurnal: <b className="font-mono">{d.journal.entry_no}</b>.</p></div>;
+
+  const make = async () => {
+    setBusy(true); setErr(""); setMsg("");
+    try {
+      const r = await api(`/finance-ho/pos/refunds/${d.id}/journal`, { method: "POST", body: JSON.stringify({ debit_account_id: Number(debit), credit_account_id: Number(credit), amount }) });
+      setMsg(r.message); await onDone?.();
+    } catch (e) { setErr(e.message); } finally { setBusy(false); }
+  };
+  const ready = debit && credit && debit !== credit && amount > 0;
+
+  return (
+    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <Label>Jurnal</Label>
+      {!sug && !err && <p className="mt-1 text-slate-400">Memuat...</p>}
+      {sug && sug.status !== "SARAN" && <p className="mt-1 text-slate-600">{sug.message}</p>}
+      {sug?.status === "SARAN" && (
+        <div className="mt-2 space-y-2.5">
+          {sug.note && <p className="rounded-lg border border-amber-200 bg-amber-50 p-2 text-[11px] text-amber-800">{sug.note}</p>}
+          <div>
+            <p className="mb-1 font-semibold text-slate-600">Debit</p>
+            <AccountSelect accounts={accounts} value={debit} onChange={setDebit} placeholder="— Pilih akun debit —" ariaLabel="Akun debit" />
+          </div>
+          <div>
+            <p className="mb-1 font-semibold text-slate-600">Kredit</p>
+            <AccountSelect accounts={accounts} value={credit} onChange={setCredit} placeholder="— Pilih akun kredit —" ariaLabel="Akun kredit" />
+          </div>
+          <label className="block font-semibold text-slate-600">Nominal
+            <input inputMode="numeric" value={amount ? rp(amount) : ""} onChange={(e) => setAmount(num(e.target.value))} placeholder="0" className={cn(inputCls, "text-right font-semibold tabular-nums")} />
+          </label>
+          {debit && debit === credit && <p className="text-[11px] font-semibold text-rose-600">Akun debit dan kredit tidak boleh sama.</p>}
+          <div className="flex justify-end">
+            <button type="button" disabled={busy || !ready} onClick={make} className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50">{busy ? "Memproses..." : "Buat jurnal"}</button>
+          </div>
+        </div>
+      )}
+      {msg && <p className="mt-1.5 text-[11px] font-semibold text-success-700">{msg}</p>}
+      {err && <p className="mt-1.5 text-[11px] font-semibold text-rose-600">{err}</p>}
+    </div>
+  );
+}
+
 function useDetail(id) {
   const [d, setD] = useState(null);
   const [error, setError] = useState("");
@@ -96,7 +166,7 @@ function useDetail(id) {
 
 // ── Modal Approve / Tolak ───────────────────────────────────────────────────
 function ReviewModal({ id, onClose, onChanged }) {
-  const { d, error } = useDetail(id);
+  const { d, error, reload } = useDetail(id);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [rejecting, setRejecting] = useState(false);
@@ -148,6 +218,7 @@ function ReviewModal({ id, onClose, onChanged }) {
               {d.pos_status === "Rejected" && d.pos_decision.note ? ` Alasan: ${d.pos_decision.note}` : ""}
             </p>
           )}
+          <JournalInfo d={d} onDone={reload} />
           {isDeposit && d.state === "PENDING" && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-800">Refund jenis <b>Deposit</b>: saat disetujui, saldo {d.customer_name} bertambah <b>Rp {rp(d.amount)}</b>. Tidak ada uang yang ditransfer.</p>}
           {err && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 font-semibold text-rose-700">{err}</p>}
         </>
@@ -303,6 +374,7 @@ function BuktiModal({ id, onClose, onChanged }) {
                 : <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-slate-400">Belum ada bukti refund. Unggah foto bukti transfer ke pelanggan (JPG, PNG, atau WEBP, maks. 5 MB).</p>}
             </div>
           </div>
+          <JournalInfo d={d} onDone={reload} />
           {err && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 font-semibold text-rose-700">{err}</p>}
         </>
       )}
