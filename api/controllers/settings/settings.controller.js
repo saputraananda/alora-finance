@@ -3,7 +3,6 @@ import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { ROLES as POS_ROLES } from "../pos/pos.controller.js";
 import { ROLES as REKON_ROLES } from "../rekon/rekon.controller.js";
 import { BANK_ROLES } from "../rekon/bank.controller.js";
-import { CLOSING_ROLES } from "../closing/closing.controller.js";
 import { ASSET_ROLES } from "../assets/assets.controller.js";
 import { SETORAN_ROLES } from "../pos/setoran.controller.js";
 
@@ -16,7 +15,7 @@ import { SETORAN_ROLES } from "../pos/setoran.controller.js";
 
 
 const OPENING_ROLES = { SALDO_AWAL_EKUITAS: { label: "Penyeimbang Saldo Awal (ekuitas)", code: "3-1002" } };
-const allRoles = () => ({ ...POS_ROLES, ...REKON_ROLES, ...BANK_ROLES, ...CLOSING_ROLES, ...OPENING_ROLES, ...ASSET_ROLES, ...SETORAN_ROLES });
+const allRoles = () => ({ ...POS_ROLES, ...REKON_ROLES, ...BANK_ROLES, ...OPENING_ROLES, ...ASSET_ROLES, ...SETORAN_ROLES });
 
 // ════════════════════════════ SALDO AWAL ═════════════════════════════════
 // Saldo diisi menurut saldo normal akun (positif = saldo normal). Selisih debit/kredit
