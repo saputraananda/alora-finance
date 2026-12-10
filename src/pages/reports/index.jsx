@@ -22,7 +22,7 @@ const REPORTS = [
   { id: "cash-diff", label: "Rekap selisih kas", sub: "Dari rekonsiliasi harian" },
   { id: "mdr", label: "Rekap MDR", sub: "Dari selisih QRIS/EDC yang dijelaskan" },
   { id: "cash-flow", label: "Arus kas", sub: "Uang masuk & keluar kas/bank" },
-  { id: "ap-aging", label: "Aging hutang", sub: "Menunggu modul Pembelian", disabled: true },
+  { id: "ap-aging", label: "Aging hutang", sub: "Sisa hutang kredit ke vendor" },
 ];
 
 const th = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400";
@@ -167,30 +167,76 @@ function TrialBalance({ d }) {
 }
 
 // ═════════════════════════ AGING PIUTANG ═════════════════════════════════
+// Kartu bisa diklik: kartu umur → tabel hanya pelanggan yang punya piutang di umur itu (urut terbesar); Total → semua.
 function Aging({ d }) {
+  const [sel, setSel] = useState("");
+  const card = (on) => cn("rounded-2xl border bg-white p-4 text-left transition hover:border-brand-300", on ? "border-brand-500 ring-2 ring-brand-500/15" : "border-slate-200");
+  const selIdx = d.buckets.findIndex((b) => b.key === sel);
+  const rows = sel ? d.top_by_bucket?.[sel] || [] : d.top_customers;
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total piutang</p><p className="mt-1 text-lg font-extrabold">Rp {rp(d.total)}</p><p className="text-[11px] text-slate-400">{rp(d.count)} nota</p></div>
+        <button type="button" onClick={() => setSel("")} className={card(!sel)}><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total piutang</p><p className="mt-1 text-lg font-extrabold">Rp {rp(d.total)}</p><p className="text-[11px] text-slate-400">{rp(d.count)} nota</p></button>
         {d.buckets.map((b) => (
-          <div key={b.key} className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{b.label}</p><p className="mt-1 text-lg font-extrabold">{rp(b.amount)}</p><p className="text-[11px] text-slate-400">{rp(b.count)} nota</p></div>
+          <button type="button" key={b.key} onClick={() => setSel(sel === b.key ? "" : b.key)} className={card(sel === b.key)}><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{b.label}</p><p className="mt-1 text-lg font-extrabold">{rp(b.amount)}</p><p className="text-[11px] text-slate-400">{rp(b.count)} nota</p></button>
         ))}
       </div>
       <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
         <table className="w-full text-left text-xs">
-          <thead className="border-b border-slate-100 bg-slate-50"><tr><th className={th}>Pelanggan</th>{d.buckets.map((b) => <th key={b.key} className={cn(th, "text-right")}>{b.label}</th>)}<th className={cn(th, "text-right")}>Total</th><th className={cn(th, "text-right")}>Tertua</th></tr></thead>
+          <thead className="border-b border-slate-100 bg-slate-50"><tr><th className={th}>Pelanggan</th>{d.buckets.map((b) => <th key={b.key} className={cn(th, "text-right", sel === b.key && "text-brand-700")}>{b.label}</th>)}<th className={cn(th, "text-right")}>Total</th><th className={cn(th, "text-right")}>Tertua</th></tr></thead>
           <tbody className="divide-y divide-slate-100">
-            {d.top_customers.map((c, i) => (
+            {rows.length === 0 && <tr><td colSpan={7} className="px-3 py-8 text-center text-slate-400">Tidak ada piutang di kelompok umur ini.</td></tr>}
+            {rows.map((c, i) => (
               <tr key={i} className="hover:bg-slate-50/60">
                 <td className="px-3 py-2 font-semibold text-slate-800">{c.customer} <span className="font-normal text-slate-400">· {c.count} nota</span></td>
-                {c.buckets.map((v, k) => <td key={k} className="px-3 py-2 text-right tabular-nums text-slate-600">{v ? rp(v) : "-"}</td>)}
+                {c.buckets.map((v, k) => <td key={k} className={cn("px-3 py-2 text-right tabular-nums", k === selIdx ? "bg-brand-50/50 font-semibold text-slate-800" : "text-slate-600")}>{v ? rp(v) : "-"}</td>)}
                 <td className="px-3 py-2 text-right font-semibold tabular-nums">{rp(c.amount)}</td>
                 <td className="px-3 py-2 text-right tabular-nums text-slate-500">{rp(c.oldest)} hari</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <p className="border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-500">Menampilkan 50 pelanggan dengan sisa terbesar. Umur dihitung sejak nota dibuat (belum ada kebijakan jatuh tempo). Dibaca dari POS per {dmy(d.as_of)}.</p>
+        <p className="border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-500">{sel ? `Menampilkan 50 pelanggan dengan piutang umur ${d.buckets[selIdx]?.label} terbesar. Klik kartu lagi untuk kembali ke semua.` : "Menampilkan 50 pelanggan dengan sisa terbesar."} Umur dihitung sejak nota dibuat (belum ada kebijakan jatuh tempo). Dibaca dari POS per {dmy(d.as_of)}.</p>
+      </div>
+    </div>
+  );
+}
+
+// ═════════════════════════ AGING HUTANG ══════════════════════════════════
+// Sama seperti Aging piutang: kartu bisa diklik untuk menyaring tabel vendor per kelompok umur.
+function ApAging({ d }) {
+  const [sel, setSel] = useState("");
+  const card = (on) => cn("rounded-2xl border bg-white p-4 text-left transition hover:border-brand-300", on ? "border-brand-500 ring-2 ring-brand-500/15" : "border-slate-200");
+  const selIdx = d.buckets.findIndex((b) => b.key === sel);
+  const rows = sel ? d.top_by_bucket?.[sel] || [] : d.top_vendors;
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
+        <button type="button" onClick={() => setSel("")} className={card(!sel)}><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total hutang</p><p className="mt-1 text-lg font-extrabold">Rp {rp(d.total)}</p><p className="text-[11px] text-slate-400">{rp(d.count)} pengajuan</p></button>
+        {d.buckets.map((b, i) => (
+          <button type="button" key={b.key} onClick={() => setSel(sel === b.key ? "" : b.key)} className={card(sel === b.key)}>
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{b.label}</p>
+            <p className={cn("mt-1 text-lg font-extrabold", i > 0 && b.amount > 0 && "text-rose-600")}>{rp(b.amount)}</p>
+            <p className="text-[11px] text-slate-400">{rp(b.count)} pengajuan</p>
+          </button>
+        ))}
+      </div>
+      <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
+        <table className="w-full text-left text-xs">
+          <thead className="border-b border-slate-100 bg-slate-50"><tr><th className={th}>Vendor</th>{d.buckets.map((b) => <th key={b.key} className={cn(th, "text-right", sel === b.key && "text-brand-700")}>{b.label}</th>)}<th className={cn(th, "text-right")}>Total</th><th className={cn(th, "text-right")}>Terlama lewat</th></tr></thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-400">{sel ? "Tidak ada hutang di kelompok ini." : "Tidak ada hutang kredit yang belum lunas."}</td></tr>}
+            {rows.map((v) => (
+              <tr key={v.vendor} className="hover:bg-slate-50/60">
+                <td className="px-3 py-2 font-semibold text-slate-800" title={v.items.map((it) => `${it.pr_code} · ${it.item || "-"} · sisa Rp ${rp(it.sisa)}`).join("\n")}>{v.vendor} <span className="font-normal text-slate-400">· {v.count} pengajuan</span></td>
+                {v.buckets.map((x, k) => <td key={k} className={cn("px-3 py-2 text-right tabular-nums", k === selIdx ? "bg-brand-50/50 font-semibold text-slate-800" : "text-slate-600")}>{x ? rp(x) : "-"}</td>)}
+                <td className="px-3 py-2 text-right font-semibold tabular-nums">{rp(v.amount)}</td>
+                <td className={cn("px-3 py-2 text-right tabular-nums", v.max_overdue ? "font-semibold text-rose-600" : "text-slate-400")}>{v.max_overdue ? `${rp(v.max_overdue)} hari` : "-"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-500">Sisa hutang pengajuan kredit ke vendor (dari SuperApp), dihitung dari tanggal jatuh tempo; tanpa jatuh tempo dianggap belum jatuh tempo. Tidak dibagi per cabang, jadi filter Cabang dan Periode tidak berpengaruh. Arahkan kursor ke nama vendor untuk melihat pengajuannya. Per {dmy(d.as_of)}.</p>
       </div>
     </div>
   );
@@ -411,13 +457,13 @@ export default function LaporanKeuangan() {
 
   const active = REPORTS.find((r) => r.id === type);
   const [exporting, setExporting] = useState(false);
-  const periodLabelText = type === "balance-sheet" || type === "aging" ? `per ${dmy(ready ? data.as_of : null)}` : period.custom ? periodText(period) : `${cutoffMonthLabel(month)} (${cutoffRangeLabel(month)})`;
+  const periodLabelText = type === "balance-sheet" || type === "aging" || type === "ap-aging" ? `per ${dmy(ready ? data.as_of : null)}` : period.custom ? periodText(period) : `${cutoffMonthLabel(month)} (${cutoffRangeLabel(month)})`;
   const outletName = outlet === "PUSAT" ? "Pusat" : outlets.find((o) => String(o.id) === outlet)?.name || "Semua cabang";
 
   // PDF: dokumen cetak terpisah (PrintReport), lalu dialog cetak browser
   const [printing, setPrinting] = useState(false);
   const printFrom = data?.period?.from || range?.from;
-  const printTo = type === "balance-sheet" || type === "aging" ? data?.as_of : data?.period?.to;
+  const printTo = type === "balance-sheet" || type === "aging" || type === "ap-aging" ? data?.as_of : data?.period?.to;
   useEffect(() => {
     if (!printing) return undefined;
     const prevTitle = document.title;
@@ -496,7 +542,7 @@ export default function LaporanKeuangan() {
             <div>
               <h2 className="text-sm font-extrabold text-slate-800">{active.label}</h2>
               <p className="text-[11px] text-slate-400">
-                {outletName} · {type === "balance-sheet" || type === "aging" ? `per ${dmy(ready ? data.as_of : null)}` : period.custom ? periodText(period) : `${cutoffMonthLabel(month)} (${cutoffRangeLabel(month)})`}
+                {outletName} · {type === "balance-sheet" || type === "aging" || type === "ap-aging" ? `per ${dmy(ready ? data.as_of : null)}` : period.custom ? periodText(period) : `${cutoffMonthLabel(month)} (${cutoffRangeLabel(month)})`}
               </p>
             </div>
             <div className="no-print flex items-center gap-2">
@@ -516,6 +562,7 @@ export default function LaporanKeuangan() {
               {type === "balance-sheet" && <BalanceSheet d={data} />}
               {type === "trial-balance" && <TrialBalance d={data} />}
               {type === "aging" && <Aging d={data} />}
+              {type === "ap-aging" && <ApAging d={data} />}
               {type === "cash-diff" && <CashDiff d={data} />}
               {type === "mdr" && <Mdr d={data} />}
               {type === "cash-flow" && <CashFlow d={data} compare={compare} glLink={glLink} />}

@@ -19,6 +19,7 @@ export const PRINT_TITLE = {
   "balance-sheet": "Neraca",
   "trial-balance": "Neraca Saldo",
   aging: "Aging Piutang",
+  "ap-aging": "Aging Hutang",
   "cash-diff": "Rekap Selisih Kas",
   mdr: "Rekap MDR",
   "cash-flow": "Laporan Arus Kas (Metode Langsung)",
@@ -78,6 +79,13 @@ function build(type, d, compare) {
     d.top_customers.forEach((c) => R.push({ kind: "row", cells: [c.customer, ...c.buckets.map((v) => (v ? rp(v) : "-")), rp(c.amount), `${rp(c.oldest)} hari`] }));
     grand(`Total semua piutang (${rp(d.count)} nota)`, ...d.buckets.map((b) => rp(b.amount)), rp(d.total), "");
     return { cols, rows: R, compact: true, notes: ["Rincian menampilkan 50 pelanggan dengan sisa terbesar; total mencakup semua nota. Umur dihitung sejak nota dibuat. Dibaca dari POS."] };
+  }
+
+  if (type === "ap-aging") {
+    const cols = [{ label: "Vendor" }, ...d.buckets.map((b) => ({ label: b.label, num: true })), { label: "Total", num: true }, { label: "Terlama lewat", num: true }];
+    d.top_vendors.forEach((v) => R.push({ kind: "row", cells: [`${v.vendor} (${v.count})`, ...v.buckets.map((x) => (x ? rp(x) : "-")), rp(v.amount), v.max_overdue ? `${rp(v.max_overdue)} hari` : "-"] }));
+    grand(`Total hutang (${rp(d.count)} pengajuan)`, ...d.buckets.map((b) => rp(b.amount)), rp(d.total), "");
+    return { cols, rows: R, compact: true, notes: ["Sisa hutang pengajuan kredit ke vendor (SuperApp), dihitung dari tanggal jatuh tempo. Tidak dibagi per cabang."] };
   }
 
   if (type === "cash-diff") {
@@ -153,7 +161,7 @@ const CSS = `
 `;
 
 export default function PrintReport({ type, data, compare, outletName, from, to, prevFrom, prevTo }) {
-  const pointInTime = type === "balance-sheet" || type === "aging";
+  const pointInTime = type === "balance-sheet" || type === "aging" || type === "ap-aging";
   const { cols, rows, notes = [], compact } = build(type, data, compare);
   const now = new Date();
   const printed = `${dmy(now.toISOString().slice(0, 10))} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;

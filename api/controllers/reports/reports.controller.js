@@ -1,6 +1,7 @@
 import { pool, getOutlets } from "../../db/pool.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { computeAging } from "../../utils/aging.js";
+import { computeApAging } from "../../utils/apAging.js";
 import { computeCashFlow, loadCashFlowGroups } from "../../utils/cashFlow.js";
 import { cutoffRange, currentCutoffMonth, shiftMonth } from "../dashboard/dashboard.controller.js";
 
@@ -320,6 +321,15 @@ export async function getCashFlow(req, res) {
     });
   } catch (err) {
     return fail(res, "getCashFlow", err);
+  }
+}
+
+// ── Aging hutang vendor (pengajuan kredit SuperApp) — tidak dibagi per cabang ──
+export async function getApAgingReport(req, res) {
+  try {
+    return res.json(await computeApAging(todayWib(), 50));
+  } catch (err) {
+    return fail(res, "getApAgingReport", err);
   }
 }
 

@@ -104,6 +104,19 @@ function aging(d) {
   };
 }
 
+function apAging(d) {
+  const b = d.buckets;
+  return {
+    widths: [40, ...b.map(() => 18), 18, 16],
+    header: [["Vendor", ...b.map((x) => x.label), "Total", "Terlama lewat"]],
+    summary: [["Total hutang", d.total, `${new Intl.NumberFormat("id-ID").format(d.count)} pengajuan`], ...b.map((x) => [x.label, x.amount, `${new Intl.NumberFormat("id-ID").format(x.count)} pengajuan`])],
+    rows: d.top_vendors.length
+      ? d.top_vendors.map((v) => ({ kind: "line", cells: [`${v.vendor} · ${v.count} pengajuan`, ...v.buckets, v.amount, v.max_overdue ? { v: v.max_overdue, fmt: '#,##0" hari"' } : "-"] }))
+      : [{ kind: "empty", cells: ["Tidak ada hutang kredit yang belum lunas."], merge: [0, b.length + 2] }],
+    notes: ["Sisa hutang pengajuan kredit ke vendor (SuperApp), dihitung dari tanggal jatuh tempo. Tidak dibagi per cabang."],
+  };
+}
+
 function cashDiff(d) {
   const t = d.totals;
   return {
@@ -171,6 +184,7 @@ const BUILD = {
   "balance-sheet": (d) => balanceSheet(d),
   "trial-balance": (d) => trialBalance(d),
   aging: (d) => aging(d),
+  "ap-aging": (d) => apAging(d),
   "cash-diff": (d) => cashDiff(d),
   mdr: (d) => mdr(d),
   "cash-flow": (d, c) => cashFlow(d, c),

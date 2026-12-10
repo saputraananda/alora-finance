@@ -7,6 +7,7 @@ import {
   getCashDiffReport,
   getMdrReport,
   getAgingReport,
+  getApAgingReport,
   getCashFlow,
 } from '../../controllers/reports/reports.controller.js';
 
@@ -20,6 +21,7 @@ router.get('/reports/balance-sheet', getBalanceSheet);
 router.get('/reports/cash-diff', getCashDiffReport);
 router.get('/reports/mdr', getMdrReport);
 router.get('/reports/aging', getAgingReport);
+router.get('/reports/ap-aging', getApAgingReport);
 router.get('/reports/cash-flow', getCashFlow);
 
 export default router;

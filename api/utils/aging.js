@@ -44,16 +44,20 @@ export async function computeAging(outletId, today, topN = 5, unit = "all") {
     custMap.set(ck, c);
   });
   buckets.forEach((b) => (b.amount = toFixed2(b.amount)));
-  const customers = [...custMap.values()]
-    .sort((a, b) => b.amount - a.amount)
-    .slice(0, topN)
-    .map((c) => ({ ...c, amount: toFixed2(c.amount), buckets: c.buckets.map(toFixed2) }));
+  const view = (c) => ({ ...c, amount: toFixed2(c.amount), buckets: c.buckets.map(toFixed2) });
+  const all = [...custMap.values()];
+  const customers = [...all].sort((a, b) => b.amount - a.amount).slice(0, topN).map(view);
+  // Untuk kartu umur yang diklik di Laporan: pelanggan teratas per kelompok umur
+  const topByBucket = Object.fromEntries(
+    AGING_BUCKETS.map((bk, i) => [bk.key, all.filter((c) => c.buckets[i] > 0.004).sort((x, y) => y.buckets[i] - x.buckets[i]).slice(0, topN).map(view)])
+  );
   return {
     as_of: today,
     total: toFixed2(total),
     count: unpaid.length,
     buckets,
     top_customers: customers,
+    top_by_bucket: topByBucket,
     over_90_percent: total > 0 ? toFixed2((buckets[3].amount / total) * 100) : 0,
   };
 }
