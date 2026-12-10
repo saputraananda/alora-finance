@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { HiOutlineMagnifyingGlass, HiOutlinePhoto, HiOutlineXMark } from "react-icons/hi2";
+import { HiOutlineArrowLeft, HiOutlineMagnifyingGlass, HiOutlinePhoto, HiOutlineXMark } from "react-icons/hi2";
 import { api } from "../../lib/api";
 import NotaModal from "../../components/NotaModal";
+import DepositJournalModal from "./DepositJournalModal";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Math.abs(Number(n) || 0));
@@ -17,10 +18,10 @@ export default function DepositHistoryDialog({ id, nonMember = false, onClose })
   const [tipe, setTipe] = useState("");
   const [nota, setNota] = useState(null);
   const [photo, setPhoto] = useState(null);
+  const [jr, setJr] = useState(null);
 
-  useEffect(() => {
-    api(`/finance-ho/customers/deposit/${id}${nonMember ? "?wallet=non-member" : ""}`).then(setD).catch(() => setD({ rows: [], member: { name: "-", balance: 0 } }));
-  }, [id, nonMember]);
+  const load = () => api(`/finance-ho/customers/deposit/${id}${nonMember ? "?wallet=non-member" : ""}`).then(setD).catch(() => setD({ rows: [], member: { name: "-", balance: 0 } }));
+  useEffect(() => { load(); }, [id, nonMember]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -37,9 +38,14 @@ export default function DepositHistoryDialog({ id, nonMember = false, onClose })
       <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
         <div className="flex items-start justify-between border-b border-slate-100 p-5">
-          <div>
+          <div className="flex items-start gap-3">
+            <button type="button" onClick={onClose} className="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:border-brand-400 hover:text-brand-700">
+              <HiOutlineArrowLeft className="h-3.5 w-3.5" /> Kembali
+            </button>
+            <div>
             <h3 className="text-base font-bold text-slate-800">Riwayat deposit {d?.member?.name}</h3>
             <p className="text-xs text-slate-500">Saldo saat ini Rp {rp(d?.member?.balance)}{d?.member?.phone ? ` · ${d.member.phone}` : ""}</p>
+            </div>
           </div>
           <button type="button" onClick={onClose} aria-label="Tutup" className="text-slate-400 hover:text-slate-600"><HiOutlineXMark className="h-5 w-5" /></button>
         </div>
@@ -62,7 +68,7 @@ export default function DepositHistoryDialog({ id, nonMember = false, onClose })
           ) : (
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 bg-slate-50">
-                <tr><th className={th}>Tipe &amp; waktu</th><th className={th}>Kategori</th><th className={th}>Sumber</th><th className={th}>Cabang</th><th className={th}>Keterangan</th><th className={th}>Bukti</th><th className={cn(th, "text-right")}>Nominal</th></tr>
+                <tr><th className={th}>Tipe &amp; waktu</th><th className={th}>Kategori</th><th className={th}>Sumber</th><th className={th}>Cabang</th><th className={th}>Keterangan</th><th className={th}>Bukti</th>{nonMember && <th className={th}>Jurnal</th>}<th className={cn(th, "text-right")}>Nominal</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {rows.map((r) => (
@@ -76,6 +82,15 @@ export default function DepositHistoryDialog({ id, nonMember = false, onClose })
                     <td className="px-3 py-2.5 text-slate-600">{r.outlet_name}</td>
                     <td className="max-w-[220px] truncate px-3 py-2.5 font-semibold text-slate-700" title={r.keterangan}>{r.keterangan}</td>
                     <td className="px-3 py-2.5 text-slate-400">{r.has_proof ? <HiOutlinePhoto className="h-4 w-4 text-brand-600" title="Ada foto bukti" /> : "-"}</td>
+                    {nonMember && (
+                      <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+                        {r.journal_entry_no ? <span className="font-mono text-[10px] font-semibold text-success-700" title="Sudah dijurnal">✓ {r.journal_entry_no}</span>
+                          : r.journalable ? <button type="button" onClick={() => setJr(r)} className="whitespace-nowrap rounded-lg border border-brand-200 bg-brand-50 px-2 py-1 text-[10px] font-bold text-brand-700 hover:bg-brand-100">Buat jurnal</button>
+                          : r.tipe === "Keluar" ? <span className="text-[10px] font-semibold text-success-700" title="Pemakaian saldo sudah tercatat otomatis di jurnal kasir harian cabang">✓ Sudah otomatis</span>
+                          : r.deposit_type === "Refund" ? <span className="text-[10px] font-semibold text-amber-700" title="Buat jurnalnya di Frontliner Kasir → Refund Pendapatan">Belum – buat di Refund Pendapatan</span>
+                          : <span className="text-[10px] text-slate-500" title="Saldo gratis belum mengeluarkan uang; biayanya tercatat otomatis saat saldo dipakai">Tidak perlu</span>}
+                      </td>
+                    )}
                     <td className={cn("px-3 py-2.5 text-right font-bold tabular-nums", r.nominal >= 0 ? "text-success-600" : "text-rose-600")}>{r.nominal >= 0 ? "+" : "-"} Rp {rp(r.nominal)}</td>
                   </tr>
                 ))}
@@ -84,6 +99,7 @@ export default function DepositHistoryDialog({ id, nonMember = false, onClose })
           )}
         </div>
       </div>
+      {jr && <DepositJournalModal row={jr} onClose={() => setJr(null)} onDone={() => { setJr(null); load(); }} />}
       {nota && <NotaModal transactionId={nota} onClose={() => setNota(null)} />}
       {photo && (
         <div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/80 p-4" onClick={() => setPhoto(null)}>

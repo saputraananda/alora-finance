@@ -63,7 +63,8 @@ export default function DepositNonMember({ subnav }) {
 
       <PageHeader crumb="Pelanggan" icon={HiOutlineUsers} tone="bg-rose-50 text-rose-700" title="Riwayat Deposit"
         subtitle="Saldo tanpa membership: Deposit, Kompensasi, Partnership, KOL. Tidak hangus dan tidak bisa dicairkan."
-        subnav={subnav} search={<SearchBox value={search} onChange={setSearch} placeholder="Cari nama, kategori, atau alasan" />}>
+        search={<SearchBox value={search} onChange={setSearch} placeholder="Cari nama, kategori, atau alasan" />}>
+        {subnav}
         <FieldSelect label="Cabang" value={outlet} onChange={setOutlet}>
           <option value="">Semua</option>
           {(data?.outlets || []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}

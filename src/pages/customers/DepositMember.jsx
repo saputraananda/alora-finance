@@ -7,7 +7,7 @@ import {
 import { api } from "../../lib/api";
 import DepositHistoryDialog from "./DepositHistoryDialog";
 import DepositNonMember from "./DepositNonMember";
-import PageHeader, { FieldDateRange, FieldSelect, RefreshButton, SearchBox, SegmentedTabs } from "../../components/ui/PageHeader";
+import PageHeader, { FieldDateRange, FieldSelect, RefreshButton, SearchBox } from "../../components/ui/PageHeader";
 import { currentCutoffKey, cutoffRangeForKey } from "../../lib/cutoff";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
@@ -33,7 +33,12 @@ export default function DepositMember() {
   useEffect(() => {
     document.title = "Riwayat Deposit | Alora Finance";
   }, []);
-  const subnav = <SegmentedTabs tabs={TABS} value={tab} onChange={setTab} label="Jenis deposit" />;
+  // Jenis deposit dipilih lewat dropdown, supaya tab menu Pelanggan (Daftar Customer | Riwayat Deposit) tetap tampil
+  const subnav = (
+    <FieldSelect label="Jenis" value={tab} onChange={setTab}>
+      {TABS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+    </FieldSelect>
+  );
   return tab === "member" ? <MemberTab subnav={subnav} /> : <DepositNonMember subnav={subnav} />;
 }
 
@@ -84,7 +89,8 @@ function MemberTab({ subnav }) {
     <div className="space-y-5 p-4 sm:p-6">
       {memberId && <DepositHistoryDialog id={memberId} onClose={() => setMemberId(null)} />}
 
-      <PageHeader crumb="Pelanggan" icon={HiOutlineUsers} tone="bg-rose-50 text-rose-700" title="Riwayat Deposit" subtitle="Saldo member: uang yang sudah dibayar pelanggan dan belum dipakai." subnav={subnav} search={<SearchBox value={search} onChange={setSearch} placeholder="Cari nama atau telepon customer" />}>
+      <PageHeader crumb="Pelanggan" icon={HiOutlineUsers} tone="bg-rose-50 text-rose-700" title="Riwayat Deposit" subtitle="Saldo member: uang yang sudah dibayar pelanggan dan belum dipakai." search={<SearchBox value={search} onChange={setSearch} placeholder="Cari nama atau telepon customer" />}>
+        {subnav}
         <FieldSelect label="Cabang" value={outlet} onChange={(v) => { setOutlet(v); setPage(1); }}>
           <option value="">Semua</option>
           {(data?.outlets || []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}

@@ -1,6 +1,7 @@
 import { pool, myWaschenPool, getOutlets } from "../../db/pool.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { cutoffRange, currentCutoffMonth } from "../dashboard/dashboard.controller.js";
+import { depositJournalMap, isJournalableDeposit, postDepositJournal, suggestDepositJournal } from "../../utils/depositJournal.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // CUSTOMER > RIWAYAT DEPOSIT — dua tab, dibedakan oleh "dompet" tr_customer_deposit.wallet:
@@ -227,11 +228,26 @@ export async function getMemberMutations(req, res) {
     if (nonMemberOnly) {
       const [list] = await myWaschenPool.query(
         `SELECT d.id, DATE_FORMAT(d.created_at, '%Y-%m-%d %H:%i') AS at, d.outlet_id, d.type, d.wallet, d.amount,
-                d.payment_method, d.payment_proof_url, d.notes, t.id AS transaction_id, t.order_no
+                d.payment_method, d.payment_proof_url, d.notes, d.order_id, t.id AS transaction_id, t.order_no
          FROM tr_customer_deposit d LEFT JOIN tr_transaction t ON t.id = d.order_id
          WHERE d.customer_id = ? AND d.wallet <> 'Member' ORDER BY d.created_at DESC, d.id DESC LIMIT 200`,
         [id]
       );
+      const jmap = await depositJournalMap(list.filter(isJournalableDeposit).map((r) => r.id));
+      // Refund jadi deposit: cek jurnalnya di Refund Pendapatan (source REFUND, ref RF-<id refund POS>)
+      const refundTx = list.filter((r) => r.type === "Refund" && r.order_id).map((r) => Number(r.order_id));
+      const rfJournal = new Map(); // transaction_id → nomor jurnal
+      if (refundTx.length) {
+        const [rfs] = await myWaschenPool.query(`SELECT id, transaction_id FROM tr_transaction_refund WHERE refund_type = 'Deposit' AND transaction_id IN (?)`, [refundTx]);
+        if (rfs.length) {
+          const [js] = await pool.query(
+            `SELECT source_ref, entry_no FROM tr_journal_entries WHERE source_type = 'REFUND' AND source_ref IN (?) AND status <> 'REVERSED' AND reverses_entry_id IS NULL`,
+            [rfs.map((x) => `RF-${x.id}`)]
+          );
+          const byRef = new Map(js.map((j) => [j.source_ref, j.entry_no]));
+          for (const x of rfs) if (byRef.has(`RF-${x.id}`)) rfJournal.set(Number(x.transaction_id), byRef.get(`RF-${x.id}`));
+        }
+      }
       rows = list.map((r) => {
         const out = r.type === "Payment_Debit";
         return row(`d${r.id}`, r, {
@@ -239,6 +255,7 @@ export async function getMemberMutations(req, res) {
           keterangan: out && r.order_no ? `Nota ${r.order_no}` : r.notes || "-",
           nominal: out ? -toFixed2(Math.abs(r.amount)) : toFixed2(r.amount),
           transaction_id: r.transaction_id ? Number(r.transaction_id) : null, order_no: r.order_no,
+          deposit_id: Number(r.id), deposit_type: r.type, journalable: isJournalableDeposit(r), journal_entry_no: jmap.get(Number(r.id)) || (r.type === "Refund" ? rfJournal.get(Number(r.order_id)) || null : null),
         });
       });
     } else {
@@ -274,5 +291,30 @@ export async function getMemberMutations(req, res) {
   } catch (err) {
     console.error("[getMemberMutations]", err);
     return res.status(500).json({ message: "Gagal memuat riwayat deposit" });
+  }
+}
+
+// ── GET /customers/deposit/entry/:depositId/journal — saran jurnal deposit non-member yang masuk ──
+export async function getDepositJournalSuggestion(req, res) {
+  try {
+    const id = Number(req.params.depositId);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ message: "ID tidak valid." });
+    return res.json(await suggestDepositJournal(id));
+  } catch (err) {
+    console.error("[getDepositJournalSuggestion]", err);
+    return res.status(500).json({ message: "Gagal menyiapkan saran jurnal", error: err.message });
+  }
+}
+
+// ── POST /customers/deposit/entry/:depositId/journal {debit_account_id, credit_account_id, amount} ──
+export async function journalDeposit(req, res) {
+  try {
+    const id = Number(req.params.depositId);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ message: "ID tidak valid." });
+    const j = await postDepositJournal(id, req.user?.id ?? null, req.body || {});
+    return res.status(["DIJURNAL", "SUDAH"].includes(j.status) ? 200 : 422).json(j);
+  } catch (err) {
+    console.error("[journalDeposit]", err);
+    return res.status(500).json({ message: "Gagal membuat jurnal", error: err.message });
   }
 }
