@@ -17,9 +17,11 @@ const q = async (sql, params = []) => (await mainPool.query(sql, params))[0];
 // Kondisi & rumus berikut juga dipakai widget dashboard "Biaya & Pembayaran".
 export const COND_ANTREAN = `((pr.type = 'pengajuan' AND pr.status = 4) OR (pr.type = 'reimburse' AND pr.status = 2))`;
 export const COND_BAYAR = `pr.status = 5`;
-// Pengajuan (tab daftar Finance): sudah disetujui Supervisor dan tidak butuh persetujuan GA
-// (reimburse memang tidak lewat GA; pengajuan hanya bila Finance menandai requires_ga = 0).
-export const COND_FAKTUR = `(pr.approved_spv_at IS NOT NULL AND (pr.type = 'reimburse' OR pr.requires_ga = 0))`;
+// Pengajuan (tab daftar Finance), keputusan user 2026-12-10: yang butuh tindakan Finance + hasilnya.
+//   Tindakan: pengajuan status 4 & reimburse status 2 (setujui/tolak), status 5 (bayar).
+//   Hasil: 6 Terbayar, 7 Selesai, 9 Ditolak (hanya yang sudah lolos SPV atau Tidak Butuh GA).
+//   Yang masih menunggu pihak lain (1–3) tidak ditampilkan.
+export const COND_FAKTUR = `(${COND_ANTREAN} OR ${COND_BAYAR} OR pr.status IN (6, 7) OR (pr.status = 9 AND (pr.approved_spv_at IS NOT NULL OR pr.requires_ga = 0)))`;
 export const COND_KREDIT = `pr.payment_method = 'kredit' AND pr.status >= 6 AND pr.status != 9`;
 
 export const AMOUNT_SQL = `COALESCE(NULLIF(pr.nominal_bayar, 0), pr.estimasi_harga * pr.qty, 0)`;
@@ -195,6 +197,18 @@ export async function listRequests(req, res) {
     console.error('[purchasing.listRequests]', err);
     res.status(500).json({ success: false, message: 'Gagal memuat daftar pengajuan.' });
   }
+}
+
+// Sisa hutang kredit yang belum lunas (untuk Laporan Aging hutang)
+export async function loadCreditOutstanding() {
+  const rows = await q(`${SELECT_SQL} ${FROM_SQL} WHERE pr.is_deleted = 0 AND ${COND_KREDIT}`);
+  return rows
+    .map((r) => {
+      const target = Number(r.amount) || 0;
+      const paid = Number(r.total_paid) || 0;
+      return { ...r, amount: target, total_paid: paid, sisa: Math.max(0, target - paid) };
+    })
+    .filter((r) => r.sisa > 0.004);
 }
 
 // GET /purchasing/credit?status=unpaid|paid

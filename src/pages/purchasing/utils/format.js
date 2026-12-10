@@ -53,3 +53,38 @@ export const filterSelectCls =
   "rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-brand-500/30 focus:border-brand-400 transition";
 
 export const thCls = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400";
+
+// Nama tindakan di riwayat proses, sama dengan SuperApp (PengajuanDetailModal "Riwayat").
+// Kode yang tidak diberi nama di SuperApp diberi nama biasa supaya tidak tampil sebagai kode database.
+export const logActionLabel = (action, isReimburse = false) => {
+  const labels = {
+    created: isReimburse ? "Reimburse Dibuat" : "Pengajuan Dibuat",
+    approved_spv: "Persetujuan SPV Departemen",
+    approved_bod: "Persetujuan Direktur",
+    approved_ga: "Persetujuan General Affair",
+    approved_finance: "Persetujuan SPV Finance",
+    paid: isReimburse ? "Pembayaran & Penyelesaian" : "Proses Pembayaran",
+    completed: isReimburse ? "Selesai" : "Penyelesaian",
+    rejected: "Ditolak",
+    rejected_ga: "Ditolak oleh GA",
+    rejected_finance: "Ditolak oleh Finance",
+    rejected_payment: "Pembayaran Ditolak oleh Staff Finance",
+    updated: "Diperbarui",
+    deleted: "Dihapus",
+    // Tidak ada di SuperApp:
+    skip_ga: "Tanpa Persetujuan General Affair",
+    ga_filled: "Diisi oleh General Affair",
+    vendor_updated: "Vendor Diperbarui",
+    update_payment: "Pembayaran Diperbarui",
+    paid_installment: "Pembayaran Cicilan",
+    paid_full: "Pelunasan",
+  };
+  return labels[action] || String(action || "-").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+};
+
+/** Tanggal riwayat seperti SuperApp: "10 Desember 2026, 10.16". */
+export const logDateTime = (v) => {
+  const t = new Date(String(v || "").replace(" ", "T"));
+  if (Number.isNaN(t.getTime())) return "—";
+  return `${t.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}, ${t.toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" })}`;
+};

@@ -13,6 +13,16 @@ const REFRESH_MS = 10000; // muat ulang diam-diam (SuperApp: 5 detik)
 // metode & departemen (tab "semua"), jumlah per halaman 10 / 25 / 100 / ALL.
 // tab: "semua" | "antrean" | "bayar"
 // headerProps: { icon, tone, title, subtitle } untuk PageHeader; extra: konten (mis. KPI & tab) di bawah kolom cari.
+// Opsi status untuk tab Pengajuan (faktur): hanya status yang memang bisa tampil di daftar itu.
+const FAKTUR_STATUS = [
+  ["2", "Disetujui SPV (Reimburse)"],
+  ["4", "PR Ready"],
+  ["5", "Menunggu Bayar"],
+  ["6", "Terbayar"],
+  ["7", "Selesai"],
+  ["9", "Ditolak"],
+];
+
 export default function RequestList({ tab, emptyText = "Belum ada pengajuan", headerProps, extra, headerAction }) {
   const isFaktur = tab === "faktur";
   const isAll = tab === "semua" || isFaktur;
@@ -145,7 +155,9 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
           {isAll && (
             <FieldSelect label="Status" value={status} onChange={(v) => { setStatus(v); setDecision(""); setPage(1); }}>
               <option value="">Semua Status</option>
-              {Object.entries(STATUS_META).filter(([k]) => !(isFaktur && k === "1")).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
+              {isFaktur
+                ? FAKTUR_STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)
+                : Object.entries(STATUS_META).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
             </FieldSelect>
           )}
           <FieldSelect label="Kategori" value={company} onChange={reset(setCompany)}>

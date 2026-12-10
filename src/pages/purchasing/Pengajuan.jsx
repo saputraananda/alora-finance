@@ -47,7 +47,7 @@ export default function Pengajuan() {
             icon: HiOutlineShoppingCart,
             tone: "bg-orange-50 text-orange-700",
             title: "Pengajuan",
-            subtitle: "Pengajuan yang sudah disetujui Supervisor dan tidak membutuhkan persetujuan GA. Gunakan ikon centang untuk menyetujui dan ikon unggah untuk membayar; klik baris untuk melihat detail.",
+            subtitle: "Pengajuan dan reimburse yang menunggu persetujuan atau pembayaran Finance, beserta hasilnya (Terbayar, Selesai, Ditolak). Gunakan ikon centang untuk menyetujui dan ikon unggah untuk membayar; klik baris untuk melihat detail.",
           }}
         />
       </div>

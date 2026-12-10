@@ -4,6 +4,7 @@ import { HiOutlineArrowUpTray, HiOutlineXMark } from "react-icons/hi2";
 import { api, getToken } from "../../../lib/api";
 import { cn, dmy, rp } from "../utils/format";
 import AccountSelect from "./AccountSelect";
+import PickedFilePreview from "./PickedFilePreview";
 
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 const inputCls =
@@ -154,12 +155,15 @@ export default function PelunasanModal({ prId, onClose, onDone }) {
                   <input type="date" max={today()} value={paidAt} onChange={(e) => e.target.value && setPaidAt(e.target.value)} className={cn(inputCls, "mt-1")} />
                 </label>
               </div>
-              <label className="flex h-24 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 px-3 text-center hover:border-brand-400 hover:bg-brand-50/40 focus-within:border-brand-500">
+              <div className="flex items-stretch gap-3">
+              {file && <PickedFilePreview file={file} onRemove={() => setFile(null)} className="h-24 w-32" />}
+              <label className={cn("flex h-24 min-w-0 cursor-pointer flex-col", file ? "w-32 shrink-0" : "flex-1", "items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 px-3 text-center hover:border-brand-400 hover:bg-brand-50/40 focus-within:border-brand-500")}>
                 <HiOutlineArrowUpTray className="h-5 w-5 text-slate-400" />
-                <span className="max-w-full truncate text-[11px] font-semibold text-slate-700">{file ? file.name : <>Unggah bukti pembayaran <span className="text-rose-500">*</span></>}</span>
+                <span className="max-w-full truncate text-[11px] font-semibold text-slate-700">{file ? "Ganti bukti" : <>Unggah bukti pembayaran <span className="text-rose-500">*</span></>}</span>
                 <span className="text-[10px] text-slate-400">Foto / PDF · maks 10 MB</span>
-                <input type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} className="sr-only" />
+                <input type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" onChange={(e) => { setFile(e.target.files?.[0] || null); e.target.value = ""; }} className="sr-only" />
               </label>
+              </div>
               <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Catatan (opsional)" aria-label="Catatan" className={cn(inputCls, "h-auto py-2")} />
             </>
           )}

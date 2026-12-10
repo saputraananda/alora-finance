@@ -4,6 +4,7 @@ import { HiOutlineXMark } from "react-icons/hi2";
 import { api, getToken } from "../../../lib/api";
 import { cn, rp, selectCls } from "../utils/format";
 import MultiSelect from "./MultiSelect";
+import PickedFilePreview from "./PickedFilePreview";
 
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
@@ -70,6 +71,7 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
     if (!f.nama_barang.trim()) return setError(reimburse ? "Nama pengeluaran wajib diisi." : "Nama barang wajib diisi.");
     if (!f.alasan_pembelian.trim()) return setError("Alasan pembelian wajib diisi.");
     if (reimburse && !f.atas_nama.trim()) return setError("Atas nama wajib diisi.");
+    if (!(harga > 0)) return setError(reimburse ? "Harga satuan wajib diisi dan harus lebih dari 0." : "Estimasi harga satuan wajib diisi dan harus lebih dari 0.");
     if (!(qty > 0)) return setError("Jumlah harus lebih dari 0.");
     if (skipGa && f.vendor_mode === "offline" && !f.offline_desc.trim()) return setError("Keterangan tempat (offline) wajib diisi.");
     if (skipGa && f.vendor_mode === "link" && (!f.link_url.trim() || !f.link_title.trim())) return setError("Judul dan URL link wajib diisi untuk sumber Link.");
@@ -204,12 +206,12 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
                   <label className={lbl}>Merk / Brand
                     <input value={f.merk} onChange={set("merk")} className={cn(inputCls, "mt-1")} placeholder="Contoh: Canon, Epson" />
                   </label>
-                  <label className={lbl}>{reimburse ? "Harga Satuan (Rp)" : "Estimasi Harga Satuan (Rp)"}
+                  <label className={lbl}>{reimburse ? "Harga Satuan (Rp)" : "Estimasi Harga Satuan (Rp)"} <span className="text-rose-500">*</span>
                     <input inputMode="numeric" value={f.harga ? rp(Number(digits(f.harga))) : ""} onChange={(e) => setF((p) => ({ ...p, harga: digits(e.target.value) }))} className={cn(inputCls, "mt-1 tabular-nums")} placeholder="0" />
                     {harga > 0 && qty > 1 && <span className="mt-1 block text-[11px] font-semibold text-brand-700">Estimasi Total: Rp {rp(harga * qty)} ({qty} × {rp(harga)})</span>}
                   </label>
-                  <label className={lbl}>Jumlah / Qty
-                    <input type="number" min="0" step="0.01" value={f.qty} onChange={set("qty")} className={cn(inputCls, "mt-1")} />
+                  <label className={lbl}>Jumlah / Qty <span className="text-rose-500">*</span>
+                    <input type="number" min="0.01" step="0.01" value={f.qty} onChange={set("qty")} className={cn(inputCls, "mt-1")} />
                   </label>
                   <label className={lbl}>Satuan
                     <select value={f.satuan_id} onChange={set("satuan_id")} className={cn(selectCls, "mt-1 w-full")}>
@@ -296,10 +298,17 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
                   type="file"
                   multiple
                   accept=".jpg,.jpeg,.png,.webp,.pdf"
-                  onChange={(e) => setFiles(Array.from(e.target.files || []).slice(0, 10))}
+                  onChange={(e) => { const picked = Array.from(e.target.files || []); e.target.value = ""; setFiles((p) => [...p, ...picked].slice(0, 10)); }}
                   className="mt-1 block w-full rounded-lg border border-slate-200 bg-white p-1.5 text-xs text-slate-500 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-bold file:text-brand-700"
                 />
               </label>
+              {files.length > 0 && (
+                <div className="flex flex-wrap gap-2">
+                  {files.map((file, i) => (
+                    <PickedFilePreview key={`${file.name}-${i}`} file={file} className="h-24 w-28" onRemove={() => setFiles((p) => p.filter((_, j) => j !== i))} />
+                  ))}
+                </div>
+              )}
             </>
           )}
 

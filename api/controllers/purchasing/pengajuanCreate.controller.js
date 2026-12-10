@@ -1,6 +1,6 @@
 import { mainPool } from '../../db/pool.js';
 import { mstOutlet } from '../../utils/outletSource.js';
-import { loadMe, isFinance } from '../../utils/pengajuanAccess.js';
+import { loadMe, isFinance, financeGateOn } from '../../utils/pengajuanAccess.js';
 import { removeUploaded } from '../../utils/purchaseUpload.js';
 import { sanitize, audit, writeLog } from './pengajuanActions.controller.js';
 
@@ -88,7 +88,8 @@ export async function createRequest(req, res) {
 
   const me = await loadMe(req);
   if (!me) return bail(422, 'Akun ini belum terhubung ke data karyawan, sehingga tidak bisa membuat pengajuan. Hubungi admin.');
-  if (!isFinance(me.position_name)) return bail(403, 'Buat Pengajuan dari alfi hanya untuk tim Finance.');
+  // Pembatasan Finance ikut sakelar menu Pembelian (PURCHASING_REQUIRE_FINANCE), sementara dimatikan.
+  if (financeGateOn() && !isFinance(me.position_name)) return bail(403, 'Buat Pengajuan dari alfi hanya untuk tim Finance.');
 
   const b = req.body || {};
   const reimburse = b.type === 'reimburse';
@@ -109,7 +110,7 @@ export async function createRequest(req, res) {
   if (!alasan) return bail(400, 'Alasan pembelian wajib diisi');
   if (reimburse && !atasNama) return bail(400, 'Atas Nama wajib diisi');
   if (!(qty > 0)) return bail(400, 'Jumlah harus lebih dari 0');
-  if (estimasi != null && !(estimasi >= 0)) return bail(400, 'Estimasi harga tidak valid');
+  if (!(estimasi > 0)) return bail(400, reimburse ? 'Harga satuan wajib diisi dan harus lebih dari 0' : 'Estimasi harga satuan wajib diisi dan harus lebih dari 0');
 
   const conn = await mainPool.getConnection();
   try {

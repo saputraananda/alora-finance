@@ -6,6 +6,7 @@ import { api } from "../../../lib/api";
 import { cn, rp } from "../utils/format";
 import AccountSelect from "./AccountSelect";
 import AttachmentPreview from "./AttachmentPreview";
+import PickedFilePreview from "./PickedFilePreview";
 
 const WASCHEN_COMPANY_ID = 5;
 const ADMIN_PRESETS = [2500, 6500]; // biaya transfer yang umum
@@ -357,13 +358,14 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
                   <AttachmentPreview prId={pr.pr_id} file={a} />
                 </div>
               ))}
+              {files[0] && <PickedFilePreview file={files[0]} onRemove={() => setFiles([])} />}
               <label className="flex h-28 w-36 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 px-2 text-center transition hover:border-brand-400 hover:bg-brand-50/40 focus-within:border-brand-500">
                 <HiOutlineArrowUpTray className="h-5 w-5 text-slate-400" />
                 <span className="line-clamp-2 max-w-full break-all text-[11px] font-semibold text-slate-700">
-                  {files.length ? files[0].name : attachments.length ? "Tambah bukti (opsional)" : <>Unggah bukti pembayaran <span className="text-rose-500">*</span></>}
+                  {files.length ? "Ganti bukti" : attachments.length ? "Tambah bukti (opsional)" : <>Unggah bukti pembayaran <span className="text-rose-500">*</span></>}
                 </span>
                 <span className="text-[10px] text-slate-400">Foto / PDF · maks 10 MB</span>
-                <input type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" onChange={(e) => setFiles(Array.from(e.target.files || []).slice(0, 1))} className="sr-only" />
+                <input type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" onChange={(e) => { setFiles(Array.from(e.target.files || []).slice(0, 1)); e.target.value = ""; }} className="sr-only" />
               </label>
             </div>
             <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} placeholder="Catatan (opsional)" aria-label="Catatan" className={cn(inputCls, "mt-2 h-auto py-2")} />

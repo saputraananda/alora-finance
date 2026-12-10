@@ -9,7 +9,7 @@ import DocumentModal from "./DocumentModal";
 import { DOCUMENTS, documentsFor } from "../utils/dokumen";
 import { HiOutlineDocumentText, HiOutlineXMark } from "react-icons/hi2";
 import { api } from "../../../lib/api";
-import { TYPE_LABEL, getStatusDisplay, cn, dmy, dmyTime, rp } from "../utils/format";
+import { TYPE_LABEL, getStatusDisplay, cn, dmy, dmyTime, rp, logActionLabel, logDateTime } from "../utils/format";
 
 function Field({ label, children }) {
   return (
@@ -245,16 +245,22 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
               </div>
 
               <div>
-                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Riwayat proses</p>
-                <ol className="space-y-1.5 border-l-2 border-slate-100 pl-3 text-xs">
+                <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Riwayat</p>
+                <div className="space-y-2.5">
                   {d.logs.map((l, i) => (
-                    <li key={i}>
-                      <span className="font-semibold text-slate-700">{l.action}</span>
-                      <span className="text-slate-500"> · {l.by_name || "-"} · {dmyTime(l.logged_at)}</span>
-                      {l.note && <p className="text-slate-500">{l.note}</p>}
-                    </li>
+                    <div key={l.log_id ?? i} className="flex items-start gap-2.5 text-xs">
+                      <div className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-slate-700">
+                          <span className="font-bold text-slate-800">{logActionLabel(l.action, pr?.type === "reimburse")}</span>
+                          <span className="ml-1.5 text-slate-400">oleh {l.by_name || "Sistem"}</span>
+                        </p>
+                        {l.note && <p className="mt-0.5 text-slate-500">{l.note}</p>}
+                        <p className="mt-0.5 text-[10px] text-slate-400">{logDateTime(l.logged_at)}</p>
+                      </div>
+                    </div>
                   ))}
-                </ol>
+                </div>
               </div>
             </>
           )}
