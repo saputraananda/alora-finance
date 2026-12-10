@@ -1,15 +1,65 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { api } from "../lib/api";
 
 const rupiah = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
 const cell = (n) => (n ? rupiah(n) : "-");
 const th = "px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-400";
 
+// Nota yang dihapus: penyebab selisih paling umum (hapus nota disetujui belakangan).
+// Hanya yang diajukan sesudah jurnal dibuat yang ditonjolkan; sisanya bisa dibuka.
+const shortDate = (v) => (v ? `${v.slice(8, 10)}/${v.slice(5, 7)} ${v.slice(11, 16)}` : "");
+const firstName = (n) => (n ? n.split(" ")[0].replace(/^./, (c) => c.toUpperCase()).replace(/(?<=.)[A-Z]+/g, (w) => w.toLowerCase()) : "");
+
+function NoteItem({ r }) {
+  return (
+    <li className="flex items-start justify-between gap-3 py-2">
+      <div className="min-w-0">
+        <p className="font-mono text-[11px] font-semibold text-slate-700">{r.order_no}</p>
+        <p className="truncate text-[11px] text-slate-500" title={r.note ? `${r.reason} · ${r.note}` : r.reason}>{r.reason}</p>
+        <p className="text-[10px] text-slate-400">
+          {r.approved ? ["Disetujui", firstName(r.approved_by), shortDate(r.approved_at)].filter(Boolean).join(" ") : "Menunggu persetujuan"}
+        </p>
+      </div>
+      <p className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-700">−Rp {rupiah(r.amount)}</p>
+    </li>
+  );
+}
+
+// Isi lipatan di bawah baris akun yang berubah: selisih akun itu + nota penyebabnya.
+function Causes({ rows, diff }) {
+  const [more, setMore] = useState(false);
+  const causes = (rows || []).filter((r) => r.after_journal);
+  const others = (rows || []).filter((r) => !r.after_journal);
+  const total = causes.reduce((t, r) => t + r.amount, 0);
+  return (
+    <div className="rounded-xl bg-white px-3 py-2.5 ring-1 ring-slate-200">
+      <p className="text-[11px] text-slate-500">Akun ini <b className="text-slate-700">{diff < 0 ? "berkurang" : "bertambah"} Rp {rupiah(Math.abs(diff))}</b></p>
+      {causes.length ? (
+        <>
+          <p className="mt-1.5 text-[11px] font-semibold text-slate-700">{causes.length} nota dihapus setelah jurnal dibuat <span className="font-normal text-slate-400">· Rp {rupiah(total)}</span></p>
+          <ul className="divide-y divide-slate-100">{causes.map((r) => <NoteItem key={r.order_no} r={r} />)}</ul>
+        </>
+      ) : (
+        <p className="mt-1 text-[11px] text-slate-500">Tidak ada nota yang dihapus setelah jurnal dibuat. Kemungkinan karena nota atau pembayaran yang dikoreksi.</p>
+      )}
+      {others.length > 0 && (
+        <>
+          <button type="button" onClick={() => setMore((v) => !v)} className="mt-1 text-[11px] font-semibold text-brand-600 hover:underline">
+            {more ? "Sembunyikan" : `Lihat ${others.length} nota lain yang dihapus di tanggal ini`}
+          </button>
+          {more && <ul className="divide-y divide-slate-100 opacity-70">{others.map((r) => <NoteItem key={r.order_no} r={r} />)}</ul>}
+        </>
+      )}
+    </div>
+  );
+}
+
 // "Perbarui jurnal": bandingkan jurnal sekarang dengan data POS sekarang, lalu balik + buat ulang.
 export default function RefreshJournal({ date, outletId, autoOpen, onDone }) {
   const [data, setData] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [openRow, setOpenRow] = useState(null);
   const changed = Boolean(data && !data.same) || autoOpen;
 
   const compare = async () => {
@@ -76,13 +126,24 @@ export default function RefreshJournal({ date, outletId, autoOpen, onDone }) {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {data.accounts.map((a) => (
-                    <tr key={a.code} className={a.changed ? "bg-amber-50/60" : ""}>
-                      <td className="px-3 py-1.5 font-semibold text-slate-700">{a.code} {a.name}</td>
+                    <Fragment key={a.code}>
+                    <tr onClick={a.changed ? () => setOpenRow((v) => (v === a.code ? null : a.code)) : undefined} className={a.changed ? "cursor-pointer bg-amber-50/60 hover:bg-amber-100/60" : ""} title={a.changed ? "Klik untuk melihat penyebab perbedaan" : undefined}>
+                      <td className="px-3 py-1.5 font-semibold text-slate-700">
+                        {a.code} {a.name}
+                      </td>
                       <td className="px-3 py-1.5 text-right tabular-nums text-slate-500">{cell(a.old_debit)}</td>
                       <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{cell(a.new_debit)}</td>
                       <td className="px-3 py-1.5 text-right tabular-nums text-slate-500">{cell(a.old_credit)}</td>
                       <td className="px-3 py-1.5 text-right font-semibold tabular-nums">{cell(a.new_credit)}</td>
                     </tr>
+                    {openRow === a.code && (
+                      <tr className="bg-amber-50/40">
+                        <td colSpan={5} className="px-3 pb-3 pt-1">
+                          <Causes rows={data.deleted} diff={(a.new_debit + a.new_credit) - (a.old_debit + a.old_credit)} />
+                        </td>
+                      </tr>
+                    )}
+                    </Fragment>
                   ))}
                 </tbody>
               </table>
