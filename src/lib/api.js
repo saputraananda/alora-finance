@@ -1,3 +1,5 @@
+import { getBusiness, applyBusinessTheme } from './business';
+
 // Wrapper fetch ke backend Alfi. Semua path dipanggil tanpa prefix "/api"
 // (mis. api("/finance-ho/accounts")), prefix ditambahkan di sini.
 const API_BASE = (
@@ -21,16 +23,28 @@ export function clearSession() {
     sessionStorage.removeItem('token');
     sessionStorage.removeItem('user');
     localStorage.removeItem('alfi.business'); // pilihan Waschen/Cleanox ditanyakan lagi di login berikutnya
+    sessionStorage.removeItem('alfi.business');
   } catch {}
+  applyBusinessTheme(null);
+}
+
+// Header wajib setiap permintaan ke backend: token login + bisnis yang sedang dibuka (Waschen/Cleanox).
+// X-Business menentukan database buku yang dipakai server. Pakai ini juga untuk fetch manual (upload/unduh).
+export function authHeaders() {
+  const token = getToken();
+  const business = getBusiness();
+  return {
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(business ? { 'X-Business': business } : {}),
+  };
 }
 
 export async function api(path, options = {}) {
-  const token = getToken();
   const res = await fetch(`${API_BASE}/api${path}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...authHeaders(),
       ...options.headers,
     },
   });
@@ -39,7 +53,8 @@ export async function api(path, options = {}) {
     const err = await res.json().catch(() => ({ message: 'Network error' }));
     // Token tidak valid / kadaluwarsa -> kembali ke login.
     // 403 dengan code NO_ACCESS = login sah tetapi tidak punya hak menu itu: JANGAN dikeluarkan.
-    if (res.status === 401 || (res.status === 403 && err.code !== 'NO_ACCESS')) {
+    // BUSINESS_INACTIVE = bisnis yang dipilih belum tersedia: JANGAN dikeluarkan juga.
+    if (res.status === 401 || (res.status === 403 && err.code !== 'NO_ACCESS' && err.code !== 'BUSINESS_INACTIVE')) {
       clearSession();
       if (typeof window !== 'undefined' && window.location.pathname !== '/login') {
         window.location.replace('/login');

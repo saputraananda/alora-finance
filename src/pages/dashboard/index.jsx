@@ -16,6 +16,9 @@ import { DashboardDataProvider } from "./data";
 import { DEFAULT_LAYOUT, NEW_WIDGETS, WIDGETS, sanitizeLayout } from "./registry";
 import { cn, rangeLabel } from "./ui";
 import PageHeader, { FieldSelect, PrimaryButton, RefreshButton } from "../../components/ui/PageHeader";
+import { dashboardWidgets, hasOutlets } from "../../lib/business";
+
+
 
 const UNITS = [
   { key: "all", label: "Semua unit" },
@@ -69,6 +72,10 @@ function AddWidgetModal({ available, onAdd, onClose }) {
 }
 
 export default function DashboardFinance() {
+  // Widget yang tersedia untuk bisnis tab ini (Cleanox: sebagian) dan susunan bawaannya
+  const [ALLOWED] = useState(() => dashboardWidgets());
+  const BASE_LAYOUT = ALLOWED || DEFAULT_LAYOUT;
+  const keepAllowed = (ids) => (ALLOWED ? ids.filter((id) => ALLOWED.includes(id)) : ids);
   const date = useDateFilter("cutoff");
   const [unit, setUnit] = useState("all");
   const [outlet, setOutlet] = useState("");
@@ -87,8 +94,9 @@ export default function DashboardFinance() {
     api("/finance-ho/dashboard/outlets").then((r) => setOutlets(r.data)).catch(() => { });
     api("/finance-ho/dashboard/layout")
       .then((r) => {
-        if (!r.layout) return setLayout(DEFAULT_LAYOUT);
-        const saved = sanitizeLayout(r.layout);
+        if (!r.layout) return setLayout(BASE_LAYOUT);
+        const saved = keepAllowed(sanitizeLayout(r.layout));
+        if (ALLOWED) return setLayout(saved);
         // Widget baru muncul sekali di susunan yang sudah disimpan (setelah itu boleh dihapus pengguna)
         let seen = [];
         try { seen = JSON.parse(localStorage.getItem("alfi-dash-new-seen") || "[]"); } catch { seen = []; }
@@ -101,7 +109,7 @@ export default function DashboardFinance() {
         setLayout(next);
         api("/finance-ho/dashboard/layout", { method: "PUT", body: JSON.stringify({ layout: next }) }).catch(() => {});
       })
-      .catch(() => setLayout(DEFAULT_LAYOUT));
+      .catch(() => setLayout(BASE_LAYOUT));
   }, []);
 
   // Simpan susunan ke server setiap kali pengguna mengubahnya
@@ -126,11 +134,11 @@ export default function DashboardFinance() {
   const reset = () => {
     setSaveError("");
     api("/finance-ho/dashboard/layout", { method: "DELETE" })
-      .then(() => setLayout(DEFAULT_LAYOUT))
+      .then(() => setLayout(BASE_LAYOUT))
       .catch((e) => setSaveError(e.message || "Gagal mengembalikan tampilan bawaan."));
   };
 
-  const available = Object.keys(WIDGETS).filter((id) => !(layout || []).includes(id));
+  const available = keepAllowed(Object.keys(WIDGETS)).filter((id) => !(layout || []).includes(id));
   // Filter unit menyala: widget yang datanya belum bisa dipisah per unit disembunyikan
   const visible = (layout || []).filter((id) => unit === "all" || WIDGETS[id].unit);
   const hiddenTitles = unit === "all" ? [] : (layout || []).filter((id) => !WIDGETS[id].unit).map((id) => WIDGETS[id].title);
@@ -145,6 +153,7 @@ export default function DashboardFinance() {
           title="Dashboard Keuangan HO"
           subtitle={date.ready ? `Periode ${rangeLabel(date.from, date.to)}` : "Pilih rentang tanggal"}
         >
+          {hasOutlets() && (
           <FieldSelect label={<HiOutlineBuildingLibrary className="h-4 w-4 shrink-0 text-slate-400" />} title="Cabang" value={outlet} onChange={setOutlet}>
             <option value="">Semua cabang</option>
             {outlets.map((o) => (
@@ -153,6 +162,8 @@ export default function DashboardFinance() {
               </option>
             ))}
           </FieldSelect>
+          )}
+          {!ALLOWED && (
           <div className="inline-flex shrink-0 rounded-xl border border-slate-200 bg-white p-0.5">
             {UNITS.map((u) => (
               <button
@@ -170,6 +181,7 @@ export default function DashboardFinance() {
               </button>
             ))}
           </div>
+          )}
           <DateFilter f={date} modes={["cutoff", "range"]} compact />
           <button
             type="button"
