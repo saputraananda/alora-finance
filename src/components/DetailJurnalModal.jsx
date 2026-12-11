@@ -46,7 +46,7 @@ export const JOURNAL_STATUS = {
   REVERSED: { label: "Dibalik", cls: "bg-rose-50 text-rose-700 border-rose-200" },
 };
 
-const SOURCE_LABEL = { POS: "POS", MANUAL: "Manual", REKONSILIASI: "Rekonsiliasi", REKON_BANK: "Bank (biaya admin)", PENGAJUAN: "Pengajuan (Pembelian)", SETORAN_KASIR: "Setoran Kasir", REFUND: "Refund Pendapatan", DEPOSIT: "Deposit Non-Member" };
+const SOURCE_LABEL = { POS: "POS", MANUAL: "Manual", REKONSILIASI: "Rekonsiliasi", REKON_BANK: "Bank (biaya admin)", PENGAJUAN: "Pengajuan (Pembelian)", SETORAN_KASIR: "Setoran Kasir", REFUND: "Refund Pendapatan", DEPOSIT: "Deposit Non-Member", CLEANOX: "Transaksi Cleanox", AFILIASI: "Antar Perusahaan" };
 
 // ════════════════════════════════════════════════════════════════════════════
 // MODAL DETAIL JURNAL — lihat, ubah draft, ajukan, setujui/tolak, balik

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HiOutlineArrowUpTray, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineClipboardDocument, HiOutlineDocumentArrowDown, HiOutlineDocumentText, HiOutlinePhoto, HiOutlineXMark } from "react-icons/hi2";
-import { api, apiFileUrl, getToken } from "../../lib/api";
+import { api, apiFileUrl, authHeaders } from "../../lib/api";
 import { filterQuery } from "./FocFilter";
 import AccountSelect from "../purchasing/components/AccountSelect";
 
@@ -259,7 +259,7 @@ function SuratModal({ id, onClose, onChanged }) {
   const download = async () => {
     setErr("");
     try {
-      const res = await fetch(`${apiBase()}/api/finance-ho/pos/refunds/${id}/surat.pdf`, { headers: { Authorization: `Bearer ${getToken()}` } });
+      const res = await fetch(`${apiBase()}/api/finance-ho/pos/refunds/${id}/surat.pdf`, { headers: authHeaders() });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || "Gagal mengunduh PDF");
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
@@ -343,7 +343,7 @@ function BuktiModal({ id, onClose, onChanged }) {
     try {
       const fd = new FormData();
       fd.append("file", file);
-      const res = await fetch(`${apiBase()}/api/finance-ho/pos/refunds/${id}/bukti`, { method: "POST", headers: { Authorization: `Bearer ${getToken()}` }, body: fd });
+      const res = await fetch(`${apiBase()}/api/finance-ho/pos/refunds/${id}/bukti`, { method: "POST", headers: authHeaders(), body: fd });
       const out = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(out.message || "Gagal mengunggah bukti");
       setFile(null); setPreview(null);

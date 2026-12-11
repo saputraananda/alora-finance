@@ -5,6 +5,7 @@ import { settingsPath } from "../../settings/sections";
 import ConfirmModal from "../../../components/ui/ConfirmModal";
 import PayModal from "./PayModal";
 import AttachmentPreview from "./AttachmentPreview";
+import AccountSelect from "./AccountSelect";
 import DocumentModal from "./DocumentModal";
 import { DOCUMENTS, documentsFor } from "../utils/dokumen";
 import { HiOutlineDocumentText, HiOutlineXMark } from "react-icons/hi2";
@@ -36,14 +37,16 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
   const [paying, setPaying] = useState(false);
   const [docKind, setDocKind] = useState(null);
   const [notice, setNotice] = useState("");
+  const [accounts, setAccounts] = useState([]);
+  const [afAccount, setAfAccount] = useState("");
 
   const reload = () => api(`/finance-ho/purchasing/requests/${id}`).then(setD).catch(() => {});
 
-  const journalNow = async () => {
+  const journalNow = async (body = {}) => {
     setBusy(true);
     setActionError("");
     try {
-      const r = await api(`/finance-ho/purchasing/requests/${id}/journal`, { method: "POST", body: JSON.stringify({}) });
+      const r = await api(`/finance-ho/purchasing/requests/${id}/journal`, { method: "POST", body: JSON.stringify(body) });
       setNotice(r.message || "Jurnal dibuat.");
       await reload();
       onChanged?.();
@@ -83,7 +86,12 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
   // Menunggu keputusan Finance: pengajuan biasa status 4, reimburse status 2 (sama dengan SuperApp)
   const canDecide = !!pr && Number(pr.status) === (pr.type === "reimburse" ? 2 : 4);
   const canPay = !!pr && Number(pr.status) === 5;
-  const paidNoJournal = !!pr && [6, 7].includes(Number(pr.status)) && (d?.journals || []).length === 0;
+  // Porsi afiliasi: pengajuan campuran yang dibayar lewat buku bisnis lain — dijurnal dari sini (Dr beban / Cr Utang Afiliasi)
+  const affiliate = d?.affiliate || null;
+  const paidNoJournal = !!pr && !affiliate && [6, 7].includes(Number(pr.status)) && (d?.journals || []).filter((j) => !j.other_book).length === 0;
+  useEffect(() => {
+    if (affiliate && !accounts.length) api("/finance-ho/accounts/select?headers=1").then((r) => setAccounts(r.data || [])).catch(() => {});
+  }, [affiliate, accounts.length]);
   useEffect(() => {
     if (!direct || !pr || autoDone.current) return;
     autoDone.current = true;
@@ -193,10 +201,13 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
 
               {(d.journals || []).length > 0 && (
                 <div>
-                  <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Jurnal di alfi</p>
+                  <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Jurnal di alfi{d.campuran ? " · pengajuan campuran" : ""}</p>
                   <ul className="space-y-1 text-xs">
                     {d.journals.map((j, i) => (
-                      <li key={i} className="text-slate-600"><span className="font-semibold text-brand-700">{j.entry_no}</span> · Rp {rp(j.amount)}</li>
+                      <li key={i} className="text-slate-600">
+                        <span className="font-semibold text-brand-700">{j.entry_no}</span> · Rp {rp(j.amount)}
+                        {d.campuran && <span className={cn("ml-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold", j.other_book ? "bg-slate-100 text-slate-500" : "bg-brand-50 text-brand-700")}>buku {j.business_name}</span>}
+                      </li>
                     ))}
                   </ul>
                 </div>
@@ -266,7 +277,7 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
           )}
         </div>
 
-        {(canDecide || canPay || paidNoJournal || notice) && (
+        {(canDecide || canPay || paidNoJournal || affiliate || notice) && (
           <div className="border-t border-slate-100 bg-slate-50 p-4">
             {notice && <p className="mb-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs text-brand-700">{notice}</p>}
             {actionError && <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{actionError}</p>}
@@ -275,6 +286,26 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
                 Jurnal belum bisa dibuat bila ada klasifikasi yang belum punya akun. Atur di{" "}
                 <Link to={settingsPath("klasifikasi")} className="font-bold underline">Pengaturan › Klasifikasi Pengajuan</Link>, lalu kembali ke sini dan klik Buat jurnal.
               </p>
+            )}
+            {affiliate && !rejecting && (
+              <div className="mb-3 space-y-2.5 rounded-xl border border-brand-200 bg-white p-3 text-xs">
+                <p className="text-slate-600">
+                  <b className="text-slate-800">Pengajuan campuran</b> ini dibayar lewat buku <b>{affiliate.payer_name}</b>
+                  {affiliate.payer_entry_no ? <> ({affiliate.payer_entry_no})</> : null}. Jurnalkan porsi {affiliate.business_name}: Debit akun beban yang dipilih, Kredit <b>Utang Afiliasi – {affiliate.payer_name}</b>.
+                </p>
+                {affiliate.payer_entry_no ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="min-w-0 flex-1 [&_button]:h-9 [&_button]:rounded-lg">
+                      <AccountSelect accounts={accounts} value={afAccount} onChange={setAfAccount} placeholder="Pilih akun beban…" ariaLabel="Akun beban porsi" />
+                    </div>
+                    <button type="button" disabled={busy || !afAccount} onClick={() => journalNow({ debit_account_id: Number(afAccount) })} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700 disabled:opacity-50">
+                      {busy ? "Memproses..." : "Jurnalkan porsi"}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-amber-700">Jurnal pembayaran di buku {affiliate.payer_name} belum dibuat. Buat jurnal di sana dulu.</p>
+                )}
+              </div>
             )}
             {rejecting ? (
               <div className="space-y-2">
@@ -307,7 +338,7 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
                     <button type="button" onClick={() => setPaying(true)} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700">Bayar</button>
                   )}
                   {paidNoJournal && (
-                    <button type="button" disabled={busy} onClick={journalNow} className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60">{busy ? "Memproses..." : "Buat jurnal"}</button>
+                    <button type="button" disabled={busy} onClick={() => journalNow()} className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-indigo-700 disabled:opacity-60">{busy ? "Memproses..." : "Buat jurnal"}</button>
                   )}
                 </div>
               </div>
@@ -325,6 +356,7 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
           classifications={d.classifications}
           allocations={d.allocations}
           attachments={d.attachments}
+          campuran={!!d.campuran}
           onClose={() => { setPaying(false); if (hideMain) onClose(); }}
           onDone={(res) => {
             setPaying(false);

@@ -1,4 +1,5 @@
-import { pool, getOutlets } from "../../db/pool.js";
+import { pool, getOutlets, currentBusiness } from "../../db/pool.js";
+import { getBusinessConfig } from "../../config/businesses.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { computeAging } from "../../utils/aging.js";
 import { computeApAging } from "../../utils/apAging.js";
@@ -262,6 +263,7 @@ export async function getMdrReport(req, res) {
     );
     const outlets = await getOutlets();
     const nameOf = new Map(outlets.map((o) => [o.id, o.name]));
+    if (!outlets.length) nameOf.set(0, getBusinessConfig(currentBusiness())?.name || "Pusat"); // bisnis tanpa cabang (Cleanox)
     const data = rows.map((r) => ({
       outlet_name: nameOf.get(Number(r.outlet_id)) || `Outlet #${r.outlet_id}`,
       provider: r.provider,

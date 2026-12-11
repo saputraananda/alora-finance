@@ -1,4 +1,4 @@
-import { pool, myWaschenPool, getOutlets } from "../../db/pool.js";
+import { pool, myWaschenPool, getOutlets, usesWaschenPos } from "../../db/pool.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { resolveRange } from "./dashboard.controller.js";
 import { computeAging } from "../../utils/aging.js";
@@ -31,6 +31,30 @@ export async function getDashboardOverview(req, res) {
     const yesterday = addDays(today, -1);
     const winStart = [start, addDays(today, -14)].sort()[0]; // jendela aktivitas POS
     const winEnd = today;
+
+    // Cleanox: tidak punya cabang, rekonsiliasi harian kasir, maupun volume cucian → hanya beban MDR & aging piutang
+    if (!usesWaschenPos()) {
+      const [[mdr]] = await pool.query(
+        `SELECT COALESCE(SUM(jl.debit - jl.credit), 0) AS amount FROM tr_journal_lines jl
+           JOIN tr_journal_entries je ON je.id = jl.entry_id
+           JOIN mst_account_map m ON m.account_id = jl.account_id AND m.role = 'BEBAN_MDR'
+          WHERE je.status IN ('POSTED','REVERSED') AND je.entry_date BETWEEN ? AND ?`,
+        [start, end]
+      );
+      return res.json({
+        data: {
+          period: { start_date: start, end_date: end, outlet_id: null },
+          kpis: {
+            cash_diff_total: 0, cash_diff_days: 0, active_days: 0, cocok_days: 0, mdr_expense: toFixed2(mdr.amount),
+            volume_kg: 0, volume_kg_per_day: 0, volume_pcs: 0, volume_notes: 0,
+            unsettled: { count: 0, amount: 0, oldest_days: 0, worst: null },
+          },
+          reconciliation_grid: [],
+          actions: { total: 0, items: [] },
+          aging: await computeAging(null, today, 5),
+        },
+      });
+    }
 
     const outlets = await getOutlets();
     const scope = outlets.filter((o) => !outletId || o.id === outletId);

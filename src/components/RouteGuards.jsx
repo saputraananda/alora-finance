@@ -1,7 +1,7 @@
 import React from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { getBusiness } from '../lib/business';
+import { getBusiness, homePath } from '../lib/business';
 
 /**
  * Loading screen yang ditampilkan saat memverifikasi sesi login
@@ -44,13 +44,18 @@ export function ProtectedRoute() {
 }
 
 /**
- * Setelah login wajib memilih bisnis (Waschen/Cleanox). Belum memilih → /pilih-bisnis; memilih Cleanox → /cleanox (belum tersedia).
+ * Setelah login wajib memilih bisnis (Waschen/Cleanox). Belum memilih → /pilih-bisnis.
+ * Menu yang belum siap untuk bisnis itu tampil "Segera hadir" (lihat src/lib/business.js).
  */
 export function BusinessGate() {
   const business = getBusiness();
   if (!business) return <Navigate to="/pilih-bisnis" replace />;
-  if (business === 'cleanox') return <Navigate to="/cleanox" replace />;
   return <Outlet />;
+}
+
+/** Halaman awal bisnis yang dipilih (Cleanox belum punya Dashboard → Menu). */
+export function HomeRedirect() {
+  return <Navigate to={homePath()} replace />;
 }
 
 /**

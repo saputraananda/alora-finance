@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { HiOutlineXMark } from "react-icons/hi2";
-import { api, getToken } from "../../../lib/api";
+import { api, authHeaders } from "../../../lib/api";
 import { cn, rp, selectCls } from "../utils/format";
 import MultiSelect from "./MultiSelect";
 import PickedFilePreview from "./PickedFilePreview";
@@ -110,7 +110,7 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
     try {
       const res = await fetch(`${API_BASE}/api/finance-ho/purchasing/requests`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${getToken()}` },
+        headers: authHeaders(),
         body: fd,
       });
       const json = await res.json().catch(() => ({}));

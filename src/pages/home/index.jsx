@@ -12,13 +12,16 @@ import {
   HiOutlineDocumentChartBar,
   HiOutlineCog6Tooth,
   HiOutlineBanknotes,
+  HiOutlineArrowsRightLeft,
   HiOutlineArrowRightOnRectangle,
 } from 'react-icons/hi2';
 import { clearSession } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
+import { isPathReady, menuLabel } from '../../lib/business';
 
 // Menu utama sesuai referensi tim finance (Dashboard tidak di sini: sudah jadi tab terkunci di tab bar).
 // status: 'ready' = halaman sudah ada & bisa diklik, 'soon' = belum tersedia.
+// Untuk bisnis selain Waschen, menu yang belum siap (isPathReady) ikut tampil sebagai 'soon'.
 // `group` disiapkan bila nanti menu dikelompokkan per modul.
 const MENU_ITEMS = [
   { key: 'integrasi-pos', group: 'front-office', path: '/finance-ho/integrasi-pos', label: 'Frontliner Kasir', hint: 'Transaksi POS & Setoran Kasir', status: 'ready', icon: HiOutlineComputerDesktop, iconWrap: 'bg-sky-50 text-sky-700 group-hover:bg-sky-100/70', labelHover: 'group-hover:text-sky-700' },
@@ -30,6 +33,7 @@ const MENU_ITEMS = [
   { key: 'persediaan', group: 'inventory', path: '/finance-ho/inventory/dashboard', label: 'Inventory', hint: 'Dashboard, Stock Opname & Store Request', status: 'ready', icon: HiOutlineCube, iconWrap: 'bg-lime-50 text-lime-700 group-hover:bg-lime-100/70', labelHover: 'group-hover:text-lime-700' },
   { key: 'aset-tetap', group: 'fixed-asset', path: '/finance-ho/aset-tetap', label: 'Aset Tetap', hint: 'Daftar & Penyusutan', status: 'ready', icon: HiOutlineBuildingOffice2, iconWrap: 'bg-violet-50 text-violet-700 group-hover:bg-violet-100/70', labelHover: 'group-hover:text-violet-700' },
   { key: 'laporan', group: 'report-setup', path: '/finance-ho/laporan', label: 'Laporan', hint: 'Laba Rugi, Neraca & Arus Kas', status: 'ready', icon: HiOutlineDocumentChartBar, iconWrap: 'bg-cyan-50 text-cyan-700 group-hover:bg-cyan-100/70', labelHover: 'group-hover:text-cyan-700' },
+  { key: 'antar-perusahaan', group: 'report-setup', path: '/finance-ho/antar-perusahaan', label: 'Antar Perusahaan', hint: 'Tagihan Cleanox ↔ Waschen', status: 'ready', icon: HiOutlineArrowsRightLeft, iconWrap: 'bg-fuchsia-50 text-fuchsia-700 group-hover:bg-fuchsia-100/70', labelHover: 'group-hover:text-fuchsia-700' },
   { key: 'pengaturan', group: 'report-setup', path: '/finance-ho/pengaturan', label: 'Pengaturan', hint: 'Cabang, Metode Bayar & Akun', status: 'ready', icon: HiOutlineCog6Tooth, iconWrap: 'bg-slate-100 text-slate-700 group-hover:bg-slate-200/70', labelHover: 'group-hover:text-slate-700' },
 ];
 
@@ -174,9 +178,10 @@ export default function Home({ embedded = false }) {
             <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Menu Utama Alora Finance</h3>
           </div>
           <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
-            {MENU_ITEMS.map((item) => {
+            {MENU_ITEMS.map((base) => {
+              const item = { ...base, ...menuLabel(base.path) };
               const Icon = item.icon;
-              const soon = item.status === 'soon';
+              const soon = item.status === 'soon' || !isPathReady(item.path);
               return (
                 <button
                   key={item.key}

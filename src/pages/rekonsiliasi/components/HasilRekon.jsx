@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { HiOutlineArrowUpTray, HiOutlineCheckCircle, HiOutlineChevronDown, HiOutlineExclamationTriangle, HiOutlineXMark } from "react-icons/hi2";
 import { api } from "../../../lib/api";
+import { hasOutlets } from "../../../lib/business";
 import { DetailJurnalModal } from "../../../components/DetailJurnalModal";
 import PeriodPicker from "../../../components/ui/PeriodPicker";
 import { defaultPeriod, periodChanged, periodLabel, periodRange } from "../../../lib/period";
@@ -136,10 +137,12 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
           summary={periodLabel(period)}
           onReset={() => { setOutlet(""); setMethods([]); setStatus(""); setGl(""); setPeriod(basePeriod); setSel(new Set()); }}
         >
+          {hasOutlets() && (
           <FieldSelect label="Cabang" value={outlet} onChange={setOutlet}>
             <option value="">Semua</option>
             {outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </FieldSelect>
+          )}
           <FieldMultiSelect label="Metode" options={METHODS} value={methods} onChange={setMethods} />
           <FieldSelect label="Status" value={status} onChange={setStatus}>
             <option value="">Semua</option>

@@ -1,6 +1,7 @@
 import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useDashData } from "../data";
 import { brandColor, goldColor } from "../../../lib/theme";
+import { getBusiness } from "../../../lib/business";
 import { Card, State, ddmm, jt, juta, rangeLabel, rupiah } from "../ui";
 
 // Dibuat saat render supaya warna utama mengikuti tema bisnis aktif
@@ -18,8 +19,10 @@ const lastDot = (color, lastIndex) => (p) =>
 export default function TrenPendapatan({ unit }) {
   const entry = useDashData("sales");
   const d = entry.data;
-  const UNITS = makeUnits();
-  const shown = UNITS.filter((u) => unit === "all" || u.key === unit);
+  // Bisnis Cleanox: satu garis (nota POS Cleanox), target dari target Cleanox
+  const cx = getBusiness() === "cleanox";
+  const UNITS = cx ? [{ key: "cleanox", label: "Cleanox", color: brandColor(600) }] : makeUnits();
+  const shown = UNITS.filter((u) => cx || unit === "all" || u.key === unit);
   const rows = d ? d.days.map((x) => ({ label: ddmm(x.date), waschen: x.waschen, cleanox: x.cleanox })) : [];
   const last = rows.length - 1;
 
@@ -42,7 +45,7 @@ export default function TrenPendapatan({ unit }) {
             {d.target && unit === "all" && (
               <div className="mb-3 rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2.5">
                 <div className="flex items-baseline justify-between gap-2 text-[11px] text-slate-500">
-                  <span>Target pendapatan (Waschen + Cleanox by Waschen)</span>
+                  <span>{cx ? "Target pendapatan Cleanox" : "Target pendapatan (Waschen + Cleanox by Waschen)"}</span>
                   <span className="text-sm font-extrabold tabular-nums text-slate-800">{String(d.target.percent).replace(".", ",")}%</span>
                 </div>
                 <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-200">

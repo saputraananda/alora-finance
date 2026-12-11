@@ -3,7 +3,8 @@ import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { loadAccountMap, autoPostDay } from "../pos/pos.controller.js";
 import { loadOutletOverrides } from "../../utils/accountResolver.js";
 import { lockDateMessage } from "../../utils/dayLock.js";
-import { ACTIVE_MATCH } from "./reconWorkspace.controller.js";
+import { ACTIVE_MATCH, outletMap } from "./reconWorkspace.controller.js";
+import { usesCleanoxPos, cleanoxTrfRefs, cleanoxUnjournaled } from "./cleanoxRecon.js";
 import { loadDeposits, depositCode } from "./reconDeposit.controller.js";
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -92,7 +93,9 @@ async function loadRefs(matches) {
     );
     r.forEach((x) => nota.set(Number(x.id), x));
   }
-  if (trfIds.length) {
+  if (trfIds.length && usesCleanoxPos()) {
+    for (const [k, v] of await cleanoxTrfRefs(trfIds)) trf.set(k, v);
+  } else if (trfIds.length) {
     const [r] = await myWaschenPool.query(
       `SELECT l.id, t.order_no, t.outlet_id, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id WHERE l.id IN (?)`,
       [trfIds]
@@ -109,8 +112,10 @@ async function loadRefs(matches) {
 // Hitung tampilan + jurnal tiap pencocokan
 async function buildResults(matches, { skipBankLock = false } = {}) {
   if (!matches.length) return [];
-  const [outlets, accMap, ov, refs] = await Promise.all([getOutlets(), loadAccountMap(), loadOutletOverrides(), loadRefs(matches)]);
+  const [outlets, accMap, ov, refs, om] = await Promise.all([getOutlets(), loadAccountMap(), loadOutletOverrides(), loadRefs(matches), outletMap()]);
   const oname = new Map(outlets.map((o) => [Number(o.id), o.name]));
+  const cleanox = usesCleanoxPos();
+  if (cleanox) oname.set(0, om.get(0)?.name || "Cleanox");
   const [banks] = await pool.query(`SELECT b.id, b.bank_name, b.account_no, b.account_id, a.code, a.name FROM mst_bank_account b LEFT JOIN mst_coa a ON a.id = b.account_id`);
   const bankOf = new Map(banks.map((b) => [Number(b.id), b]));
 
@@ -265,6 +270,11 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
       else if (diff > 0 && !["DEPOSIT", "PELUNASAN"].includes(alloc)) blockers.push("Alokasi tidak sesuai: bank menerima lebih banyak.");
     }
     if (outDir && Math.abs(diff) > TOL) blockers.push("Selisih pada pengeluaran bank: koreksi lewat jurnal manual.");
+    // Cleanox: pembayaran di baris internal harus sudah dijurnal lewat Transaksi Pendapatan
+    if (cleanox) {
+      const miss = await cleanoxUnjournaled(internal.map((i, n) => ({ ...i, ref_key: m.internal[n].ref_key })));
+      if (miss) blockers.push(miss);
+    }
     // Jurnal penjualan POS harus sudah ada
     for (const i of internal) {
       if ((i.type === "POS_CASH" || i.type === "POS_ONLINE" || i.type === "POS_TRF") && i.date && i.outlet_id && !posted.has(`${i.outlet_id}|${i.date}`)) {
@@ -314,7 +324,7 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
       match_id: m.id,
       date: bankDate,
       outlet_id: firstOutlet,
-      outlet_name: firstOutlet ? oname.get(Number(firstOutlet)) || `Outlet #${firstOutlet}` : "Pusat",
+      outlet_name: firstOutlet ? oname.get(Number(firstOutlet)) || `Outlet #${firstOutlet}` : cleanox ? oname.get(0) : "Pusat",
       method: methods.join(", "),
       methods,
       internal,

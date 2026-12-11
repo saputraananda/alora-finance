@@ -7,6 +7,7 @@ import PeriodFilter, { periodText } from "../../components/ui/PeriodFilter";
 import PageHeader, { FieldSelect, PrimaryButton, RefreshButton } from "../../components/ui/PageHeader";
 import PrintReport, { PRINT_TITLE } from "./PrintReport";
 import { exportReportExcel } from "./exportExcel";
+import { BUSINESS_NAME, getBusiness, hasOutlets, isReportReady } from "../../lib/business";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
@@ -456,9 +457,10 @@ export default function LaporanKeuangan() {
   };
 
   const active = REPORTS.find((r) => r.id === type);
+  const reports = useMemo(() => REPORTS.map((r) => (isReportReady(r.id) ? r : { ...r, disabled: true, sub: "Segera hadir" })), []);
   const [exporting, setExporting] = useState(false);
   const periodLabelText = type === "balance-sheet" || type === "aging" || type === "ap-aging" ? `per ${dmy(ready ? data.as_of : null)}` : period.custom ? periodText(period) : `${cutoffMonthLabel(month)} (${cutoffRangeLabel(month)})`;
-  const outletName = outlet === "PUSAT" ? "Pusat" : outlets.find((o) => String(o.id) === outlet)?.name || "Semua cabang";
+  const outletName = !hasOutlets() ? BUSINESS_NAME[getBusiness()] || "Semua cabang" : outlet === "PUSAT" ? "Pusat" : outlets.find((o) => String(o.id) === outlet)?.name || "Semua cabang";
 
   // PDF: dokumen cetak terpisah (PrintReport), lalu dialog cetak browser
   const [printing, setPrinting] = useState(false);
@@ -490,11 +492,13 @@ export default function LaporanKeuangan() {
 
       <div className="no-print">
         <PageHeader crumb="Laporan" icon={HiOutlineDocumentChartBar} tone="bg-cyan-50 text-cyan-700" title="Laporan keuangan" subtitle="Semua laporan dibaca dari jurnal yang sama. Klik akun di Laba rugi untuk menelusuri ke Buku Besar.">
+          {hasOutlets() && (
           <FieldSelect label="Cabang" value={outlet} onChange={setOutlet}>
             <option value="">Semua</option>
             <option value="PUSAT">Pusat</option>
             {outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </FieldSelect>
+          )}
           <PeriodFilter value={period} onChange={setPeriod} />
           <button
             type="button"
@@ -519,7 +523,7 @@ export default function LaporanKeuangan() {
 
       <div className="grid gap-5 lg:grid-cols-[220px_1fr]">
         <nav className="no-print space-y-1">
-          {REPORTS.map((r) => (
+          {reports.map((r) => (
             <button
               key={r.id}
               type="button"

@@ -9,6 +9,7 @@ import Penomoran from "./components/Penomoran";
 import KunciTanggal from "./components/KunciTanggal";
 import Klasifikasi from "../purchasing/Klasifikasi";
 import { SETTINGS_SECTIONS } from "./sections";
+import { isSettingReady } from "../../lib/business";
 import {
   HiOutlineCheckCircle,
   HiOutlineExclamationTriangle,
@@ -74,7 +75,9 @@ export default function Pengaturan() {
   // Bagian dipilih dari anak menu "Pengaturan Umum" di sidebar: /finance-ho/pengaturan/<slug>
   const navigate = useNavigate();
   const slug = useParams()["*"]?.split("/")[0] || "";
-  const cur = SETTINGS_SECTIONS.find((s) => s.slug === slug) || SETTINGS_SECTIONS[0];
+  // Bagian yang belum siap untuk bisnis ini (mis. Cabang di Cleanox) tidak bisa dibuka → bagian siap pertama
+  const readySections = SETTINGS_SECTIONS.filter((s) => isSettingReady(s.id));
+  const cur = readySections.find((s) => s.slug === slug) || readySections[0] || SETTINGS_SECTIONS[0];
   const tab = cur.id;
   const [confirm, setConfirm] = useState(null); // rekening yang akan dihapus
   const [data, setData] = useState(null);
@@ -154,16 +157,18 @@ export default function Pengaturan() {
         <nav aria-label="Bagian Pengaturan" className="space-y-1 self-start">
           {SETTINGS_SECTIONS.map((s) => {
             const on = s.id === tab;
+            const soon = !isSettingReady(s.id);
             return (
               <button
                 key={s.id}
                 type="button"
+                disabled={soon}
                 aria-current={on ? "page" : undefined}
                 onClick={() => !on && navigate(s.to)}
-                className={cn("w-full rounded-xl border px-3 py-2.5 text-left transition", on ? "border-brand-500 bg-brand-50/60" : "border-slate-200 bg-white hover:border-brand-300")}
+                className={cn("w-full rounded-xl border px-3 py-2.5 text-left transition", on ? "border-brand-500 bg-brand-50/60" : soon ? "cursor-not-allowed border-slate-100 bg-slate-50" : "border-slate-200 bg-white hover:border-brand-300")}
               >
-                <p className="text-xs font-bold text-slate-800">{s.label}</p>
-                <p className="text-[10px] text-slate-400">{s.desc}</p>
+                <p className={cn("text-xs font-bold", soon ? "text-slate-400" : "text-slate-800")}>{s.label}</p>
+                <p className="text-[10px] text-slate-400">{soon ? "Segera hadir" : s.desc}</p>
               </button>
             );
           })}

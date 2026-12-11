@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { HiOutlineDocumentText } from "react-icons/hi2";
-import { getToken } from "../../../lib/api";
+import { authHeaders } from "../../../lib/api";
 
 const API_BASE = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
@@ -16,7 +16,7 @@ export default function AttachmentPreview({ prId, file }) {
     let alive = true;
     let objectUrl = "";
     fetch(`${API_BASE}/api/finance-ho/purchasing/requests/${prId}/attachments/${file.attachment_id}/file`, {
-      headers: { Authorization: `Bearer ${getToken()}` },
+      headers: authHeaders(),
     })
       .then((r) => (r.ok ? r.blob() : Promise.reject(new Error("gagal"))))
       .then((blob) => {

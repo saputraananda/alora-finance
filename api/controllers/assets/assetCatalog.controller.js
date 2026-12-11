@@ -1,7 +1,8 @@
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
-import { pool, mainPool, getOutlets } from "../../db/pool.js";
+import { pool, mainPool, getOutlets, currentBusiness } from "../../db/pool.js";
+import { getBusinessConfig } from "../../config/businesses.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { LIVE_POSTED, monthlyOf, assetPayload } from "./assets.controller.js";
 import { alfiPhotoUrl } from "./assetImport.controller.js";
@@ -77,6 +78,9 @@ export async function getAssets(req, res) {
     const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 24));
     let where = "a.is_deleted = 0 AND a.is_active = 1";
     const params = [];
+    // Bisnis listOwnOnly (Cleanox): hanya aset SuperApp milik perusahaannya (Waschen tetap melihat semua)
+    const biz = getBusinessConfig(currentBusiness());
+    if (biz?.listOwnOnly) { where += " AND a.company_id IN (?)"; params.push(biz.companyIds); }
     const term = search.trim();
     if (term) {
       where += " AND (a.kode_aset LIKE ? OR a.nama_aset LIKE ? OR a.brand LIKE ? OR a.no_seri LIKE ?)";

@@ -5,6 +5,8 @@ import { ROLES as REKON_ROLES } from "../rekon/rekon.controller.js";
 import { BANK_ROLES } from "../rekon/bank.controller.js";
 import { ASSET_ROLES } from "../assets/assets.controller.js";
 import { SETORAN_ROLES } from "../pos/setoran.controller.js";
+import { CLEANOX_ROLES } from "../cleanox/cleanox.controller.js";
+import { usesWaschenPos } from "../../db/pool.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // PENGATURAN — Cabang & metode bayar, rekening bank, pemetaan akun
@@ -15,7 +17,19 @@ import { SETORAN_ROLES } from "../pos/setoran.controller.js";
 
 
 const OPENING_ROLES = { SALDO_AWAL_EKUITAS: { label: "Penyeimbang Saldo Awal (ekuitas)", code: "3-1002" } };
-const allRoles = () => ({ ...POS_ROLES, ...REKON_ROLES, ...BANK_ROLES, ...OPENING_ROLES, ...ASSET_ROLES, ...SETORAN_ROLES });
+// Pengajuan campuran (aiAgent/cleanox.md Tahap 4): talangan antar-perusahaan
+const WASCHEN_AFFILIATE_ROLES = {
+  PIUTANG_AFILIASI: { label: "Piutang Afiliasi – Cleanox (porsi Cleanox yang dibayar Waschen)", code: "1-1450" },
+  UTANG_AFILIASI: { label: "Utang Afiliasi – Cleanox (porsi Waschen yang dibayar Cleanox, bagi hasil, Compensation, E-Payment, transfer BCA Cleanox)", code: "2-1400" },
+  BEBAN_BAGI_HASIL: { label: "Beban Bagi Hasil Cleanox (70%)", code: "6-2800" },
+  BIAYA_KOMPENSASI: { label: "Biaya kompensasi komplain (Compensation Cleanox)", code: "6-2200" },
+  SALDO_E_PAYMENT: { label: "Saldo E-Payment Pelanggan", code: "2-1500" },
+};
+// Peran akun per bisnis: Cleanox hanya memakai peran transaksinya sendiri + peran umum (bank, saldo awal, aset).
+const allRoles = () =>
+  usesWaschenPos()
+    ? { ...POS_ROLES, ...REKON_ROLES, ...BANK_ROLES, ...OPENING_ROLES, ...ASSET_ROLES, ...SETORAN_ROLES, ...WASCHEN_AFFILIATE_ROLES }
+    : { ...CLEANOX_ROLES, ...BANK_ROLES, ...OPENING_ROLES, ...ASSET_ROLES };
 
 // ════════════════════════════ SALDO AWAL ═════════════════════════════════
 // Saldo diisi menurut saldo normal akun (positif = saldo normal). Selisih debit/kredit

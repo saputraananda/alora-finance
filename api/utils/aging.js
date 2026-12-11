@@ -1,4 +1,5 @@
 import { myWaschenPool } from "../db/pool.js";
+import { usesCleanoxPos, cleanoxOpenNotes } from "../controllers/rekon/cleanoxRecon.js";
 import { toFixed2 } from "./currencyHelpers.js";
 import { UNIT_SHARE_JOIN, unitShareExpr } from "./unit.js";
 
@@ -14,7 +15,15 @@ export const AGING_BUCKETS = [
 // unit: 'all' | 'waschen' | 'cleanox' — sisa tagihan dibagi sesuai porsi nilai layanan unit pada tiap nota
 export async function computeAging(outletId, today, topN = 5, unit = "all") {
   const share = unitShareExpr(unit);
-  const [unpaid] = await myWaschenPool.query(
+  // Cleanox: nota cleanox_pos belum lunas, umur sejak tanggal layanan (tanpa cabang)
+  const [unpaid] = usesCleanoxPos()
+    ? [(await cleanoxOpenNotes(today)).map((r) => ({
+        customer_id: r.customer_phone || r.customer_name || `nota-${r.id}`,
+        customer_name: r.customer_name,
+        sisa: r.sisa,
+        age: Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${r.service_date}T00:00:00Z`)) / 864e5),
+      }))]
+    : await myWaschenPool.query(
     `SELECT t.customer_id, c.name AS customer_name,
             ((t.grand_total - t.paid_amount) * ${share}) AS sisa,
             DATEDIFF(?, DATE(t.order_date)) AS age

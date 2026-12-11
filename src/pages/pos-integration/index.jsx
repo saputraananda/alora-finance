@@ -10,13 +10,15 @@ import {
   HiOutlineTrash,
   HiOutlineArrowsRightLeft,
 } from "react-icons/hi2";
-import { api, getToken } from "../../lib/api";
+import { api, authHeaders } from "../../lib/api";
 import NotaModal from "../../components/NotaModal";
 import PageHeader, { FilterButton, PrimaryButton, RefreshButton, SearchBox, SegmentedTabs } from "../../components/ui/PageHeader";
 import FocFilterModal, { METHODS, PAYS, PAYSTATUS, SORTS, STATUSES, activeCount, defaultFilter, filterQuery, periodLabel, rangeOf } from "./FocFilter";
 import SetoranKasir from "./SetoranKasir";
 import RefundPendapatan from "./RefundPendapatan";
 import VoidNotaDetail from "./VoidNotaDetail";
+import TransaksiCleanox from "./TransaksiCleanox";
+import { getBusiness } from "../../lib/business";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
@@ -109,7 +111,12 @@ function Empty({ cols, loading, text }) {
   return <tr><td colSpan={cols} className="py-10 text-center text-slate-400">{loading ? "Memuat..." : text}</td></tr>;
 }
 
-export default function FrontOfficeCashier() {
+// Cleanox: satu halaman Transaksi Pendapatan dari POS Cleanox (tanpa Refund/Void/Setoran Kasir)
+export default function PosIntegration() {
+  return getBusiness() === "cleanox" ? <TransaksiCleanox /> : <FrontOfficeCashier />;
+}
+
+function FrontOfficeCashier() {
   const [view, setView] = useState("transaksi");
   const [filter, setFilter] = useState(defaultFilter);
   const [filterOpen, setFilterOpen] = useState(false);
@@ -146,7 +153,7 @@ export default function FrontOfficeCashier() {
     setMsg("");
     try {
       const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
-      const res = await fetch(`${base}/api/finance-ho/pos/transactions/export?${filterQuery(filter, { search: q })}`, { headers: { Authorization: `Bearer ${getToken()}` } });
+      const res = await fetch(`${base}/api/finance-ho/pos/transactions/export?${filterQuery(filter, { search: q })}`, { headers: authHeaders() });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || "Gagal membuat file Excel");
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");

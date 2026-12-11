@@ -1,4 +1,5 @@
-import { pool, mainPool, myWaschenPool, getOutlets } from "../../db/pool.js";
+import { pool, mainPool, myWaschenPool, cleanoxPosPool, getOutlets, usesWaschenPos, currentBusiness } from "../../db/pool.js";
+import { getBusinessConfig } from "../../config/businesses.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { resolveRange } from "./dashboard.controller.js";
 import { COND_ANTREAN, COND_BAYAR, COND_KREDIT, AMOUNT_SQL, PAID_SQL, FROM_SQL } from "../purchasing/pengajuan.controller.js";
@@ -105,6 +106,7 @@ export async function getSales(req, res) {
     const to = range.to < today ? range.to : today; // hari ke depan belum ada data
     let from = range.from;
     if (dayDiff(to, from) + 1 > MAX_DAYS) from = addDays(to, -(MAX_DAYS - 1));
+    if (!usesWaschenPos()) return res.json({ data: await cleanoxSales(range, from, to, today) });
 
     const [rows] = await myWaschenPool.query(
       `SELECT DATE_FORMAT(t.order_date, '%Y-%m-%d') AS d,
@@ -166,6 +168,61 @@ export async function getSales(req, res) {
   }
 }
 
+// Cleanox: tagihan nota cleanox_pos (tanpa yang dibatalkan) per tanggal layanan. Bentuk data sama dengan Waschen,
+// seluruhnya di seri "cleanox". Target dari mst_target_cleanox (POS Cleanox, hanya dibaca).
+async function cleanoxSales(range, from, to, today) {
+  const [rows] = from <= to
+    ? await cleanoxPosPool.query(
+        `SELECT DATE_FORMAT(service_date, '%Y-%m-%d') AS d, COALESCE(SUM(final_amount), 0) AS amount
+           FROM tr_transactions WHERE service_date >= ? AND service_date < DATE_ADD(?, INTERVAL 1 DAY) AND status <> 'Cancelled'
+          GROUP BY d`,
+        [from, to]
+      )
+    : [[]];
+  const byDate = new Map(rows.map((r) => [r.d, toFixed2(r.amount)]));
+  const days = [];
+  let total = 0;
+  if (from <= to) {
+    for (let d = from; d <= to; d = addDays(d, 1)) {
+      const c = byDate.get(d) || 0;
+      total += c;
+      days.push({ date: d, waschen: 0, cleanox: c });
+    }
+  }
+  let target = null;
+  if (range.cutoff) {
+    try {
+      const [[t]] = await cleanoxPosPool.query(`SELECT COALESCE(SUM(nominal), 0) AS nominal FROM mst_target_cleanox WHERE tahun = ? AND bulan = ?`, [range.cutoff.year, range.cutoff.month]);
+      const nominal = toFixed2(t?.nominal || 0);
+      if (nominal > 0) target = { nominal, actual: toFixed2(total), percent: toFixed2((total / nominal) * 100) };
+    } catch (e) {
+      console.warn("[dashboard.sales] target Cleanox tidak terbaca:", e.message);
+    }
+  }
+  return {
+    from, to, days, target,
+    totals: { waschen: 0, cleanox: toFixed2(total), total: toFixed2(total) },
+    yesterday: days.find((x) => x.date === addDays(today, -1)) || null,
+    incomplete_today: to === today,
+  };
+}
+
+// Cleanox: pembayaran cleanox_pos per kelompok metode (tanggal bayar)
+const CLEANOX_METHOD_ORDER = ["Tunai", "QRIS", "EDC", "Transfer Bank", "E-Payment", "Compensation", "Lainnya"];
+async function cleanoxPaymentMethods(range) {
+  const [rows] = await cleanoxPosPool.query(
+    `SELECT CASE WHEN m.\`group\` IN ('Tunai','QRIS','EDC','Transfer Bank','E-Payment','Compensation') THEN m.\`group\` ELSE 'Lainnya' END AS method,
+            COALESCE(SUM(p.amount), 0) AS amount
+       FROM tr_transaction_payments p LEFT JOIN mst_payment_method m ON m.id = p.payment_method_id
+      WHERE p.voided_at IS NULL AND p.paid_date >= ? AND p.paid_date < DATE_ADD(?, INTERVAL 1 DAY)
+      GROUP BY method`,
+    [range.from, range.to]
+  );
+  const amountOf = new Map(rows.map((r) => [r.method, toFixed2(r.amount)]));
+  const items = CLEANOX_METHOD_ORDER.filter((m) => !["Lainnya", "Compensation", "E-Payment"].includes(m) || amountOf.get(m) > 0).map((m) => ({ method: m, amount: amountOf.get(m) || 0 }));
+  return { from: range.from, to: range.to, items, total: toFixed2(items.reduce((s, i) => s + i.amount, 0)) };
+}
+
 // Metode bayar POS → kelompok tampilan (urutan tetap)
 const METHOD_ORDER = ["Tunai", "QRIS", "EDC", "Transfer Bank", "Deposit", "Lainnya"];
 
@@ -175,6 +232,7 @@ export async function getPaymentMethods(req, res) {
     const range = resolveRange(req.query);
     const outletId = outletParam(req);
     const unit = parseUnit(req.query);
+    if (!usesWaschenPos()) return res.json({ data: await cleanoxPaymentMethods(range) });
     // Filter unit: pembayaran satu nota dibagi sesuai porsi nilai layanan unit itu
     const [rows] = await myWaschenPool.query(
       `SELECT CASE
@@ -261,8 +319,11 @@ export async function getPurchasing(req, res) {
     const q = async (sql, params = []) => (await mainPool.query(sql, params))[0];
     // Filter unit: perusahaan pengajuan dikenali dari namanya di mst_company ("Cleanox" / "Waschen")
     const co = `SELECT company_id FROM mst_company WHERE company_name LIKE ?`;
-    const unitCond = unit === "all" ? "" : ` AND (pr.company_id IN (${co}) OR EXISTS (SELECT 1 FROM tr_purchase_request_scope prs WHERE prs.pr_id = pr.pr_id AND prs.company_id IN (${co})))`;
-    const unitParams = unit === "all" ? [] : [`%${unit}%`, `%${unit}%`];
+    // Bisnis listOwnOnly (Cleanox): hanya pengajuan perusahaannya sendiri (sama dengan menu Pembelian)
+    const own = getBusinessConfig(currentBusiness())?.listOwnOnly ? getBusinessConfig(currentBusiness()).companyIds : null;
+    const ownCond = " AND (pr.company_id IN (?) OR EXISTS (SELECT 1 FROM tr_purchase_request_scope prs WHERE prs.pr_id = pr.pr_id AND prs.company_id IN (?)))";
+    const unitCond = own ? ownCond : unit === "all" ? "" : ` AND (pr.company_id IN (${co}) OR EXISTS (SELECT 1 FROM tr_purchase_request_scope prs WHERE prs.pr_id = pr.pr_id AND prs.company_id IN (${co})))`;
+    const unitParams = own ? [own, own] : unit === "all" ? [] : [`%${unit}%`, `%${unit}%`];
     const [row] = await q(
       `SELECT
          SUM(CASE WHEN ${COND_ANTREAN} THEN 1 ELSE 0 END) AS antrean_count,

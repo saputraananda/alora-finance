@@ -2,13 +2,13 @@ import { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { HiOutlineArrowRightOnRectangle } from "react-icons/hi2";
 import { useAuth } from "../../context/AuthContext";
-import { setBusiness } from "../../lib/business";
+import { setBusiness, homePath } from "../../lib/business";
 import waschenLogo from "../../assets/logo/waschen.webp";
 import cleanoxLogo from "../../assets/logo/cleanox.png";
 
 const OPTIONS = [
-  { id: "waschen", name: "Waschen", desc: "Atur sistem keuangan Waschen", logo: waschenLogo, size: "max-h-32 max-w-[82%]", to: "/finance-ho/dashboard", ready: true },
-  { id: "cleanox", name: "Cleanox", desc: "Atur sistem keuangan Cleanox", logo: cleanoxLogo, size: "max-h-24 max-w-[72%]", to: "/cleanox", ready: false },
+  { id: "waschen", name: "Waschen", desc: "Atur sistem keuangan Waschen", logo: waschenLogo, size: "max-h-32 max-w-[82%]", ready: true },
+  { id: "cleanox", name: "Cleanox", desc: "Atur sistem keuangan Cleanox", logo: cleanoxLogo, size: "max-h-24 max-w-[72%]", ready: true },
 ];
 
 // Pilihan lain: "'Playfair Display', serif" atau "'Cormorant Garamond', serif" (keduanya cocok dengan tebal 700).
@@ -24,7 +24,7 @@ export default function PilihBisnis() {
 
   const pick = (o) => {
     setBusiness(o.id);
-    navigate(o.to, { replace: true });
+    navigate(homePath(o.id), { replace: true });
   };
 
   return (

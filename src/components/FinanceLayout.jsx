@@ -27,10 +27,11 @@ import {
   HiOutlineWallet,
   HiOutlineCube,
   HiOutlineInboxArrowDown,
+  HiOutlineArrowsRightLeft,
 } from "react-icons/hi2";
 
 import { clearSession } from "../lib/api";
-import { clearBusiness } from "../lib/business";
+import { clearBusiness, getBusiness, isPathReady, isSettingReady, BUSINESS_NAME, menuLabel } from "../lib/business";
 import { brandHex } from "../lib/theme";
 import ErrorBoundary from "./ui/ErrorBoundary";
 import { SegmentedTabs, SubNavContext } from "./ui/PageHeader";
@@ -52,6 +53,7 @@ const STANDALONE_ITEMS = [
   { to: "/finance-ho/general-ledger", icon: HiOutlineBookOpen, label: "Buku Besar", description: "Buku besar & jurnal", end: false },
   { to: "/finance-ho/rekonsiliasi", icon: HiOutlineScale, label: "Piutang Usaha", description: "Cocokkan mutasi bank, harian", end: false },
   { to: "/finance-ho/petty-cash", icon: HiOutlineWallet, label: "Kas Kecil", description: "Pengajuan dari POS & approve", end: false },
+  { to: "/finance-ho/antar-perusahaan", icon: HiOutlineArrowsRightLeft, label: "Antar Perusahaan", description: "Tagihan Cleanox ↔ Waschen", end: false },
 ];
 
 const OPERATIONAL_SECTIONS = [
@@ -251,7 +253,8 @@ const MAX_HIST = 30; // banyak halaman yang diingat per tab (untuk tombol Kembal
 const DEFAULT_PATH = "/finance-ho/dashboard";
 const NEW_TAB_PATH = "/finance-ho/tab-baru"; // isi tab baru = halaman Menu
 const BERANDA_PATH = "/finance-ho/menu"; // dibuka lewat tombol Menu di tab bar (grid menu)
-const STORE_KEY = "alfi.tabs.v2";
+// Tab tersimpan per bisnis: Waschen memakai kunci lama, bisnis lain diberi akhiran (tab Waschen tidak ikut terbuka di Cleanox)
+const storeKey = () => { const b = getBusiness(); return b && b !== "waschen" ? `alfi.tabs.v2.${b}` : "alfi.tabs.v2"; };
 const OLD_STORE_KEY = "alfi.tabs.v1";
 const TITLE_OVERRIDE = {};
 
@@ -284,6 +287,8 @@ function infoOf(key, pathname = "") {
   const sec = MENU_SECTIONS.find((s) => s.items.some((i) => i.to === key));
   const item = [...STANDALONE_ITEMS, ...MENU_SECTIONS.flatMap((s) => s.items)].find((i) => i.to === key);
   if (!item) return { title: key, icon: HiOutlineDocumentText };
+  const custom = menuLabel(key);
+  if (custom) return { title: custom.label, icon: item.icon };
   let title = TITLE_OVERRIDE[key] || item.label;
   if (!TITLE_OVERRIDE[key] && sec && sec.items.length > 1 && sec.label !== item.label) title = `${sec.label} · ${item.label}`;
   return { title, icon: item.icon };
@@ -329,7 +334,7 @@ function loadStoredBase(initial) {
   let tabs = [];
   let active = null;
   try {
-    const raw = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+    const raw = JSON.parse(localStorage.getItem(storeKey()) || "null");
     if (Array.isArray(raw?.tabs)) {
       tabs = raw.tabs
         .map((t) => {
@@ -341,7 +346,7 @@ function loadStoredBase(initial) {
         .filter(Boolean);
       active = raw.active;
     } else {
-      const old = JSON.parse(localStorage.getItem(OLD_STORE_KEY) || "null");
+      const old = storeKey() === "alfi.tabs.v2" ? JSON.parse(localStorage.getItem(OLD_STORE_KEY) || "null") : null;
       if (Array.isArray(old?.tabs)) tabs = old.tabs.map(fixOld).filter(validEntry).map((t) => mkTab(t.pathname, t.search || ""));
     }
   } catch {
@@ -368,6 +373,21 @@ function loadStoredBase(initial) {
 }
 
 // Merender halaman tab pada alamat tab itu sendiri (bukan alamat browser).
+// Pengganti halaman yang belum tersedia untuk bisnis yang sedang dibuka
+function NotReadyYet({ title }) {
+  const navigate = useNavigate();
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center p-6">
+      <div className="max-w-sm text-center">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-gold-700">Segera hadir</p>
+        <h2 className="mt-2 text-lg font-extrabold text-slate-800">{title} untuk {BUSINESS_NAME[getBusiness()] || "bisnis ini"} belum tersedia</h2>
+        <p className="mt-1.5 text-xs text-slate-500">Menu ini sedang disiapkan. Untuk sekarang yang sudah bisa dipakai: Master COA dan Pengaturan.</p>
+        <button type="button" onClick={() => navigate(BERANDA_PATH)} className="mt-5 rounded-lg bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700">Buka Menu</button>
+      </div>
+    </div>
+  );
+}
+
 function TabView({ routes, tab, setDirty, closeTab }) {
   const cur = curOf(tab);
   const pageKey = keyOf(cur.pathname) || cur.pathname;
@@ -375,7 +395,9 @@ function TabView({ routes, tab, setDirty, closeTab }) {
     () => ({ pathname: cur.pathname, search: cur.search, hash: "", state: cur.state, key: `${pageKey}#${tab.rev}` }),
     [cur.pathname, cur.search, cur.state, pageKey, tab.rev]
   );
-  const element = useRoutes(routes, location);
+  const routed = useRoutes(routes, location);
+  // Halaman yang belum siap untuk bisnis ini (mis. Dashboard Cleanox) diganti keterangan "Segera hadir"
+  const element = isPathReady(cur.pathname) ? routed : <NotReadyYet title={infoOf(pageKey, cur.pathname).title} />;
   const ctx = useMemo(() => ({ key: tab.id, setDirty, closeTab }), [tab.id, setDirty, closeTab]);
   return (
     <TabsContext.Provider value={ctx}>
@@ -546,6 +568,7 @@ export default function FinanceLayout({ routes }) {
 
   // ── Tab: tiap tab punya riwayat halamannya sendiri (seperti browser) ─────────────────────────────────
   const [boot] = useState(() => loadStored({ pathname: location.pathname, search: location.search }));
+  const [tabsKey] = useState(storeKey); // kunci penyimpanan tab bisnis saat layout dibuka (tidak ikut berubah saat Ganti Bisnis)
   const [tabs, setTabs] = useState(boot.tabs);
   const [activeId, setActiveId] = useState(boot.active);
   const [mounted, setMounted] = useState(() => new Set([boot.active])); // halaman tab dimuat saat tab pertama kali aktif
@@ -602,7 +625,7 @@ export default function FinanceLayout({ routes }) {
     }
     // Alamat lama: /finance-ho/pengaturan(?tab=bank) dan /finance-ho/pembelian/klasifikasi → anak menu Pengaturan Umum
     if (bare === SETTINGS_BASE || bare === "/finance-ho/pembelian/klasifikasi") {
-      const sec = bare === SETTINGS_BASE ? new URLSearchParams(location.search).get("tab") || "cabang" : "klasifikasi";
+      const sec = bare === SETTINGS_BASE ? new URLSearchParams(location.search).get("tab") || (isSettingReady("cabang") ? "cabang" : "bank") : "klasifikasi";
       navRef.current(settingsPath(sec), { replace: true, state: location.state });
       return;
     }
@@ -663,7 +686,7 @@ export default function FinanceLayout({ routes }) {
   useEffect(() => {
     try {
       localStorage.setItem(
-        STORE_KEY,
+        tabsKey,
         JSON.stringify({
           active: activeId,
           tabs: tabs.map((t) => ({ id: t.id, idx: t.idx, hist: t.hist.map((e) => ({ pathname: e.pathname, search: e.search })) })),
@@ -858,7 +881,7 @@ export default function FinanceLayout({ routes }) {
   // Menu dalam satu kelompok tampil sebagai tab segmen (seperti General Ledger). Anak menu (mis. Pengaturan Umum) dibuat sejajar.
   const navItems = useMemo(
     // Item bersub-menu (Pengaturan Umum) tampil sebagai satu pilihan; bagian-bagiannya ada di daftar sisi kiri halamannya
-    () => (group ? group.items.map((it) => ({ id: it.to, label: it.label, icon: it.icon, hint: it.description })) : []),
+    () => (group ? group.items.map((it) => ({ id: it.to, label: menuLabel(it.to)?.label || it.label, icon: it.icon, hint: menuLabel(it.to)?.hint || it.description })) : []),
     [group]
   );
   const navActive = useMemo(() => {
@@ -867,7 +890,7 @@ export default function FinanceLayout({ routes }) {
   }, [navItems, pathname]);
 
   const subNav = useMemo(
-    () => (navItems.length > 0 && group ? <SegmentedTabs tabs={navItems.map((i) => ({ id: i.id, label: i.label, icon: i.icon, title: i.hint }))} value={navActive} onChange={(to) => navigate(to)} label={group.label} /> : null),
+    () => (navItems.length > 0 && group ? <SegmentedTabs tabs={navItems.map((i) => ({ id: i.id, label: i.label, icon: i.icon, title: i.hint, disabled: !isPathReady(i.id) }))} value={navActive} onChange={(to) => navigate(to)} label={group.label} /> : null),
     [navItems, navActive, group, navigate]
   );
 

@@ -16,8 +16,9 @@ import {
   HiOutlineWrenchScrewdriver,
   HiOutlineXMark,
 } from "react-icons/hi2";
-import { api, apiFileUrl, getToken } from "../../lib/api";
+import { api, apiFileUrl, authHeaders } from "../../lib/api";
 import ImportAsetDialog from "./ImportAsetDialog";
+import { canImportAssets, hasOutlets } from "../../lib/business";
 import { currentCutoffKey, cutoffMonthLabel, cutoffRangeLabel, recentCutoffKeys, todayWib } from "../../lib/cutoff";
 import PageHeader, { FieldSelect, PrimaryButton, RefreshButton, SearchBox } from "../../components/ui/PageHeader";
 
@@ -126,7 +127,7 @@ function DetailModal({ id, categories, onClose, onChanged }) {
       const fd = new FormData();
       fd.append("photo", f);
       const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
-      const res = await fetch(`${base}/api/finance-ho/assets/photos/${encodeURIComponent(a.code)}`, { method: "POST", headers: { Authorization: `Bearer ${getToken()}` }, body: fd });
+      const res = await fetch(`${base}/api/finance-ho/assets/photos/${encodeURIComponent(a.code)}`, { method: "POST", headers: authHeaders(), body: fd });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(d.message || "Gagal mengunggah foto.");
       await load();
@@ -387,11 +388,13 @@ export default function AsetTetap() {
   return (
     <div className="space-y-4 p-4 sm:p-6">
       <PageHeader crumb="Aset Tetap" icon={HiOutlineBuildingOffice2} tone="bg-violet-50 text-violet-700" title="Daftar aset" subtitle="Data aset dari Manajemen Aset SuperApp (hanya dibaca); kategori dan data penyusutan diatur di alfi. Klik aset untuk melihat foto, riwayat maintenance, dan data penyusutan." search={<SearchBox value={search} onChange={setSearch} placeholder="Cari kode, nama, merek, atau no. seri" />}>
+        {hasOutlets() && (
         <FieldSelect label="Cabang" value={outlet} onChange={reset(setOutlet)}>
           <option value="">Semua</option>
           {(data?.meta.outlets || []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           <option value="none">Pusat / tanpa cabang</option>
         </FieldSelect>
+        )}
         <FieldSelect label="Kategori" value={category} onChange={reset(setCategory)}>
           <option value="">Semua</option>
           {(data?.meta.categories || []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -405,7 +408,7 @@ export default function AsetTetap() {
           <button type="button" onClick={() => setView("gallery")} title="Galeri" aria-label="Tampilan galeri" aria-pressed={view === "gallery"} className={toggleCls(view === "gallery")}><HiOutlineSquares2X2 className="h-4 w-4" /></button>
           <button type="button" onClick={() => setView("list")} title="Daftar" aria-label="Tampilan daftar" aria-pressed={view === "list"} className={toggleCls(view === "list")}><HiOutlineListBullet className="h-4 w-4" /></button>
         </div>
-        <PrimaryButton icon={HiOutlineArrowUpTray} onClick={() => setImportOpen(true)}>Import Excel</PrimaryButton>
+        {canImportAssets() && <PrimaryButton icon={HiOutlineArrowUpTray} onClick={() => setImportOpen(true)}>Import Excel</PrimaryButton>}
         <RefreshButton onClick={load} spinning={loading} />
       </PageHeader>
 
@@ -415,7 +418,7 @@ export default function AsetTetap() {
       {!data ? (
         <div className="rounded-2xl border border-slate-200 bg-white py-12 text-center text-xs text-slate-400">Memuat aset...</div>
       ) : rows.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white py-12 text-center text-xs text-slate-400">Tidak ada aset pada filter ini.</div>
+        <div className="rounded-2xl border border-slate-200 bg-white py-12 text-center text-xs text-slate-400">{q || outlet || category || condition ? "Tidak ada aset pada filter ini." : "Belum ada aset yang didaftarkan."}</div>
       ) : view === "gallery" ? (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
           {rows.map((a) => (

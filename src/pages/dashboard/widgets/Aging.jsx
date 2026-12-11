@@ -1,6 +1,7 @@
 import { HiOutlineExclamationTriangle } from "react-icons/hi2";
 import { useDashData } from "../data";
 import { Card, State, cn, ddmm, jt, rupiah } from "../ui";
+import { getBusiness } from "../../../lib/business";
 
 const COLOR = ["bg-brand-500", "bg-sky-500", "bg-amber-500", "bg-rose-500"];
 
@@ -13,7 +14,7 @@ export default function Aging({ unit }) {
   return (
     <Card
       title="Aging piutang ritel"
-      subtitle={aging ? `Nota belum lunas per ${ddmm(aging.as_of)}, umur dihitung sejak nota dibuat` : undefined}
+      subtitle={aging ? `Nota belum lunas per ${ddmm(aging.as_of)}, umur dihitung sejak ${getBusiness() === "cleanox" ? "tanggal layanan" : "nota dibuat"}` : undefined}
       right={aging && <span className="text-xs font-extrabold text-slate-700">Rp {jt(aging.total)}</span>}
       note={unit !== "all" ? "Alokasi per nota" : undefined}
     >

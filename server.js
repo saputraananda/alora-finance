@@ -20,6 +20,9 @@ import financeAssetsRoutes from './api/routes/assets/assets.routes.js';
 import financePurchasingRoutes from './api/routes/purchasing/purchasing.routes.js';
 import financePettyCashRoutes from './api/routes/pettycash/pettycash.routes.js';
 import financeInventoryRoutes from './api/routes/inventory/inventory.routes.js';
+import financeCleanoxRoutes from './api/routes/cleanox/cleanox.routes.js';
+import financeAfiliasiRoutes from './api/routes/afiliasi/afiliasi.routes.js';
+import { businessContext } from './api/middleware/business.js';
 import { startPosSyncScheduler } from './api/jobs/posSync.js';
 import { startPettyCashSync } from './api/controllers/pettycash/pettycash.controller.js';
 
@@ -40,6 +43,9 @@ app.use(express.json({ limit: "2mb" }));
 // Lampiran jurnal (nama file acak, tidak bisa ditebak)
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
+// Bisnis (buku) per permintaan dari header X-Business; tanpa header = Waschen.
+app.use('/api', businessContext);
+
 // Foto bukti refund dipakai <img> (tanpa token, nama file acak). Harus di atas router finance-ho yang memeriksa token.
 app.get('/api/finance-ho/pos/refunds/bukti/:file', getBuktiFile);
 
@@ -59,6 +65,8 @@ app.use('/api/finance-ho', financeAssetsRoutes);
 app.use('/api/finance-ho', financePurchasingRoutes);
 app.use('/api/finance-ho', financePettyCashRoutes);
 app.use('/api/finance-ho', financeInventoryRoutes);
+app.use('/api/finance-ho', financeCleanoxRoutes);
+app.use('/api/finance-ho', financeAfiliasiRoutes);
 
 // Serve static assets in production
 if (process.env.NODE_ENV === 'production') {

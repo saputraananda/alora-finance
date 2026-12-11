@@ -3,7 +3,8 @@ import path from 'path';
 import { mainPool } from '../../db/pool.js';
 import { mstOutlet } from '../../utils/outletSource.js';
 import { loadMe } from '../../utils/pengajuanAccess.js';
-import { postPurchaseJournal } from '../../utils/purchaseJournal.js';
+import { postPurchaseJournal, postAffiliateShareJournal, businessName } from '../../utils/purchaseJournal.js';
+import { businessOfCompany } from '../../config/businesses.js';
 import { pool as alfiPool } from '../../db/pool.js';
 import { removeUploaded } from '../../utils/purchaseUpload.js';
 import { sanitize, audit, loadPr, writeLog } from './pengajuanActions.controller.js';
@@ -169,10 +170,28 @@ const adminFeeAccountId = async () => {
   return row?.account_id ? Number(row.account_id) : null;
 };
 
-// GET /purchasing/pay-accounts — akun bawaan untuk modal Bayar
+// Keterangan pengajuan campuran: porsi per bisnis dalam persen, mis. "Cleanox 50% · Waschen 50%". null = bukan campuran.
+function campuranLabel(allocRows, nominal) {
+  const byBiz = new Map();
+  for (const r of allocRows) {
+    const b = businessOfCompany(r.company_id);
+    if (b) byBiz.set(b, (byBiz.get(b) || 0) + Number(r.nominal || 0));
+  }
+  if (byBiz.size < 2 || !nominal) return null;
+  const pct = (v) => Math.round((v / nominal) * 10000) / 100;
+  return `Pengajuan campuran (${[...byBiz].map(([b, v]) => `${businessName(b)} ${pct(v)}%`).join(' · ')})`;
+}
+
+// GET /purchasing/pay-accounts — akun bawaan untuk modal Bayar (per buku bisnis aktif)
 export async function getPayAccounts(req, res) {
   try {
-    res.json({ admin_fee_account_id: await adminFeeAccountId() });
+    const [[bank]] = await alfiPool.query(`SELECT account_id FROM mst_account_map WHERE role = 'BANK'`);
+    const [[utang]] = await alfiPool.query(`SELECT id FROM mst_coa WHERE code = '2-1100' AND (is_active IS NULL OR is_active = 1)`);
+    res.json({
+      admin_fee_account_id: await adminFeeAccountId(),
+      bank_account_id: bank?.account_id ? Number(bank.account_id) : null,
+      utang_usaha_account_id: utang?.id ? Number(utang.id) : null,
+    });
   } catch (err) {
     console.error('[purchasing.getPayAccounts]', err);
     res.status(500).json({ success: false, message: 'Gagal memuat akun pembayaran.' });
@@ -414,7 +433,8 @@ export async function payRequest(req, res) {
     const termLbl = method === 'kredit' ? ` | Termin: ${terminValue} ${terminUnit} (jatuh tempo: ${jatuhTempo})` : '';
     const nomLbl = nominal ? ` | ${method === 'kredit' ? 'Total Tagihan Kredit' : 'Nominal Bayar'}: ${rpFmt(nominal)}` : '';
     const feeLbl = adminFee ? ` | Biaya Admin: ${rpFmt(adminFee)}` : '';
-    const noteLbl = note ? ` | ${note}` : '';
+    const campuran = cIds.length ? null : campuranLabel(payAlloc.rows, nominal);
+    const noteLbl = `${campuran ? ` | ${campuran}` : ''}${note ? ` | ${note}` : ''}`;
     await writeLog(
       conn, id, 'paid', me.employee_id, me.full_name,
       reimburse
@@ -503,7 +523,11 @@ export async function journalRequest(req, res) {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return res.status(400).json({ success: false, message: 'ID tidak valid.' });
-    const journal = await postPurchaseJournal(id, req.user?.id ?? null);
+    // debit_account_id: jurnal porsi afiliasi (pengajuan campuran yang dibayar lewat buku bisnis lain)
+    const debitAcc = Number(req.body?.debit_account_id) || 0;
+    const journal = debitAcc
+      ? await postAffiliateShareJournal(id, debitAcc, req.user?.id ?? null)
+      : await postPurchaseJournal(id, req.user?.id ?? null);
     const ok = ['DIJURNAL', 'SUDAH'].includes(journal.status);
     res.status(ok ? 200 : 422).json({ success: ok, message: journal.message, journal });
   } catch (err) {

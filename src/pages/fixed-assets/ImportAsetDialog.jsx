@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { HiOutlineArrowUpTray, HiOutlineCheckCircle, HiOutlineExclamationTriangle, HiOutlineXMark } from "react-icons/hi2";
-import { api, getToken } from "../../lib/api";
+import { api, authHeaders } from "../../lib/api";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
@@ -21,7 +21,7 @@ const importable = (r) => r.status !== "SKIP" && r.status !== "IMPORTED";
 
 async function postForm(path, fd) {
   const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
-  const res = await fetch(`${base}/api${path}`, { method: "POST", headers: { Authorization: `Bearer ${getToken()}` }, body: fd });
+  const res = await fetch(`${base}/api${path}`, { method: "POST", headers: authHeaders(), body: fd });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.message || "Gagal membaca file.");
   return data;

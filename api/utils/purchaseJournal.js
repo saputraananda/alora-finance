@@ -1,4 +1,5 @@
-import { mainPool, pool as alfiPool } from '../db/pool.js';
+import { mainPool, pool as alfiPool, currentBusiness, runWithBusiness } from '../db/pool.js';
+import { getBusinessConfig, activeBusinessIds, businessOfCompany } from '../config/businesses.js';
 import { dayLockMessage } from './dayLock.js';
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -12,13 +13,61 @@ import { dayLockMessage } from './dayLock.js';
 //   bila tidak dipilih, dipakai pemetaan di atas.
 //
 // Aturan sementara (menunggu validasi finance — lihat daftar validasi):
-//   • Hanya perusahaan yang dibukukan di alfi: Waschen Laundry (5) & PT Waschen Alora (1).
+//   • Buku per bisnis (api/config/businesses.js journalCompanyIds): Waschen = 1 & 5, Cleanox = 3.
+//   • Pengajuan campuran (aiAgent/cleanox.md Tahap 4): buku yang MEMBAYAR mencatat porsi perusahaan
+//     bisnis lain sebagai Piutang Afiliasi (kredit Bank tetap penuh). Buku bisnis lain menjurnal
+//     porsinya sendiri: Dr beban pilihan Finance / Cr Utang Afiliasi (postAffiliateShareJournal, no. -AF).
 //   • Sumber dana tunai memakai peran akun BANK (SuperApp tidak mencatat kas/bank).
 //   • Klasifikasi yang belum dipetakan ke akun → tidak dijurnal, status BELUM_DIPETAKAN.
 //   • Satu kejadian = satu jurnal (tr_purchase_journal, unik per pr_id + jenis + payment_id).
 // ════════════════════════════════════════════════════════════════════════════
 
-export const JOURNAL_COMPANY_IDS = [1, 5];
+export const journalCompanyIds = (business = currentBusiness()) => getBusinessConfig(business)?.journalCompanyIds || [];
+export const businessName = (business) => getBusinessConfig(business)?.name || business;
+const AF_SUFFIX = '-AF'; // jurnal porsi afiliasi di buku yang TIDAK membayar
+
+// Buku bisnis lain yang mencatat pembayaran pengajuan ini (buku pembayar), atau null.
+// Pembayar = buku yang menyimpan akun pilihan modal Bayar, atau punya jurnal BAYAR yang bukan porsi afiliasi.
+export async function findPayerBook(prId) {
+  const me = currentBusiness();
+  for (const b of activeBusinessIds()) {
+    if (b === me) continue;
+    try {
+      const hit = await runWithBusiness(b, async () => {
+        const [[j]] = await alfiPool.query(
+          `SELECT pj.journal_id, e.entry_no, DATE_FORMAT(e.entry_date, '%Y-%m-%d') AS entry_date, pj.amount
+           FROM tr_purchase_journal pj JOIN tr_journal_entries e ON e.id = pj.journal_id
+           WHERE pj.pr_id = ? AND pj.event_type = 'BAYAR' AND pj.payment_id = 0`,
+          [prId]
+        );
+        if (j && !String(j.entry_no).endsWith(AF_SUFFIX)) return { business: b, journal: j };
+        if (j) return null;
+        const [[pk]] = await alfiPool.query(`SELECT COUNT(*) AS n FROM tr_purchase_pay_account WHERE pr_id = ?`, [prId]);
+        return Number(pk.n) ? { business: b, journal: null } : null;
+      });
+      if (hit) return hit;
+    } catch {
+      /* buku bisnis itu belum siap (database belum diisi) */
+    }
+  }
+  return null;
+}
+
+// Porsi per perusahaan/outlet dari pembayaran (dibaca di buku pembayar).
+async function payRows(pr) {
+  const [al] = await alfiPool.query(`SELECT company_id, outlet_id, nominal FROM tr_purchase_pay_alloc WHERE pr_id = ?`, [pr.pr_id]);
+  if (al.length) return al.map((a) => ({ company_id: Number(a.company_id), outlet_id: Number(a.outlet_id) || null, nominal: Number(a.nominal) }));
+  const [sa] = await mainPool.query(`SELECT company_id, outlet_id, nominal FROM tr_purchase_request_allocation WHERE pr_id = ?`, [pr.pr_id]);
+  if (sa.length && sa.every((r) => Number(r.nominal) > 0)) {
+    return sa.map((a) => ({ company_id: Number(a.company_id), outlet_id: Number(a.outlet_id) || null, nominal: Number(a.nominal) }));
+  }
+  return [{ company_id: Number(pr.company_id), outlet_id: Number(pr.outlet_id) || null, nominal: Number(pr.nominal_bayar) || 0 }];
+}
+
+const roleAccount = async (role) => {
+  const [[r]] = await alfiPool.query(`SELECT account_id FROM mst_account_map WHERE role = ?`, [role]).then(([x]) => [x]);
+  return r?.account_id ? Number(r.account_id) : null;
+};
 
 const UTANG_USAHA_CODE = '2-1100';
 const fx = (n) => (Math.round((Number(n) || 0) * 100) / 100).toFixed(2);
@@ -40,6 +89,15 @@ export async function postPurchaseJournal(prId, actorId = null) {
     [prId]
   ).then(([r]) => [r]);
   if (done) return { status: 'SUDAH', journal_id: done.journal_id, entry_no: done.entry_no, message: 'Sudah dijurnal.' };
+
+  const payer = await findPayerBook(prId);
+  if (payer) {
+    return {
+      status: 'DIBAYAR_BUKU_LAIN',
+      payer: payer.business,
+      message: `Pengajuan ini dibayar lewat buku ${businessName(payer.business)}. Jurnalkan porsi ${businessName(currentBusiness())} dengan memilih akun bebannya.`,
+    };
+  }
 
   const total = Number(pr.nominal_bayar) || 0;
   if (total <= 0) return { status: 'TANPA_NOMINAL', message: 'Nominal bayar belum terisi — belum bisa dijurnal.' };
@@ -96,17 +154,27 @@ export async function postPurchaseJournal(prId, actorId = null) {
     return { status: 'TANPA_NOMINAL', message: 'Ada alokasi tanpa nominal — belum bisa dijurnal.' };
   }
 
-  const inScope = rows.filter((r) => JOURNAL_COMPANY_IDS.includes(Number(r.company_id)));
-  if (!inScope.length) {
+  const mine = journalCompanyIds();
+  const inScope = rows.filter((r) => mine.includes(Number(r.company_id)));
+  // Porsi perusahaan bisnis lain (pengajuan campuran / dibayar untuk bisnis lain) → Piutang Afiliasi
+  const affiliate = rows.filter((r) => !mine.includes(Number(r.company_id)) && businessOfCompany(r.company_id));
+  if (!inScope.length && !affiliate.length) {
     return { status: 'DILEWATI', message: 'Perusahaan pengajuan ini tidak dibukukan di alfi.' };
+  }
+  let afAcc = null;
+  if (affiliate.length) {
+    afAcc = await roleAccount('PIUTANG_AFILIASI');
+    if (!afAcc) return { status: 'AKUN_BELUM_ADA', message: "Peran akun 'Piutang Afiliasi' belum dipetakan di Pengaturan › Pemetaan Akun." };
   }
 
   // Pemetaan klasifikasi → akun
   const ids = [...new Set(inScope.map((r) => Number(r.classification_id)))];
-  const [maps] = await alfiPool.query(
-    `SELECT classification_id, account_id FROM mst_purchase_class_account WHERE classification_id IN (?) AND account_id IS NOT NULL`,
-    [ids]
-  );
+  const [maps] = ids.length
+    ? await alfiPool.query(
+        `SELECT classification_id, account_id FROM mst_purchase_class_account WHERE classification_id IN (?) AND account_id IS NOT NULL`,
+        [ids]
+      )
+    : [[]];
   const accOf = new Map(maps.map((m) => [Number(m.classification_id), Number(m.account_id)]));
   // Akun debit pilihan Finance berlaku untuk semua baris biaya
   if (pickedDebit) for (const r of inScope) accOf.set(Number(r.classification_id), Number(pickedDebit.account_id));
@@ -160,6 +228,12 @@ export async function postPurchaseJournal(prId, actorId = null) {
     const [acc, out] = k.split('|');
     return { account_id: Number(acc), outlet_id: Number(out) || null, debit: v, credit: 0, memo: pr.nama_barang };
   });
+  const afByBiz = new Map();
+  for (const r of affiliate) {
+    const b = businessOfCompany(r.company_id);
+    afByBiz.set(b, (afByBiz.get(b) || 0) + Math.round(Number(r.nominal)));
+  }
+  for (const [b, v] of afByBiz) lines.push({ account_id: afAcc, outlet_id: null, debit: v, credit: 0, memo: `Porsi ${businessName(b)} (pengajuan campuran)` });
   if (feeInLines) lines.push({ account_id: Number(feeAcc), outlet_id: null, debit: fee, credit: 0, memo: 'Biaya admin' });
   const debitSum = lines.reduce((s, l) => s + l.debit, 0);
   if (pickedCredits.length > 1 && pickedCredits.every((x) => Number(x.nominal) > 0)) {
@@ -185,7 +259,7 @@ export async function postPurchaseJournal(prId, actorId = null) {
     const [h] = await conn.query(
       `INSERT INTO tr_journal_entries (entry_no, entry_date, description, status, total_amount, created_by, source_type, source_ref, outlet_id, approved_by, approved_at)
        VALUES (?, ?, ?, 'POSTED', ?, ?, 'PENGAJUAN', ?, NULL, ?, NOW())`,
-      [entryNo, pr.paid_date, `Pengajuan ${pr.pr_code} - ${pr.nama_barang}`.slice(0, 500), fx(grand), actorId, pr.pr_code, actorId]
+      [entryNo, pr.paid_date, `Pengajuan ${pr.pr_code} - ${pr.nama_barang}${affiliate.length ? ' (pengajuan campuran)' : ''}`.slice(0, 500), fx(grand), actorId, pr.pr_code, actorId]
     );
     let n = 1;
     for (const l of lines) {
@@ -208,6 +282,95 @@ export async function postPurchaseJournal(prId, actorId = null) {
     }
     await conn.commit();
     return { status: 'DIJURNAL', journal_id: h.insertId, entry_no: entryNo, amount: grand, message: `Jurnal ${entryNo} dibuat.` };
+  } catch (err) {
+    await conn.rollback().catch(() => {});
+    if (err.code === 'ER_DUP_ENTRY') return { status: 'SUDAH', message: 'Sudah dijurnal.' };
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
+// ── JURNAL PORSI AFILIASI (buku yang tidak membayar) ─────────────────────────
+//   Dr akun beban pilihan Finance (per outlet bila ada)   Cr Utang Afiliasi
+// Nominal = porsi perusahaan bisnis ini pada pembayaran di buku pembayar; tanggal = tanggal jurnal pembayar.
+export async function postAffiliateShareJournal(prId, debitAccountId, actorId = null) {
+  const [[done]] = await alfiPool.query(
+    `SELECT pj.journal_id, e.entry_no FROM tr_purchase_journal pj LEFT JOIN tr_journal_entries e ON e.id = pj.journal_id
+     WHERE pj.pr_id = ? AND pj.event_type = 'BAYAR' AND pj.payment_id = 0`,
+    [prId]
+  );
+  if (done) return { status: 'SUDAH', journal_id: done.journal_id, entry_no: done.entry_no, message: 'Sudah dijurnal.' };
+
+  const [[pr]] = await mainPool.query(
+    `SELECT pr_id, pr_code, nama_barang, status, nominal_bayar, company_id, outlet_id FROM tr_purchase_request WHERE pr_id = ? AND is_deleted = 0`,
+    [prId]
+  );
+  if (!pr) return { status: 'TIDAK_ADA', message: 'Pengajuan tidak ditemukan.' };
+  if (![6, 7].includes(Number(pr.status))) return { status: 'BELUM_DIBAYAR', message: 'Pengajuan belum dibayar.' };
+
+  const payer = await findPayerBook(prId);
+  if (!payer) return { status: 'BUKAN_AFILIASI', message: 'Pengajuan ini tidak dibayar lewat buku perusahaan lain.' };
+  if (!payer.journal) {
+    return { status: 'PEMBAYAR_BELUM_DIJURNAL', message: `Jurnal pembayaran di buku ${businessName(payer.business)} belum ada. Buat jurnal di sana dulu.` };
+  }
+  const mine = journalCompanyIds();
+  const rows = (await runWithBusiness(payer.business, () => payRows(pr))).filter((r) => mine.includes(Number(r.company_id)) && r.nominal > 0);
+  const share = rows.reduce((a, r) => a + Math.round(r.nominal), 0);
+  if (!(share > 0)) return { status: 'TANPA_PORSI', message: `Tidak ada porsi ${businessName(currentBusiness())} di pengajuan ini.` };
+
+  const [[acc]] = await alfiPool.query(
+    `SELECT id FROM mst_coa WHERE id = ? AND (is_active IS NULL OR is_active = 1) AND (is_header IS NULL OR is_header = 0)`,
+    [Number(debitAccountId) || 0]
+  ).then(([r]) => [r]);
+  if (!acc) return { status: 'AKUN_TIDAK_VALID', message: 'Pilih akun beban yang valid.' };
+  const utang = await roleAccount('UTANG_AFILIASI');
+  if (!utang) return { status: 'AKUN_BELUM_ADA', message: "Peran akun 'Utang Afiliasi' belum dipetakan di Pengaturan › Pemetaan Akun." };
+  if (utang === Number(acc.id)) return { status: 'AKUN_TIDAK_VALID', message: 'Akun beban tidak boleh sama dengan akun Utang Afiliasi.' };
+
+  const date = payer.journal.entry_date;
+  const outletIds = [...new Set(rows.map((r) => r.outlet_id).filter(Boolean))];
+  const lock = await dayLockMessage(date, outletIds);
+  if (lock) return { status: 'TERKUNCI', message: lock };
+
+  const byOutlet = new Map();
+  for (const r of rows) byOutlet.set(r.outlet_id || 0, (byOutlet.get(r.outlet_id || 0) || 0) + Math.round(r.nominal));
+  const payerName = businessName(payer.business);
+  const lines = [
+    ...[...byOutlet].map(([out, v]) => ({ account_id: Number(acc.id), outlet_id: out || null, debit: v, credit: 0, memo: pr.nama_barang })),
+    { account_id: utang, outlet_id: null, debit: 0, credit: share, memo: `Ditalangi ${payerName} (${payer.journal.entry_no})` },
+  ];
+
+  const entryNo = `JU-PGJ-${pr.pr_id}${AF_SUFFIX}`;
+  const conn = await alfiPool.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [h] = await conn.query(
+      `INSERT INTO tr_journal_entries (entry_no, entry_date, description, status, total_amount, created_by, source_type, source_ref, outlet_id, approved_by, approved_at)
+       VALUES (?, ?, ?, 'POSTED', ?, ?, 'PENGAJUAN', ?, NULL, ?, NOW())`,
+      [entryNo, date, `Pengajuan ${pr.pr_code} - ${pr.nama_barang} (pengajuan campuran, dibayar ${payerName})`.slice(0, 500), fx(share), actorId, pr.pr_code, actorId]
+    );
+    let n = 1;
+    for (const l of lines) {
+      await conn.query(
+        `INSERT INTO tr_journal_lines (entry_id, line_no, account_id, debit, credit, memo, outlet_id) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [h.insertId, n++, l.account_id, fx(l.debit), fx(l.credit), String(l.memo || '').slice(0, 200), l.outlet_id]
+      );
+    }
+    await conn.query(
+      `INSERT INTO tr_purchase_journal (pr_id, event_type, payment_id, journal_id, amount, created_by) VALUES (?, 'BAYAR', 0, ?, ?, ?)`,
+      [prId, h.insertId, fx(share), actorId]
+    );
+    try {
+      await conn.query(
+        `INSERT INTO tr_audit_logs (entity, entity_id, action, actor_id, after_value) VALUES ('tr_journal_entries', ?, 'CREATE', ?, ?)`,
+        [h.insertId, actorId, JSON.stringify({ entry_no: entryNo, source: 'PENGAJUAN', pr_code: pr.pr_code, payer: payer.business })]
+      );
+    } catch {
+      /* audit tidak menggagalkan */
+    }
+    await conn.commit();
+    return { status: 'DIJURNAL', journal_id: h.insertId, entry_no: entryNo, amount: share, message: `Jurnal ${entryNo} dibuat.` };
   } catch (err) {
     await conn.rollback().catch(() => {});
     if (err.code === 'ER_DUP_ENTRY') return { status: 'SUDAH', message: 'Sudah dijurnal.' };

@@ -1,4 +1,4 @@
-import { myWaschenPool, getOutlets } from "../../db/pool.js";
+import { myWaschenPool, cleanoxPosPool, getOutlets, usesWaschenPos } from "../../db/pool.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // CUSTOMER — daftar pelanggan (read-only dari POS)
@@ -17,12 +17,50 @@ function placeLabel({ address, block, house_number }) {
   return parts.join(", ");
 }
 
+// Cleanox: pelanggan dari cleanox_pos (baca saja). Tanpa cabang, tier, member, dan deposit.
+async function listCleanoxCustomers(res, { page, limit, search }) {
+  const where = ["c.status = 'Aktif'"];
+  const params = [];
+  if (search) {
+    where.push("(c.name LIKE ? OR c.phone LIKE ?)");
+    params.push(`%${search}%`, `%${search}%`);
+  }
+  const w = `WHERE ${where.join(" AND ")}`;
+  const [[{ n }]] = await cleanoxPosPool.query(`SELECT COUNT(*) AS n FROM mst_customers c ${w}`, params);
+  const [rows] = await cleanoxPosPool.query(
+    `SELECT c.id, c.name, c.phone, c.address, c.street_detail, c.house_number,
+            DATE_FORMAT(c.created_at, '%Y-%m-%d') AS registered_at,
+            COUNT(t.id) AS total_orders, DATE_FORMAT(MAX(t.service_date), '%Y-%m-%d') AS last_tx
+       FROM mst_customers c
+       LEFT JOIN tr_transactions t ON t.customer_id = c.id AND t.status <> 'Cancelled'
+       ${w}
+      GROUP BY c.id
+      ORDER BY last_tx IS NULL, last_tx DESC, c.id DESC
+      LIMIT ? OFFSET ?`,
+    [...params, limit, (page - 1) * limit]
+  );
+  return res.json({
+    rows: rows.map((r) => ({
+      id: Number(r.id),
+      name: r.name,
+      phone: r.phone,
+      area: placeLabel({ address: r.address || r.street_detail, house_number: r.house_number }) || null,
+      total_orders: Number(r.total_orders) || 0,
+      registered_at: r.registered_at,
+      last_tx: r.last_tx,
+    })),
+    outlets: [],
+    pagination: { page, limit, total: Number(n), totalPages: Math.max(1, Math.ceil(Number(n) / limit)) },
+  });
+}
+
 export async function listCustomers(req, res) {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.max(1, Math.min(100, parseInt(req.query.limit, 10) || 25));
     const search = String(req.query.search || "").trim();
     const outletId = req.query.outlet ? Number(req.query.outlet) : null;
+    if (!usesWaschenPos()) return await listCleanoxCustomers(res, { page, limit, search });
 
     const where = ["c.is_active = 1"];
     const params = [];

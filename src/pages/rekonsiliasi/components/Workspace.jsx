@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { HiOutlineArrowUpTray, HiOutlineBanknotes, HiOutlineCheckCircle, HiOutlineChevronDown, HiOutlineChevronRight, HiOutlineClock, HiOutlineDocumentText, HiOutlineExclamationTriangle, HiOutlineMagnifyingGlass, HiOutlinePhoto, HiOutlineScale, HiOutlineSparkles, HiOutlineXMark } from "react-icons/hi2";
 import { api } from "../../../lib/api";
+import { hasMemberDeposit, hasOutlets } from "../../../lib/business";
 import PeriodPicker from "../../../components/ui/PeriodPicker";
 import { defaultPeriod, periodChanged, periodLabel, periodRange, yesterdayWib } from "../../../lib/period";
 import { todayWib } from "../../../lib/cutoff";
@@ -160,7 +161,7 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
                           </>
                         ) : (
                           <>
-                            <option value="DEPOSIT">Deposit / uang lebih — disimpan sebagai saldo</option>
+                            {hasMemberDeposit() && <option value="DEPOSIT">Deposit / uang lebih — disimpan sebagai saldo</option>}
                             <option value="PELUNASAN">Pelunasan kekurangan sebelumnya — tutup piutang lama</option>
                           </>
                         )}
@@ -576,10 +577,12 @@ export default function Workspace() {
           summary={periodLabel(period)}
           onReset={() => { setOutlet(""); setBankId("ALL"); clear(); setMethods([]); setStatusF("belum"); setAllocF(""); setPeriod(defaultPeriod({ mode: "date", from: yesterdayWib(), to: yesterdayWib() })); }}
         >
+          {hasOutlets() && (
           <FieldSelect label="Cabang" value={outlet} onChange={setOutlet}>
             <option value="">Semua</option>
             {(data?.outlets || []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
           </FieldSelect>
+          )}
           <FieldSelect label="Rekening" value={bankId} onChange={(v) => { setBankId(v); clear(); }} selectClassName="max-w-[260px]">
             <option value="ALL">Semua rekening</option>
             {(data?.banks || []).map((b) => <option key={b.id} value={b.id}>{b.bank_name} {b.account_no}{b.holder ? ` · ${b.holder}` : ""}</option>)}
@@ -615,14 +618,14 @@ export default function Workspace() {
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <div className={cn("grid grid-cols-2 gap-3", hasMemberDeposit() ? "md:grid-cols-5" : "md:grid-cols-4")}>
         {[
           { k: "belum", icon: HiOutlineDocumentText, iconCls: "bg-slate-100 text-slate-600", label: "Total Transaksi / Nota", v: s?.internal_count, tone: "text-slate-800", sub: s ? `${rp(s.reconciliated)} reconciliated · ${rp(s.belum)} belum selesai` : "" },
           { k: "PendingBank", icon: HiOutlineClock, iconCls: "bg-amber-50 text-amber-600", label: "Pending Bank", v: s?.pending_bank, tone: "text-amber-600", sub: "menunggu uang masuk di bank" },
           { k: "Matched", icon: HiOutlineCheckCircle, iconCls: "bg-success-50 text-success-600", label: "Matched", v: s?.matched, tone: "text-success-600", sub: "sudah cocok dengan bank" },
           { k: "Difference", icon: HiOutlineScale, iconCls: "bg-rose-50 text-rose-600", label: "Difference", v: s?.difference, tone: "text-rose-600", sub: "pasang dengan selisih", split: true },
           { k: "deposit", icon: HiOutlineBanknotes, iconCls: "bg-sky-50 text-sky-700", label: "Deposit", v: da ? `Rp ${rp(da.deposit)}` : "-", tone: "text-sky-700", sub: "kelebihan bayar disimpan sebagai deposit", dep: true },
-        ].map((c) => c.dep ? (
+        ].filter((c) => !c.dep || hasMemberDeposit()).map((c) => c.dep ? (
           <button key={c.k} type="button" onClick={() => { setDepMode((v) => !v); clear(); }} className={cn("relative rounded-2xl border bg-white p-4 text-left shadow-sm transition hover:border-brand-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400", depMode ? "border-brand-500 bg-brand-50/40 ring-2 ring-brand-200" : "border-slate-200")}>
             <CardIcon icon={c.icon} cls={c.iconCls} />
             <p className="pr-10 text-[10px] font-bold uppercase tracking-wider text-slate-400">{c.label}</p>

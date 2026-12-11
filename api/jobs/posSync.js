@@ -1,5 +1,6 @@
 import { syncDay, autoPostDay } from "../controllers/pos/pos.controller.js";
 import { syncSetoran } from "../controllers/pos/setoran.controller.js";
+import { runCleanoxNightly } from "../controllers/cleanox/cleanox.controller.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // Penarikan otomatis data POS tiap malam (Konsep hal. 7: "22.05 validasi otomatis").
@@ -50,6 +51,9 @@ export async function runNightlySync() {
       console.error(`[posSync] ${d} gagal:`, err.message);
     }
   }
+  // Cleanox: jurnalkan transaksi Cleanox yang siap (database buku Cleanox, lihat aiAgent/cleanox.md)
+  await runCleanoxNightly();
+
   // Kejar hari lama yang belum dijurnal (mis. belum pernah dibuka, atau pemetaan akun baru dilengkapi)
   for (let i = 2; i <= CATCHUP_DAYS; i++) {
     const d = addDays(date, -i);

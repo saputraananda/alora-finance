@@ -12,6 +12,7 @@ import {
   HiOutlineScale,
 } from "react-icons/hi2";
 import { api } from "../../lib/api";
+import { hasOutlets } from "../../lib/business";
 import { currentCutoffKey, cutoffRangeForKey } from "../../lib/cutoff";
 import DetailJurnalModal from "../../components/DetailJurnalModal";
 import PageHeader, { FieldDateRange, FieldSelect, PrimaryButton, RefreshButton } from "../../components/ui/PageHeader";
@@ -164,11 +165,13 @@ export default function BukuBesar() {
       <main className="min-h-screen bg-slate-50 py-4 sm:py-6 print:bg-white print:py-0">
         <div className="px-4 sm:px-6 space-y-5 print:px-0">
           <PageHeader crumb="Buku Besar" icon={HiOutlineDocumentText} tone="bg-teal-50 text-teal-700" title="Buku Besar" subtitle="Histori mutasi debit, kredit, dan saldo kumulatif per akun finansial">
+            {hasOutlets() && (
             <FieldSelect label="Cabang" value={outletFilter} onChange={setOutletFilter}>
               <option value="">Semua</option>
               <option value="PUSAT">Pusat</option>
               {outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </FieldSelect>
+            )}
             <FieldSelect label="Akun" value={selectedAccountId} onChange={setSelectedAccountId} selectClassName="max-w-[280px]">
               <option value="">-- Pilih akun --</option>
               <option value="ALL">Semua akun</option>

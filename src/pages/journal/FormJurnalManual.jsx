@@ -14,7 +14,7 @@ import {
   HiOutlinePaperClip,
   HiOutlineSparkles,
 } from "react-icons/hi2";
-import { api, getToken } from "../../lib/api";
+import { api, authHeaders } from "../../lib/api";
 import DetailAkunDialog from "./DetailAkunDialog";
 
 function cn(...classes) {
@@ -299,7 +299,7 @@ export default function FormJurnalManual() {
       const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
       const res = await fetch(`${base}/api/finance-ho/journals/upload`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${getToken()}` },
+        headers: authHeaders(),
         body: fd,
       });
       const data = await res.json().catch(() => ({}));

@@ -8,6 +8,7 @@ import {
   HiOutlineChevronRight,
 } from "react-icons/hi2";
 import { api } from "../../lib/api";
+import { hasOutlets, journalSources } from "../../lib/business";
 import {
   currentCutoffKey,
   cutoffRangeForKey,
@@ -40,6 +41,8 @@ const SOURCE_BADGE = {
   SETORAN_KASIR: { label: "Setoran Kasir", cls: "bg-sky-50 text-sky-700 border-sky-200" },
   REFUND: { label: "Refund", cls: "bg-rose-50 text-rose-700 border-rose-200" },
   DEPOSIT: { label: "Deposit", cls: "bg-teal-50 text-teal-700 border-teal-200" },
+  CLEANOX: { label: "Transaksi Cleanox", cls: "bg-lime-50 text-lime-700 border-lime-200" },
+  AFILIASI: { label: "Antar Perusahaan", cls: "bg-fuchsia-50 text-fuchsia-700 border-fuchsia-200" },
 };
 
 const STATUS_BADGE = JOURNAL_STATUS;
@@ -212,14 +215,18 @@ export default function JurnalUmum() {
       <main className="min-h-screen bg-slate-50 py-4 sm:py-6">
         <div className="space-y-4 px-4 sm:px-6">
           <PageHeader crumb="Buku Besar" icon={HiOutlineBookOpen} tone="bg-teal-50 text-teal-700" title="Jurnal" subtitle="Semua jurnal, otomatis maupun manual, di satu daftar.">
+            {hasOutlets() && (
             <FieldSelect label="Cabang" value={outletFilter} onChange={setOutletFilter}>
               <option value="">Semua</option>
               <option value="PUSAT">Pusat</option>
               {outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </FieldSelect>
+            )}
             <FieldDateRange from={period.from} to={period.to} onChange={(f, t) => setPeriod({ custom: true, from: f, to: t })} />
             <FieldSelect label="Sumber" value={sourceFilter} onChange={setSourceFilter}>
               <option value="">Semua</option>
+              {journalSources() ? journalSources().map(([v, l]) => <option key={v} value={v}>{l}</option>) : (
+              <>
               <option value="POS">POS</option>
               <option value="REKONSILIASI">Rekonsiliasi</option>
               <option value="REKON_BANK">Bank (biaya admin)</option>
@@ -227,7 +234,10 @@ export default function JurnalUmum() {
               <option value="SETORAN_KASIR">Setoran kasir</option>
               <option value="REFUND">Refund pendapatan</option>
               <option value="DEPOSIT">Deposit non-member</option>
+              <option value="AFILIASI">Antar perusahaan</option>
               <option value="MANUAL">Manual</option>
+              </>
+              )}
             </FieldSelect>
             <FieldSelect label="Status" value={statusFilter} onChange={setStatusFilter}>
               <option value="">Semua</option>
@@ -241,7 +251,7 @@ export default function JurnalUmum() {
           </PageHeader>
 
 
-          <StalePosJournals from={period.from} to={period.to} outletName={outlets.find((o) => String(o.id) === String(outletFilter))?.name} tick={staleTick} onOpen={(id) => { setAutoCompare(true); setDetailId(id); }} />
+          {hasOutlets() && <StalePosJournals from={period.from} to={period.to} outletName={outlets.find((o) => String(o.id) === String(outletFilter))?.name} tick={staleTick} onOpen={(id) => { setAutoCompare(true); setDetailId(id); }} />}
 
           {/* Kartu daftar */}
           <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">

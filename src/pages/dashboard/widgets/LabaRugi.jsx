@@ -2,6 +2,7 @@ import { Cell, Pie, PieChart } from "recharts";
 import { useDashData } from "../data";
 import { brandColor } from "../../../lib/theme";
 import { Card, State, Stat, cn, jt, rangeLabel, unitNote } from "../ui";
+import { getBusiness } from "../../../lib/business";
 
 const UNIT_LABEL = { waschen: "Waschen", cleanox: "Cleanox" };
 
@@ -15,6 +16,7 @@ export default function LabaRugi({ unit }) {
   const profit = k ? k.net_profit >= 0 : true;
   const margin = k ? Math.max(0, Math.min(100, k.net_margin)) : 0;
   const chg = k?.profit_change_percent;
+  const cx = getBusiness() === "cleanox"; // bisnis Cleanox: hanya penjualan POS Cleanox
 
   return (
     <Card title="Laba / Rugi" subtitle={d ? rangeLabel(d.period.from, d.period.to) : undefined} note={unitNote(d)}>
@@ -55,8 +57,8 @@ export default function LabaRugi({ unit }) {
               </div>
             </div>
             {sales && (
-              <div className={cn("mt-4 grid gap-3", unit === "all" ? "grid-cols-2" : "grid-cols-1")}>
-                {Object.entries(UNIT_LABEL).filter(([k]) => unit === "all" || unit === k).map(([k, label]) => (
+              <div className={cn("mt-4 grid gap-3", unit === "all" && !cx ? "grid-cols-2" : "grid-cols-1")}>
+                {Object.entries(UNIT_LABEL).filter(([k]) => (cx ? k === "cleanox" : unit === "all" || unit === k)).map(([k, label]) => (
                   <Stat key={k} label={`Penjualan ${label}`} value={jt(sales.totals[k])} />
                 ))}
               </div>

@@ -1,4 +1,6 @@
-import { mainPool, pool as alfiPool } from '../../db/pool.js';
+import { mainPool, pool as alfiPool, currentBusiness, runWithBusiness } from '../../db/pool.js';
+import { getBusinessConfig, activeBusinessIds, businessOfCompany } from '../../config/businesses.js';
+import { findPayerBook, journalCompanyIds, businessName } from '../../utils/purchaseJournal.js';
 import { mstOutlet } from '../../utils/outletSource.js';
 import { isFinance, loadMe, financeGateOn } from '../../utils/pengajuanAccess.js';
 
@@ -55,10 +57,21 @@ const SELECT_SQL = `
 
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
 
+// Bisnis dengan listOwnOnly (Cleanox) hanya melihat pengajuan perusahaannya (kolom company_id atau salah satu scope).
+const ownCompanyIds = () => {
+  const b = getBusinessConfig(currentBusiness());
+  return b?.listOwnOnly ? b.companyIds : null;
+};
+
 function buildFilters(req, tabCondition) {
   const conditions = ['pr.is_deleted = 0'];
   const params = [];
   if (tabCondition) conditions.push(tabCondition);
+  const own = ownCompanyIds();
+  if (own) {
+    conditions.push(`(pr.company_id IN (?) OR EXISTS (SELECT 1 FROM tr_purchase_request_scope prs WHERE prs.pr_id = pr.pr_id AND prs.company_id IN (?)))`);
+    params.push(own, own);
+  }
 
   const search = String(req.query.search || '').trim();
   if (search) {
@@ -148,9 +161,11 @@ export async function getSummary(req, res) {
        ${FROM_SQL} ${f.where}`,
       f.params
     );
+    const fk = buildFilters({ query: {} }, COND_KREDIT);
     const kredit = await q(
       `SELECT pr.pr_id, ${AMOUNT_SQL} AS target, ${PAID_SQL} AS paid ${FROM_SQL}
-       ${buildFilters({ query: {} }, COND_KREDIT).where}`
+       ${fk.where}`,
+      fk.params
     );
     let kreditOpen = 0;
     let kreditSisa = 0;
@@ -201,7 +216,8 @@ export async function listRequests(req, res) {
 
 // Sisa hutang kredit yang belum lunas (untuk Laporan Aging hutang)
 export async function loadCreditOutstanding() {
-  const rows = await q(`${SELECT_SQL} ${FROM_SQL} WHERE pr.is_deleted = 0 AND ${COND_KREDIT}`);
+  const f = buildFilters({ query: {} }, COND_KREDIT); // ikut bisnis aktif (Cleanox: hanya pengajuannya)
+  const rows = await q(`${SELECT_SQL} ${FROM_SQL} ${f.where}`, f.params);
   return rows
     .map((r) => {
       const target = Number(r.amount) || 0;
@@ -294,7 +310,34 @@ export async function getRequest(req, res) {
     );
 
     const totalPaid = payments.reduce((s, p) => s + (Number(p.nominal_bayar) || 0), 0);
-    res.json({ data: pr, attachments, logs, classifications, allocations, payments, scope, journals, total_paid: totalPaid });
+    const me = currentBusiness();
+    for (const s of scope) s.business = businessOfCompany(s.company_id);
+    const bizInScope = [...new Set([...scope.map((s) => s.business), businessOfCompany(pr.company_id)].filter(Boolean))];
+    // Pengajuan campuran: melibatkan lebih dari satu bisnis yang dibukukan di alfi
+    const campuran = bizInScope.length > 1;
+    for (const j of journals) j.business_name = businessName(me);
+    // Jurnal di buku bisnis lain (dibaca saja) + porsi afiliasi yang perlu dijurnal di buku ini
+    let affiliate = null;
+    if (bizInScope.some((b) => b !== me)) {
+      for (const b of activeBusinessIds().filter((x) => x !== me && bizInScope.includes(x))) {
+        try {
+          const other = await runWithBusiness(b, async () => (await alfiPool.query(
+            `SELECT pj.event_type, pj.amount, pj.journal_id, e.entry_no FROM tr_purchase_journal pj
+             LEFT JOIN tr_journal_entries e ON e.id = pj.journal_id WHERE pj.pr_id = ?`, [id]))[0]);
+          for (const j of other) journals.push({ ...j, business: b, business_name: businessName(b), other_book: true });
+        } catch {
+          /* buku bisnis lain belum siap */
+        }
+      }
+      const mineHere = journals.some((j) => !j.other_book && j.event_type === 'BAYAR');
+      if ([6, 7].includes(Number(pr.status)) && !mineHere && bizInScope.includes(me)) {
+        const payer = await findPayerBook(id);
+        if (payer) {
+          affiliate = { payer: payer.business, payer_name: businessName(payer.business), payer_entry_no: payer.journal?.entry_no || null, business_name: businessName(me) };
+        }
+      }
+    }
+    res.json({ data: pr, attachments, logs, classifications, allocations, payments, scope, journals, total_paid: totalPaid, business: me, campuran, affiliate, my_company_ids: journalCompanyIds(me) });
   } catch (err) {
     console.error('[purchasing.getRequest]', err);
     res.status(500).json({ success: false, message: 'Gagal memuat detail pengajuan.' });
@@ -412,7 +455,11 @@ export async function saveClassificationAccount(req, res) {
 // GET /purchasing/companies — untuk filter Kategori
 export async function listCompanies(req, res) {
   try {
-    const data = await q(`SELECT company_id, company_name FROM mst_company WHERE is_active = 1 ORDER BY company_name`);
+    const own = ownCompanyIds();
+    const data = await q(
+      `SELECT company_id, company_name FROM mst_company WHERE is_active = 1 ${own ? 'AND company_id IN (?)' : ''} ORDER BY company_name`,
+      own ? [own] : []
+    );
     res.json({ data });
   } catch (err) {
     console.error('[purchasing.listCompanies]', err);

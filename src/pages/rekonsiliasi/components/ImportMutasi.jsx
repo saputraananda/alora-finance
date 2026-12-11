@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { HiOutlineArrowUpTray, HiOutlineCheckCircle, HiOutlineExclamationTriangle } from "react-icons/hi2";
-import { api, getToken } from "../../../lib/api";
+import { api, authHeaders } from "../../../lib/api";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(Number(n) || 0);
@@ -13,7 +13,7 @@ const colLetter = (i) => String.fromCharCode(65 + (i % 26));
 
 async function postForm(path, fd) {
   const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
-  const res = await fetch(`${base}/api${path}`, { method: "POST", headers: { Authorization: `Bearer ${getToken()}` }, body: fd });
+  const res = await fetch(`${base}/api${path}`, { method: "POST", headers: authHeaders(), body: fd });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw Object.assign(new Error(data.message || "Gagal memproses file."), { data });
   return data;

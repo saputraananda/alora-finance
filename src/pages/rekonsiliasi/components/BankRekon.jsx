@@ -10,7 +10,7 @@ import {
   HiOutlineTrash,
   HiOutlineXMark,
 } from "react-icons/hi2";
-import { api, getToken } from "../../../lib/api";
+import { api, authHeaders } from "../../../lib/api";
 import { cutoffRangeLabel } from "../../../lib/cutoff";
 import { defaultPeriod, periodChanged, periodLabel } from "../../../lib/period";
 import ConfirmModal from "../../../components/ui/ConfirmModal";
@@ -30,7 +30,7 @@ async function upload(path, file, fields) {
   fd.append("file", file);
   Object.entries(fields || {}).forEach(([k, v]) => fd.append(k, v));
   const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
-  const res = await fetch(`${base}/api${path}`, { method: "POST", headers: { Authorization: `Bearer ${getToken()}` }, body: fd });
+  const res = await fetch(`${base}/api${path}`, { method: "POST", headers: authHeaders(), body: fd });
   const data = await res.json().catch(() => ({}));
   if (!res.ok && !data.inserted) throw Object.assign(new Error(data.message || "Gagal mengunggah."), { data });
   return data;
@@ -173,7 +173,7 @@ export default function BankRekon() {
 
   const downloadTemplate = async () => {
     const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
-    const res = await fetch(`${base}/api/finance-ho/rekon/bank/template`, { headers: { Authorization: `Bearer ${getToken()}` } });
+    const res = await fetch(`${base}/api/finance-ho/rekon/bank/template`, { headers: authHeaders() });
     const url = URL.createObjectURL(await res.blob());
     const a = document.createElement("a");
     a.href = url;

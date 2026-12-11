@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { HiOutlineArrowUpTray, HiOutlineXMark } from "react-icons/hi2";
-import { api, getToken } from "../../../lib/api";
+import { api, authHeaders } from "../../../lib/api";
 import { cn, dmy, rp } from "../utils/format";
 import AccountSelect from "./AccountSelect";
 import PickedFilePreview from "./PickedFilePreview";
@@ -34,7 +34,7 @@ export default function PelunasanModal({ prId, onClose, onDone }) {
       .then((r) => {
         const banks = (r.data || []).filter((a) => /^1-13\d\d$/.test(a.code) && !Number(a.is_header));
         setAccounts(banks);
-        setBank(String(banks.find((a) => a.code === "1-1301")?.id || ""));
+        setBank(String((banks.find((a) => a.code === "1-1301") || banks[0])?.id || ""));
       })
       .catch((e) => setError(e.message));
   }, [load]);
@@ -60,7 +60,7 @@ export default function PelunasanModal({ prId, onClose, onDone }) {
     try {
       const res = await fetch(`${API_BASE}/api/finance-ho/purchasing/requests/${prId}/installments`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${getToken()}` },
+        headers: authHeaders(),
         body: fd,
       });
       const json = await res.json().catch(() => ({}));

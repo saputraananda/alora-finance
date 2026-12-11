@@ -1,4 +1,5 @@
-import { pool, mainPool, myWaschenPool, getOutlets } from "../../db/pool.js";
+import { pool, mainPool, myWaschenPool, getOutlets, usesWaschenPos } from "../../db/pool.js";
+import { usesCleanoxPos, cleanoxInternal, cleanoxPaymentsOf, OUTLET_NAME as CLEANOX_NAME } from "./cleanoxRecon.js";
 import { employeeNames } from "../pos/nota.controller.js";
 import { depositRemainingTotal } from "./reconDeposit.controller.js";
 
@@ -38,6 +39,7 @@ const CX_NOTES = `COUNT(DISTINCT CASE WHEN fx.transaction_id IS NOT NULL THEN t.
 const CX_AMOUNT = `COALESCE(SUM(CASE WHEN fx.transaction_id IS NOT NULL THEN l.amount ELSE 0 END), 0)`;
 
 export async function outletMap() {
+  if (!usesWaschenPos()) return new Map([[0, { name: CLEANOX_NAME, code: "CLX" }]]); // bisnis tanpa cabang POS Waschen
   const [r] = await myWaschenPool.query(`SELECT id, name, outlet_code FROM mst_outlet`);
   return new Map(r.map((o) => [Number(o.id), { name: o.name, code: o.outlet_code || String(o.id) }]));
 }
@@ -45,6 +47,16 @@ export async function outletMap() {
 // ── Transaksi internal (satu baris per transaksi) ──────────────────────────
 export async function buildInternal({ from, to, outletId = null, bankAccountId = null }) {
   const outlets = await outletMap();
+  // Cleanox: transaksi internal dari cleanox_pos (cleanoxRecon.js)
+  const cleanox = usesCleanoxPos();
+  const items = cleanox ? await cleanoxInternal({ from, to }) : [];
+  if (!cleanox) await waschenPosItems({ from, to, outletId, outlets, items });
+  const oname = (id) => outlets.get(Number(id))?.name || `Outlet #${id}`;
+  await journalItems({ from, to, outletId, bankAccountId, oname, items, cleanox });
+  return items;
+}
+
+async function waschenPosItems({ from, to, outletId, outlets, items }) {
   const oc = outletId ? " AND t.outlet_id = ?" : "";
   const op = outletId ? [outletId] : [];
   const [[cashRows], [trfRows], [onlineRows]] = await Promise.all([
@@ -70,7 +82,6 @@ export async function buildInternal({ from, to, outletId = null, bankAccountId =
   ]);
   const oname = (id) => outlets.get(Number(id))?.name || `Outlet #${id}`;
   const ocode = (id) => outlets.get(Number(id))?.code || String(id);
-  const items = [];
 
   cashRows.forEach((r) => {
     items.push({
@@ -92,6 +103,9 @@ export async function buildInternal({ from, to, outletId = null, bankAccountId =
     });
   });
 
+}
+
+async function journalItems({ from, to, outletId, bankAccountId, oname, items, cleanox }) {
   // Jurnal penerimaan/pengeluaran pada akun bank rekening ini. Jurnal POS & Rekonsiliasi dikecualikan (sudah terwakili POS),
   // begitu juga baris yang sudah dicocokkan lewat pencocokan jurnal lama.
   if (bankAccountId) {
@@ -109,8 +123,9 @@ export async function buildInternal({ from, to, outletId = null, bankAccountId =
          FROM tr_journal_lines jl JOIN tr_journal_entries je ON je.id = jl.entry_id
          LEFT JOIN tr_bank_match m ON m.journal_line_id = jl.id
          WHERE je.status IN ('POSTED','REVERSED') AND jl.account_id IN (?) AND m.journal_line_id IS NULL
-           AND je.source_type NOT IN ('POS','REKONSILIASI','SALDO_AWAL') AND je.entry_date BETWEEN ? AND ?${outletId ? " AND jl.outlet_id = ?" : ""}`,
-        outletId ? [accountIds, from, to, outletId] : [accountIds, from, to]
+           AND je.source_type NOT IN (?) AND je.entry_date BETWEEN ? AND ?${outletId ? " AND jl.outlet_id = ?" : ""}`,
+        // Cleanox: jurnal Transaksi Cleanox sudah terwakili baris POS_TRF
+        [accountIds, ['POS', 'REKONSILIASI', 'SALDO_AWAL', ...(cleanox ? ['CLEANOX'] : [])], from, to, ...(outletId ? [outletId] : [])]
       );
       jr.forEach((j) => {
         const out = Number(j.credit) > 0;
@@ -122,7 +137,6 @@ export async function buildInternal({ from, to, outletId = null, bankAccountId =
       });
     }
   }
-  return items;
 }
 
 // ── Pemakaian (pencocokan aktif) ───────────────────────────────────────────
@@ -487,6 +501,7 @@ export async function getOpenPiutang(req, res) {
 export async function getParties(req, res) {
   try {
     const outletId = Number(req.query.outlet) || null;
+    if (!usesWaschenPos()) return res.json({ kasir: [] }); // Cleanox belum punya data kasir/shift
     const [rows] = await myWaschenPool.query(
       `SELECT DISTINCT cashier_employee_id AS a, closed_by_employee_id AS b FROM tr_cashier_shift WHERE opened_at >= DATE_SUB(CURDATE(), INTERVAL 120 DAY)${outletId ? " AND outlet_id = ?" : ""}`,
       outletId ? [outletId] : []
@@ -505,6 +520,13 @@ export async function getInternalDetail(req, res) {
     const base = String(process.env.POS_ASSET_BASE_URL || "").replace(/\/+$/, "");
     const assetUrl = (p) => (!p ? null : /^https?:\/\//i.test(p) ? p : base ? `${base}${p.startsWith("/") ? "" : "/"}${p}` : null);
     let rows = [];
+    if (usesCleanoxPos()) {
+      const pays = await cleanoxPaymentsOf(type, key);
+      return res.json({
+        payments: pays.map((p) => ({ id: Number(p.id), transaction_id: Number(p.transaction_id), order_no: p.transaction_no, amount: round2(p.amount), method: p.method_label, time: p.jam, customer: p.customer_name || null, proof: null, has_proof: false, label: null })),
+        truncated: false,
+      });
+    }
     if (type === "POS_TRF") {
       [rows] = await myWaschenPool.query(
         `SELECT l.id, t.id AS transaction_id, t.order_no, l.amount, l.payment_method, l.payment_proof_url, t.payment_proof_url AS nota_proof, DATE_FORMAT(l.created_at, '%H:%i') AS jam, c.name AS customer, fx.has_cleanox, fx.has_karpet

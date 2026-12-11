@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { HiOutlineArrowUpTray, HiOutlinePlus, HiOutlineTrash, HiOutlineXMark } from "react-icons/hi2";
-import { getToken } from "../../../lib/api";
-import { api } from "../../../lib/api";
+import { api, authHeaders } from "../../../lib/api";
 import { cn, rp } from "../utils/format";
 import AccountSelect from "./AccountSelect";
 import AttachmentPreview from "./AttachmentPreview";
@@ -135,13 +134,30 @@ function Summary({ pr, scope = [], classifications = [], allocations = [] }) {
   );
 }
 
-export default function PayModal({ pr, scope, classifications, allocations, attachments = [], onClose, onDone }) {
+// Isian persen porsi pengajuan campuran (boleh desimal, mis. 33,33).
+function Percent({ value, onChange, label }) {
+  return (
+    <div className="relative">
+      <input
+        type="text" inputMode="decimal" aria-label={label} placeholder="0"
+        value={value ?? ""}
+        onChange={(e) => onChange(e.target.value.replace(",", ".").replace(/[^0-9.]/g, "").replace(/(\..*)\./g, "$1"))}
+        className={cn(inputCls, "pr-7 text-right font-semibold tabular-nums text-slate-800")}
+      />
+      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400">%</span>
+    </div>
+  );
+}
+
+// campuran: pengajuan melibatkan lebih dari satu bisnis yang dibukukan di alfi → porsi diisi dalam persen.
+export default function PayModal({ pr, scope, classifications, allocations, attachments = [], campuran = false, onClose, onDone }) {
   const [accounts, setAccounts] = useState([]);
   // Baris jurnal. Baris Kredit pertama "auto": nominalnya mengikuti total Debit sampai diketik sendiri.
   const [debits, setDebits] = useState(() => [newRow({ nominal: Number(pr.amount) > 0 ? String(Math.round(pr.amount)) : "" })]);
   const [credits, setCredits] = useState(() => [newRow({ auto: true })]);
   const [creditTouched, setCreditTouched] = useState(false);
   const [adminAccId, setAdminAccId] = useState("");
+  const [defaults, setDefaults] = useState({});
   const [method, setMethod] = useState("cash");
   const [terminValue, setTerminValue] = useState("");
   const [terminUnit, setTerminUnit] = useState("hari");
@@ -154,19 +170,24 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
 
   useEffect(() => {
     api("/finance-ho/accounts/select?headers=1").then((r) => setAccounts(r.data || [])).catch((e) => setError(e.message));
-    api("/finance-ho/purchasing/pay-accounts").then((r) => setAdminAccId(r.admin_fee_account_id ? String(r.admin_fee_account_id) : "")).catch(() => {});
+    api("/finance-ho/purchasing/pay-accounts")
+      .then((r) => {
+        setAdminAccId(r.admin_fee_account_id ? String(r.admin_fee_account_id) : "");
+        setDefaults({ bank: r.bank_account_id ? String(r.bank_account_id) : "", utang: r.utang_usaha_account_id ? String(r.utang_usaha_account_id) : "" });
+      })
+      .catch(() => {});
   }, []);
 
   const accountByCode = (code) => String(accounts.find((a) => a.code === code)?.id || "");
   const adminId = adminAccId || accountByCode(ADMIN_FALLBACK_CODE);
 
-  // Kredit bawaan: tunai → Bank (1-1301), kredit → Utang Usaha (2-1100); boleh diganti
+  // Kredit bawaan: tunai → akun peran Bank buku ini, kredit → Utang Usaha (2-1100); boleh diganti
+  const bankId = defaults.bank || accountByCode("1-1301");
   useEffect(() => {
     if (creditTouched) return;
-    const code = method === "kredit" ? "2-1100" : "1-1301";
-    const id = String(accounts.find((a) => a.code === code)?.id || "");
+    const id = method === "kredit" ? defaults.utang || String(accounts.find((a) => a.code === "2-1100")?.id || "") : defaults.bank || String(accounts.find((a) => a.code === "1-1301")?.id || "");
     setCredits((rows) => rows.map((r, i) => (i === 0 ? { ...r, id } : r)));
-  }, [method, accounts, creditTouched]);
+  }, [method, accounts, creditTouched, defaults]);
 
   const totalDebit = sumRows(debits);
   const creditRows = credits.map((r) => (r.auto ? { ...r, nominal: String(Math.max(0, totalDebit - sumRows(credits.filter((x) => x.key !== r.key))) || "") } : r));
@@ -192,7 +213,7 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
     if (method === "kredit") {
       setCredits((rows) => (rows.some((r) => r.fromAdmin)
         ? rows.map((r) => (r.fromAdmin ? { ...r, nominal } : r))
-        : [...rows, newRow({ id: accountByCode("1-1301"), nominal, fromAdmin: true })]));
+        : [...rows, newRow({ id: bankId, nominal, fromAdmin: true })]));
     }
   };
   const removeDebit = (key) => {
@@ -210,7 +231,20 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
   const targets = useMemo(() => buildTargets(scope), [scope]);
   const needGrid = targets.length > 1;
   const cellKey = (t) => `${t.company_id}|${t.outlet_id || 0}`;
-  const gridSum = targets.reduce((s, t) => s + (Number(cells[cellKey(t)]) || 0), 0);
+  // Campuran: isian persen → nominal dihitung dari nominal bayar; sisa pembulatan ke baris terakhir
+  const pctSum = Math.round(targets.reduce((s, t) => s + (Number(cells[cellKey(t)]) || 0), 0) * 100) / 100;
+  const allocOf = useMemo(() => {
+    if (!campuran) return (t) => Number(cells[cellKey(t)]) || 0;
+    const out = new Map();
+    let left = Math.round(nominalNum);
+    targets.forEach((t, i) => {
+      const v = i === targets.length - 1 && pctSum === 100 ? left : Math.round((nominalNum * (Number(cells[cellKey(t)]) || 0)) / 100);
+      left -= v;
+      out.set(cellKey(t), v);
+    });
+    return (t) => out.get(cellKey(t)) || 0;
+  }, [campuran, cells, targets, nominalNum, pctSum]);
+  const gridSum = targets.reduce((s, t) => s + allocOf(t), 0);
 
   const submit = async () => {
     setError("");
@@ -223,6 +257,7 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
     if (nominalNum <= 0) return setError("Isi baris Debit untuk nilai pengajuan, bukan hanya biaya admin.");
     if (method === "kredit" && (!terminValue || Number(terminValue) <= 0)) return setError("Termin wajib diisi untuk kredit.");
     if (!files.length && !proofId) return setError("Bukti pembayaran wajib diunggah.");
+    if (needGrid && campuran && pctSum !== 100) return setError(`Total porsi harus 100% (sekarang ${pctSum}%).`);
     if (needGrid && Math.round(gridSum) !== Math.round(nominalNum)) {
       return setError(`Total alokasi (Rp ${rp(gridSum)}) harus sama dengan nominal bayar (Rp ${rp(nominalNum)}).`);
     }
@@ -240,7 +275,7 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
     if (needGrid) {
       fd.append(
         "allocations",
-        JSON.stringify(targets.map((t) => ({ company_id: t.company_id, outlet_id: t.outlet_id, nominal: Number(cells[cellKey(t)]) || 0 })))
+        JSON.stringify(targets.map((t) => ({ company_id: t.company_id, outlet_id: t.outlet_id, nominal: allocOf(t) })))
       );
     }
     files.forEach((f) => fd.append("attachments", f));
@@ -250,7 +285,7 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
     try {
       const res = await fetch(`${API_BASE}/api/finance-ho/purchasing/requests/${pr.pr_id}/pay`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${getToken()}` },
+        headers: authHeaders(),
         body: fd,
       });
       const json = await res.json().catch(() => ({}));
@@ -335,7 +370,7 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
             </div>
           </Section>
 
-          {needGrid && (
+          {needGrid && !campuran && (
             <Section title="Alokasi per outlet">
               <div className="space-y-2 rounded-2xl border border-slate-200 px-4 py-3.5">
                 {targets.map((t) => (
@@ -346,6 +381,26 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
                 ))}
                 <p className={cn("pr-2.5 pt-1 text-right text-[11px] font-bold", Math.round(gridSum) === Math.round(nominalNum) ? "text-success-700" : "text-amber-600")}>
                   Teralokasi Rp {rp(gridSum)} dari Rp {rp(nominalNum)}
+                </p>
+              </div>
+            </Section>
+          )}
+
+          {needGrid && campuran && (
+            <Section title="Porsi per perusahaan · pengajuan campuran">
+              <div className="space-y-2 rounded-2xl border border-slate-200 px-4 py-3.5">
+                {targets.map((t) => (
+                  <div key={cellKey(t)} className="grid grid-cols-[minmax(0,1fr)_5.5rem_7rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_9rem]">
+                    <span className="text-xs text-slate-600">{t.label}</span>
+                    <Percent value={cells[cellKey(t)]} onChange={(v) => setCells((p) => ({ ...p, [cellKey(t)]: v }))} label={`Porsi ${t.label}`} />
+                    <span className="pr-2.5 text-right text-xs font-semibold tabular-nums text-slate-700">Rp {rp(allocOf(t))}</span>
+                  </div>
+                ))}
+                <p className={cn("pr-2.5 pt-1 text-right text-[11px] font-bold", pctSum === 100 ? "text-success-700" : "text-amber-600")}>
+                  Total porsi {pctSum}% {pctSum === 100 ? "✓" : "— harus 100%"}
+                </p>
+                <p className="border-t border-slate-100 pt-2 text-[11px] leading-relaxed text-slate-500">
+                  Porsi perusahaan lain dicatat sebagai <b>Piutang Afiliasi</b> di buku ini (kredit Bank tetap penuh). Buku perusahaan itu menjurnal porsinya sendiri dari menu Pengajuan-nya.
                 </p>
               </div>
             </Section>

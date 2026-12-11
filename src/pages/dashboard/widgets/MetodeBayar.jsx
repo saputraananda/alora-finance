@@ -2,7 +2,7 @@ import { useDashData } from "../data";
 import { brandColor } from "../../../lib/theme";
 import { Card, State, jt, rangeLabel, rupiah } from "../ui";
 
-const makeColors = () => ({ Tunai: brandColor(600), QRIS: brandColor(400), EDC: brandColor(200), "Transfer Bank": "#f59e0b", Deposit: "#fcd34d", Lainnya: "#cbd5e1" });
+const makeColors = () => ({ Tunai: brandColor(600), QRIS: brandColor(400), EDC: brandColor(200), "Transfer Bank": "#f59e0b", Deposit: "#fcd34d", "E-Payment": "#fcd34d", Compensation: "#fb7185", Lainnya: "#cbd5e1" });
 
 // Pembayaran POS yang diterima per metode bayar: batang proporsi + tabel nominal ke bawah.
 export default function MetodeBayar({ unit }) {
