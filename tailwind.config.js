@@ -15,8 +15,10 @@ export default {
         // Aksen (CTA, sorotan): nilainya ada di src/index.css (--gold-*), ikut tema bisnis
         gold: {
           100: 'rgb(var(--gold-100) / <alpha-value>)',
+          300: 'rgb(var(--gold-300) / <alpha-value>)',
           400: 'rgb(var(--gold-400) / <alpha-value>)',
           500: 'rgb(var(--gold-500) / <alpha-value>)',
+          600: 'rgb(var(--gold-600) / <alpha-value>)',
           700: 'rgb(var(--gold-700) / <alpha-value>)',
           ink: 'rgb(var(--gold-ink) / <alpha-value>)',
         },

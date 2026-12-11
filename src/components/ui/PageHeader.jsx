@@ -17,10 +17,10 @@ export const SubNavContext = createContext(null);
 export function SegmentedTabs({ tabs, value, onChange, label = "Sub halaman" }) {
   return (
     <div role="tablist" aria-label={label} className="flex rounded-xl bg-slate-100 p-1">
-      {tabs.map(({ id, label: text, icon: Icon, title }) => {
+      {tabs.map(({ id, label: text, icon: Icon, title, disabled }) => {
         const on = value === id;
         return (
-          <button key={id} type="button" role="tab" aria-selected={on} title={title} onClick={() => onChange(id)} className={cn("flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold transition", on ? "bg-white text-brand-700 shadow-sm" : "text-slate-500 hover:text-slate-800")}>
+          <button key={id} type="button" role="tab" aria-selected={on} aria-disabled={disabled || undefined} disabled={disabled} title={disabled ? "Segera hadir" : title} onClick={() => onChange(id)} className={cn("flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs font-bold transition", on ? "bg-white text-brand-700 shadow-sm" : disabled ? "cursor-not-allowed text-slate-300" : "text-slate-500 hover:text-slate-800")}>
             {Icon && <Icon className="h-4 w-4" />} {text}
           </button>
         );
@@ -84,7 +84,7 @@ export function FieldSelect({ label, value, onChange, children, title, selectCla
 
 export function PrimaryButton({ onClick, disabled, icon: Icon, children }) {
   return (
-    <button type="button" onClick={onClick} disabled={disabled} className="flex h-9 items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#F8DE86] via-gold-400 to-[#C8991A] px-3.5 text-xs font-bold text-gold-ink shadow-sm shadow-gold-400/30 hover:brightness-105 disabled:opacity-60">
+    <button type="button" onClick={onClick} disabled={disabled} className="flex h-9 items-center gap-1.5 rounded-lg bg-gradient-to-r from-gold-300 via-gold-400 to-gold-600 px-3.5 text-xs font-bold text-gold-ink shadow-sm shadow-gold-400/30 hover:brightness-105 disabled:opacity-60">
       {Icon && <Icon className="h-4 w-4" />} {children}
     </button>
   );

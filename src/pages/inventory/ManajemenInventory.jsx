@@ -162,7 +162,7 @@ function DailyUsageModal({ outletId, outletName, onClose, onSaved }) {
           </table>
         </div>
         <div className="border-t border-slate-100 p-4">
-          <button type="submit" disabled={busy || loading} className="w-full rounded-xl bg-gradient-to-r from-[#F8DE86] via-gold-400 to-[#C8991A] py-2.5 text-xs font-bold text-gold-ink hover:brightness-105 disabled:opacity-50">{busy ? "Menyimpan..." : "Simpan Pemakaian Harian"}</button>
+          <button type="submit" disabled={busy || loading} className="w-full rounded-xl bg-gradient-to-r from-gold-300 via-gold-400 to-gold-600 py-2.5 text-xs font-bold text-gold-ink hover:brightness-105 disabled:opacity-50">{busy ? "Menyimpan..." : "Simpan Pemakaian Harian"}</button>
         </div>
       </form>
     </div>,
@@ -285,7 +285,7 @@ function StockOpname({ outlets, outletId, setOutletId, tick }) {
           <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600">
             <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} className="rounded border-slate-300 accent-brand-600" /> Stok rendah saja
           </label>
-          <button type="button" onClick={onSimpan} disabled={saving || !dirty.length || invalid} className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#F8DE86] via-gold-400 to-[#C8991A] px-3.5 py-2.5 text-xs font-bold text-gold-ink shadow-sm hover:brightness-105 disabled:opacity-50">
+          <button type="button" onClick={onSimpan} disabled={saving || !dirty.length || invalid} className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-gold-300 via-gold-400 to-gold-600 px-3.5 py-2.5 text-xs font-bold text-gold-ink shadow-sm hover:brightness-105 disabled:opacity-50">
             {saving ? "Menyimpan..." : `Simpan Aktual${dirty.length ? ` (${dirty.length})` : ""}`}
           </button>
           <button type="button" onClick={() => setUsageOpen(true)} disabled={!outletId || !rows.length} className="inline-flex items-center gap-1.5 rounded-xl border border-brand-300 bg-white px-3.5 py-2.5 text-xs font-bold text-brand-700 hover:bg-brand-50 disabled:opacity-50">

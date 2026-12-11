@@ -20,10 +20,36 @@
     --brand-950: 46 6 32;
 
     --gold-100: 251 241 207;
+    --gold-300: 248 222 134; /* ujung kiri gradasi tombol emas (#F8DE86) */
     --gold-400: 229 184 44;
     --gold-500: 209 163 27;
+    --gold-600: 200 153 26; /* ujung kanan gradasi tombol emas (#C8991A) */
     --gold-700: 122 91 0;
     --gold-ink: 61 10 40; /* teks di atas tombol emas */
+  }
+
+  /* Tema Cleanox: navy (utama, brand-900 = #0E1F3F, brand-700 = #1B3F78) + lime (aksen, gold-400 = #A3E635).
+     Aktif saat <html data-business="cleanox"> (lihat applyBusinessTheme di src/lib/business.js). Warna dari aiAgent/cleanox.md. */
+  :root[data-business="cleanox"] {
+    --brand-50: 239 244 251;
+    --brand-100: 219 230 245;
+    --brand-200: 186 205 235;
+    --brand-300: 140 170 217;
+    --brand-400: 90 128 191;
+    --brand-500: 52 92 158;
+    --brand-600: 35 74 138;
+    --brand-700: 27 63 120;
+    --brand-800: 21 47 93;
+    --brand-900: 14 31 63;
+    --brand-950: 8 19 40;
+
+    --gold-100: 236 252 203;
+    --gold-300: 190 242 100; /* ujung kiri gradasi tombol lime */
+    --gold-400: 163 230 53;
+    --gold-500: 132 204 22;
+    --gold-600: 101 163 13; /* ujung kanan gradasi tombol lime */
+    --gold-700: 77 124 15;
+    --gold-ink: 14 31 63; /* teks navy di atas tombol lime */
   }
 
   body {
