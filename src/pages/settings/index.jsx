@@ -359,7 +359,6 @@ export default function Pengaturan() {
                 <tr key={r.role}>
                   <td className="px-3 py-3">
                     <p className="font-bold text-slate-800">{r.label}</p>
-                    <p className="font-mono text-[10px] text-slate-400">{r.role}</p>
                   </td>
                   <td className="px-3 py-2">
                     <AccountSelect
