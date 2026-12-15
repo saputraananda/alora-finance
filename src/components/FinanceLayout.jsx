@@ -894,9 +894,10 @@ export default function FinanceLayout({ routes }) {
     [navItems, navActive, group, navigate]
   );
 
-  // Set page title
-  useEffect(() => {
-    document.title = "Alora Finance | Alora SuperApp";
+  // Judul bawaan. useLayoutEffect berjalan sebelum useEffect halaman anak, jadi judul khusus tiap halaman tidak tertimpa.
+  useLayoutEffect(() => {
+    const b = getBusiness();
+    document.title = b ? `Alora Finance | ${BUSINESS_NAME[b]}` : "Alora Finance";
   }, []);
 
   const confirmTitles = confirm ? confirm.keys.filter((k) => dirty[k]).map((k) => titleOfTab(k)) : [];

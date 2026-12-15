@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   HiOutlineComputerDesktop,
@@ -17,7 +17,9 @@ import {
 } from 'react-icons/hi2';
 import { clearSession } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
-import { isPathReady, menuLabel } from '../../lib/business';
+import { getBusiness, isPathReady, menuLabel } from '../../lib/business';
+import waschenLogo from '../../assets/logo/waschen.webp';
+import cleanoxLogo from '../../assets/logo/cleanox.png';
 
 // Menu utama sesuai referensi tim finance (Dashboard tidak di sini: sudah jadi tab terkunci di tab bar).
 // status: 'ready' = halaman sudah ada & bisa diklik, 'soon' = belum tersedia.
@@ -68,13 +70,26 @@ export default function Home({ embedded = false }) {
   const fullName = user.fullName || user.name || user.username || 'User';
   const department = user.department || user.position || 'Portal User';
   const [sloganIndex, setSloganIndex] = useState(0);
+  const rootRef = useRef(null);
+
+  // Di dalam layout, tinggi halaman = sisa layar di bawah tab bar, supaya footer menempel di dasar layar
+  useLayoutEffect(() => {
+    if (!embedded) return undefined;
+    const fit = () => {
+      const el = rootRef.current;
+      if (el) el.style.minHeight = `${Math.max(window.innerHeight - (el.getBoundingClientRect().top + window.scrollY), 320)}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [embedded]);
 
   const today = new Date().toLocaleDateString('id-ID', {
     weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
   });
 
   useEffect(() => {
-    if (!embedded) document.title = 'Menu | Alora Finance';
+    document.title = 'Menu | Alora Finance';
     const t = setInterval(() => setSloganIndex((i) => (i + 1) % SLOGANS.length), 4500);
     return () => clearInterval(t);
   }, []);
@@ -85,7 +100,7 @@ export default function Home({ embedded = false }) {
   };
 
   return (
-    <div className={`relative flex flex-col overflow-x-hidden bg-slate-50 font-sans text-slate-800 antialiased ${embedded ? "min-h-[70vh]" : "min-h-screen"}`}>
+    <div ref={rootRef} className={`relative flex flex-col overflow-x-hidden bg-slate-50 font-sans text-slate-800 antialiased ${embedded ? "" : "min-h-screen"}`}>
       {/* Brand glow halus */}
       <div className="pointer-events-none absolute -left-64 -top-64 h-[500px] w-[500px] rounded-full bg-brand-600/5 blur-[150px]" />
       <div className="pointer-events-none absolute bottom-0 right-0 h-[500px] w-[500px] rounded-full bg-teal-500/5 blur-[150px]" />
@@ -208,6 +223,17 @@ export default function Home({ embedded = false }) {
           </div>
         </div>
       </main>
+
+      {/* Footer: menempel di dasar layar */}
+      <footer className="relative z-10 mt-auto">
+        <div className="mx-auto h-px w-full max-w-[1600px] bg-gradient-to-r from-transparent via-brand-700/25 to-transparent" />
+        <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-4 sm:px-6">
+          {getBusiness() === 'cleanox'
+            ? <img src={cleanoxLogo} alt="Cleanox" className="h-10 w-auto" />
+            : <img src={waschenLogo} alt="Waschen" className="h-6 w-auto" />}
+          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold-600">2026</p>
+        </div>
+      </footer>
     </div>
   );
 }
