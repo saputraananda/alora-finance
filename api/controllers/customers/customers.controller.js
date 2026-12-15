@@ -114,3 +114,51 @@ export async function listCustomers(req, res) {
     return res.status(500).json({ message: "Gagal memuat daftar customer", error: err.message });
   }
 }
+
+// GET /customers/:id/transactions — daftar nota satu pelanggan (baca saja). payment: lunas | dp | belum
+export async function listCustomerTransactions(req, res) {
+  try {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ message: "ID tidak valid." });
+    const waschen = usesWaschenPos();
+    const [[c]] = waschen
+      ? await myWaschenPool.query("SELECT name, phone, total_orders FROM mst_customer WHERE id = ?", [id])
+      : await cleanoxPosPool.query("SELECT name, phone FROM mst_customers WHERE id = ?", [id]);
+    if (!c) return res.status(404).json({ message: "Pelanggan tidak ditemukan." });
+    const [list] = waschen
+      ? await myWaschenPool.query(
+          `SELECT id, order_no AS no, DATE_FORMAT(order_date, '%Y-%m-%d %H:%i') AS date, outlet_id, grand_total AS total,
+                  paid_amount AS paid, payment_status, delete_approval_status = 1 AS cancelled
+             FROM tr_transaction WHERE customer_id = ? ORDER BY order_date DESC, id DESC`,
+          [id]
+        )
+      : await cleanoxPosPool.query(
+          `SELECT id, transaction_no AS no, DATE_FORMAT(service_date, '%Y-%m-%d %H:%i') AS date, NULL AS outlet_id, final_amount AS total,
+                  paid_amount AS paid, payment_status, status = 'Cancelled' AS cancelled
+             FROM tr_transactions WHERE customer_id = ? ORDER BY service_date DESC, id DESC`,
+          [id]
+        );
+    const outlets = await getOutlets();
+    const nameOf = new Map(outlets.map((o) => [o.id, o.name]));
+    return res.json({
+      customer: { name: c.name, phone: c.phone },
+      pos_total: waschen ? Number(c.total_orders) || 0 : null, // penghitung bawaan POS Waschen (bisa lebih besar dari nota tersimpan)
+      rows: list.map((r) => {
+        const st = String(r.payment_status || "").toLowerCase();
+        return {
+          id: Number(r.id),
+          no: r.no,
+          date: r.date,
+          outlet_name: r.outlet_id ? nameOf.get(Number(r.outlet_id)) || "-" : null,
+          total: Number(r.total) || 0,
+          paid: Number(r.paid) || 0,
+          payment: st === "lunas" ? "lunas" : st === "dp" ? "dp" : "belum",
+          cancelled: Number(r.cancelled) === 1,
+        };
+      }),
+    });
+  } catch (err) {
+    console.error("[listCustomerTransactions]", err);
+    return res.status(500).json({ message: "Gagal memuat transaksi pelanggan", error: err.message });
+  }
+}

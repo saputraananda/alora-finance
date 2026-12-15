@@ -5,9 +5,9 @@ import {
   HiOutlineUsers,
 } from "react-icons/hi2";
 import { api } from "../../lib/api";
-import DepositHistoryDialog from "./DepositHistoryDialog";
+import CustomerTransactionsDialog from "./CustomerTransactionsDialog";
 import PageHeader, { FieldSelect, RefreshButton, SearchBox } from "../../components/ui/PageHeader";
-import { hasMemberDeposit, hasOutlets } from "../../lib/business";
+import { hasOutlets } from "../../lib/business";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
@@ -15,11 +15,10 @@ const dmy = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString("id-ID", { 
 const th = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400";
 const TIER_CLS = { VIP: "border-gold-500 bg-gradient-to-r from-gold-300 via-gold-400 to-gold-600 text-gold-ink", Gold: "border-gold-400 bg-gold-100 text-gold-700", Reguler: "border-transparent bg-slate-100 text-slate-600", "One-Time": "border-transparent bg-sky-50 text-sky-700" };
 
-// Customer > Daftar Customer (read-only dari POS). Ikon mata = riwayat deposit customer itu.
+// Customer > Daftar Customer (read-only dari POS). Klik baris = daftar transaksi customer itu.
 export default function DaftarCustomer() {
   // Cleanox: data dari POS Cleanox, tanpa cabang, tier, member, dan deposit
   const full = hasOutlets();
-  const deposit = hasMemberDeposit();
   const cols = full ? 9 : 6;
   const [outlet, setOutlet] = useState("");
   const [search, setSearch] = useState("");
@@ -54,7 +53,7 @@ export default function DaftarCustomer() {
 
   return (
     <div className="space-y-5 p-4 sm:p-6">
-      {custId && <DepositHistoryDialog id={custId} onClose={() => setCustId(null)} />}
+      {custId && <CustomerTransactionsDialog id={custId} onClose={() => setCustId(null)} />}
 
       <PageHeader crumb="Pelanggan" icon={HiOutlineUsers} tone="bg-rose-50 text-rose-700" title="Daftar Customer" subtitle="Data pelanggan dari POS (hanya dibaca)." search={<SearchBox value={search} onChange={setSearch} placeholder={full ? "Cari nama, telepon, atau kode customer" : "Cari nama atau telepon"} />}>
         {full && <FieldSelect label="Cabang" value={outlet} onChange={(v) => { setOutlet(v); setPage(1); }}>
@@ -85,7 +84,7 @@ export default function DaftarCustomer() {
                 <tr><td colSpan={cols} className="py-10 text-center text-slate-400">Tidak ada customer yang sesuai.</td></tr>
               ) : (
                 data.rows.map((r, i) => (
-                  <tr key={r.id} onClick={deposit ? () => setCustId(r.id) : undefined} onKeyDown={deposit ? (e) => e.key === "Enter" && setCustId(r.id) : undefined} tabIndex={deposit ? 0 : undefined} title={deposit ? "Klik untuk melihat riwayat deposit" : undefined} className={cn("hover:bg-slate-50/60", deposit && "cursor-pointer focus:bg-slate-50 focus:outline-none")}>
+                  <tr key={r.id} onClick={() => setCustId(r.id)} onKeyDown={(e) => e.key === "Enter" && setCustId(r.id)} tabIndex={0} title="Klik untuk melihat transaksi" className="cursor-pointer hover:bg-slate-50/60 focus:bg-slate-50 focus:outline-none">
                     <td className="px-3 py-2.5 text-slate-400">{(data.pagination.page - 1) * data.pagination.limit + i + 1}</td>
                     <td className="px-3 py-2.5">
                       <p className="font-bold text-slate-800">{r.name}</p>
