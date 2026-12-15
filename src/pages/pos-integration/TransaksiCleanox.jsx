@@ -121,7 +121,7 @@ function StartDate({ value, onSaved }) {
 }
 
 // Rincian satu nota: layanan, pembayaran, jurnal
-function NotaCleanox({ id, onClose, onChanged }) {
+export function NotaCleanox({ id, onClose, onChanged }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -157,8 +157,8 @@ function NotaCleanox({ id, onClose, onChanged }) {
     <>
     {/* Di luar latar modal nota, supaya klik di modal jurnal tidak ikut menutup modal nota */}
     {journalId && <DetailJurnalModal open journalId={journalId} onClose={() => setJournalId(null)} onReversed={() => { setJournalId(null); load(); onChanged(); }} />}
-    <div className="fixed inset-0 z-[900] flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 sm:p-8" onClick={onClose}>
-      <div className="w-full max-w-3xl rounded-2xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[900] flex justify-center overflow-y-auto bg-slate-900/40 p-4 sm:p-8" onClick={onClose}>
+      <div className="my-auto h-fit w-full max-w-3xl rounded-2xl bg-white shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 p-5">
           <div className="min-w-0">
             <p className="font-mono text-sm font-extrabold text-brand-700">{t?.transaction_no || "Memuat..."}</p>
