@@ -15,6 +15,9 @@ import { lockDateMessage } from "../../utils/dayLock.js";
 // Metode bayar → akun: Tunai → Kas; Transfer BSI → Bank BSI 1342; EDC → Piutang EDC; QRIS → Piutang QRIS;
 // Transfer BCA (rekening BCA 5977 yang juga dipakai Waschen), Saldo E-Payment, Compensation → Piutang Afiliasi – Waschen;
 // Collaboration (Rp0) → tidak dijurnal.
+// Compensation hanya ditagihkan ke Waschen bila "outlet Waschen yang dikomplain" terisi; bila kosong → Perlu dicek.
+// Nota dibatalkan tidak pernah diakui otomatis sebagai pendapatan: uang yang sudah diterima tetap Uang Muka dan notanya
+// Perlu dicek (Finance memutuskan dikembalikan atau diakui lewat jurnal manual yang memuat nomor nota).
 // Jurnal hanya untuk tanggal ≥ "tanggal mulai jurnal" (mst_app_setting.journal_start_date) dan < hari ini.
 // ════════════════════════════════════════════════════════════════════════════
 
@@ -65,12 +68,15 @@ async function loadAccounts() {
   return Object.fromEntries(rows.map((r) => [r.role, r]));
 }
 
+export const isCompensation = (m) => String(m?.group || "").toLowerCase() === "compensation";
+export const isCancelled = (t) => t?.status === "Cancelled";
+
 // ── Data cleanox_pos ────────────────────────────────────────────────────────
 async function loadSource(txIds = null) {
   const where = txIds ? "WHERE t.id IN (?)" : "";
   const [txs] = await cleanoxPosPool.query(
     `SELECT t.id, t.transaction_no, t.customer_name, t.customer_phone, t.status, t.payment_status, t.final_amount,
-            t.subtotal_amount, t.discount_amount, t.transport_fee, t.notes, t.is_history_entry,
+            t.subtotal_amount, t.discount_amount, t.transport_fee, t.notes, t.is_history_entry, t.compensation_complaint_outlet,
             DATE_FORMAT(t.service_date, '%Y-%m-%d %H:%i') AS service_date,
             DATE_FORMAT(t.payment_settled_date, '%Y-%m-%d') AS settled_date
        FROM tr_transactions t ${where}`,
@@ -113,7 +119,7 @@ const sig = (lines) =>
 
 // ── Susun kejadian (event) per nota ─────────────────────────────────────────
 // key: CLX-DP-<id pembayaran> (uang muka) · CLX-LN-<id nota> (lunas)
-function buildEvents(src, acc, journals) {
+function buildEvents(src, acc, journals, handled) {
   const paysBy = new Map();
   src.pays.forEach((p) => {
     if (!paysBy.has(p.transaction_id)) paysBy.set(p.transaction_id, []);
@@ -125,6 +131,15 @@ function buildEvents(src, acc, journals) {
     if (!a) missing.add(role);
     return a || null;
   };
+  const isComp = (p) => isCompensation(src.methods.get(Number(p.payment_method_id)));
+  // Kompensasi tanpa outlet Waschen yang dikomplain tidak boleh masuk tagihan → kejadiannya ditahan
+  const holdComp = (t, list, issues) => {
+    if (String(t.compensation_complaint_outlet || "").trim()) return false;
+    const total = list.filter(isComp).reduce((s, p) => s + Number(p.amount), 0);
+    if (!(total > 0)) return false;
+    issues.push(`Kompensasi Rp ${rp(total)} tanpa outlet Waschen yang dikomplain. Isi outletnya di POS Cleanox bila memang komplain Waschen, atau batalkan notanya`);
+    return true;
+  };
   const methodOf = (p, issues) => {
     const m = src.methods.get(Number(p.payment_method_id));
     const role = methodRole(m);
@@ -133,28 +148,41 @@ function buildEvents(src, acc, journals) {
   };
 
   for (const t of src.txs) {
-    const pays = paysBy.get(t.id) || [];
-    const lunas = t.payment_status === "lunas";
+    const cancelled = isCancelled(t);
+    // Kompensasi pada nota batal bukan uang yang diterima
+    const pays = (paysBy.get(t.id) || []).filter((p) => !(cancelled && isComp(p)));
+    const lunas = t.payment_status === "lunas" && !cancelled;
+    // Nota batal yang pendapatannya sudah terlanjur dijurnal → jurnal itu dibalik dulu, baru uangnya dicatat sebagai uang muka
+    const waitReversal = cancelled && journals.has(`CLX-LN-${t.id}`);
     // Pembayaran yang dicatat sebagai uang muka: DP, nota belum lunas, atau sudah terlanjur dijurnal sebagai uang muka
-    const asDeposit = (p) => p.payment_kind === "dp" || !lunas || journals.has(`CLX-DP-${p.id}`);
+    const asDeposit = (p) => p.payment_kind === "dp" || (!lunas && !waitReversal) || journals.has(`CLX-DP-${p.id}`);
     for (const p of pays.filter(asDeposit)) {
       const issues = [];
       const missing = new Set();
       const { role, label } = methodOf(p, issues);
+      const hold = holdComp(t, [p], issues);
       const amount = toFixed2(p.amount);
       const lines = [];
-      if (amount > 0 && role) {
+      if (amount > 0 && role && !hold) {
         lines.push({ account: need(role, missing), debit: amount, credit: 0, memo: `${t.transaction_no} · ${label}` });
         lines.push({ account: need("UANG_MUKA_PELANGGAN", missing), debit: 0, credit: amount, memo: `Uang muka ${t.transaction_no} · ${t.customer_name || "-"}` });
       }
-      events.push({ key: `CLX-DP-${p.id}`, kind: "DP", tx: t, date: p.paid_date, amount, lines, issues, missing: [...missing], label: `Uang muka ${label}` });
+      events.push({ key: `CLX-DP-${p.id}`, kind: "DP", tx: t, date: p.paid_date, amount, lines, issues, missing: [...missing], label: `Uang muka ${label}`, hold });
     }
-    if (!lunas) continue;
+    if (!lunas) {
+      const money = toFixed2(pays.reduce((s, p) => s + Number(p.amount), 0));
+      if (cancelled && !waitReversal && money > 0 && !handled.has(t.id)) {
+        const msg = `Nota dibatalkan tetapi uang Rp ${rp(money)} sudah diterima (tercatat sebagai Uang Muka). Bila dikembalikan: jurnal manual Uang Muka (debit) ke Kas/Bank; bila tetap diakui: Uang Muka (debit) ke Pendapatan. Tulis nomor nota di keterangan jurnal`;
+        events.push({ key: `CLX-BTL-${t.id}`, kind: "BATAL", tx: t, date: pays.map((p) => p.paid_date).sort().pop() || null, amount: money, lines: [], issues: [msg], missing: [], label: "Nota dibatalkan" });
+      }
+      continue;
+    }
 
     const issues = [];
     const missing = new Set();
     const deposits = pays.filter(asDeposit);
     const direct = pays.filter((p) => !asDeposit(p));
+    const hold = holdComp(t, direct, issues);
     const revenue = toFixed2(t.final_amount);
     const paid = toFixed2(pays.reduce((s, p) => s + Number(p.amount), 0));
     if (Math.abs(paid - revenue) > 0.5) issues.push(`Total pembayaran Rp ${rp(paid)} tidak sama dengan tagihan Rp ${rp(revenue)}`);
@@ -177,7 +205,7 @@ function buildEvents(src, acc, journals) {
     // Selisih kecil (pembulatan ≤ Rp0,5) ikut ke pendapatan supaya seimbang
     const diff = toFixed2(lines.reduce((s, l) => s + l.debit - l.credit, 0));
     if (diff && Math.abs(diff) <= 0.5 && revenue > 0) lines[lines.length - 1].credit = toFixed2(lines[lines.length - 1].credit + diff);
-    events.push({ key: `CLX-LN-${t.id}`, kind: "LUNAS", tx: t, date, amount: revenue, lines, issues, missing: [...missing], label: "Lunas · pendapatan" });
+    events.push({ key: `CLX-LN-${t.id}`, kind: "LUNAS", tx: t, date, amount: revenue, lines: hold ? [] : lines, issues, missing: [...missing], label: "Lunas · pendapatan", hold });
   }
   return events;
 }
@@ -203,11 +231,24 @@ async function lockBeforeDate() {
   return isDate(v) ? v : null;
 }
 
+// Nota batal yang uangnya sudah diputuskan Finance: ada jurnal manual yang memuat nomor notanya
+async function handledCancelled(txs) {
+  const list = txs.filter(isCancelled);
+  if (!list.length) return new Set();
+  const [rows] = await pool.query(
+    `SELECT description FROM tr_journal_entries WHERE source_type = 'MANUAL' AND status = 'POSTED' AND reverses_entry_id IS NULL
+        AND (${list.map(() => "description LIKE ?").join(" OR ")})`,
+    list.map((t) => `%${t.transaction_no}%`),
+  );
+  return new Set(list.filter((t) => rows.some((r) => String(r.description).includes(t.transaction_no))).map((t) => t.id));
+}
+
 // Hitung semua kejadian (opsional: nota tertentu) lengkap dengan status & jurnalnya
 export async function computeCleanox(txIds = null) {
   const [src, acc, start, lockBefore] = await Promise.all([loadSource(txIds), loadAccounts(), getStartDate(), lockBeforeDate()]);
   const journals = await loadJournals();
-  const events = buildEvents(src, acc, journals).map((ev) => {
+  const handled = await handledCancelled(src.txs);
+  const events = buildEvents(src, acc, journals, handled).map((ev) => {
     const journal = journals.get(ev.key) || null;
     return { ...ev, journal, status: eventStatus(ev, journal, start, lockBefore) };
   });
@@ -226,7 +267,7 @@ export async function computeCleanox(txIds = null) {
     if (m?.[1] === "LN") tx = txById.get(Number(m[2])) || null;
     if (m?.[1] === "DP") tx = txById.get(dpTx.get(Number(m[2]))) || null;
     if (txIds && !tx) continue; // jurnal nota lain
-    events.push({ key: ref, kind: m?.[1] === "DP" ? "DP" : "LUNAS", tx, date: j.entry_date, amount: toFixed2(j.total_amount), lines: [], issues: ["Kejadian ini sudah tidak ada di POS Cleanox"], missing: [], label: "Tidak ada lagi di POS", journal: j, status: "BERUBAH", orphan: true });
+    events.push({ key: ref, kind: m?.[1] === "DP" ? "DP" : "LUNAS", tx, date: j.entry_date, amount: toFixed2(j.total_amount), lines: [], issues: [isCancelled(tx) ? "Nota dibatalkan di POS Cleanox; jurnal ini perlu dibalik" : "Kejadian ini sudah tidak ada di POS Cleanox"], missing: [], label: "Tidak ada lagi di POS", journal: j, status: "BERUBAH", orphan: true });
   }
   return { events, start, src };
 }
@@ -257,7 +298,9 @@ async function reverseJournal(conn, journalId, actorId, reason) {
 // Jurnalkan satu kejadian. Status BERUBAH → jurnal lama dibalik lalu dibuat ulang (bila kejadiannya masih ada).
 async function postEvent(ev, actorId) {
   if (!["SIAP", "BERUBAH"].includes(ev.status)) return { ok: false, message: `Status ${ev.status}` };
-  if (!ev.orphan && (ev.issues.length || ev.missing.length)) {
+  // Kejadian ditahan yang sudah terlanjur dijurnal → hanya dibalik
+  const reverseOnly = ev.orphan || (ev.hold && ev.status === "BERUBAH");
+  if (!reverseOnly && (ev.issues.length || ev.missing.length)) {
     return { ok: false, message: ev.issues[0] || `Pemetaan akun belum lengkap: ${ev.missing.map((r) => CLEANOX_ROLES[r]?.label || r).join(", ")}` };
   }
   const lockMsg = (ev.lines.length ? await lockDateMessage(ev.date) : null) || (ev.journal ? await lockDateMessage(ev.journal.entry_date) : null);
@@ -281,7 +324,7 @@ async function postEvent(ev, actorId) {
       reversed = await reverseJournal(conn, cur[0].id, actorId, "data POS Cleanox diperbarui");
     }
     let entryNo = null;
-    if (!ev.orphan && ev.lines.length) {
+    if (!reverseOnly && ev.lines.length) {
       const base = ev.kind === "DP" ? `JU-${ev.tx.transaction_no}-DP${ev.key.split("-").pop()}` : `JU-${ev.tx.transaction_no}`;
       const [[cnt]] = await conn.query(`SELECT COUNT(*) AS n FROM tr_journal_entries WHERE source_type = ? AND source_ref = ?`, [SOURCE, ev.key]);
       entryNo = Number(cnt.n) === 0 ? base : `${base}-v${Number(cnt.n) + 1}`;
@@ -432,15 +475,19 @@ export async function getCleanoxTransaction(req, res) {
 export async function journalCleanoxTransaction(req, res) {
   try {
     const id = Number(req.params.id);
-    const { events } = await computeCleanox([id]);
-    const todo = events.filter((e) => ["SIAP", "BERUBAH"].includes(e.status));
-    if (!todo.length) return res.status(422).json({ message: "Tidak ada jurnal yang perlu dibuat atau diperbarui." });
     const done = [];
-    for (const ev of todo) {
-      const r = await postEvent(ev, req.user?.id || null);
-      if (!r.ok) return res.status(422).json({ message: r.message, done });
-      done.push(r.entry_no ? (r.reversed_no ? `${r.entry_no} (jurnal lama dibalik: ${r.reversed_no})` : r.entry_no) : `jurnal lama dibalik: ${r.reversed_no}`);
+    // Dua putaran: setelah jurnal pendapatan nota batal dibalik, uang muka penggantinya langsung dibuat
+    for (let pass = 0; pass < 2; pass++) {
+      const { events } = await computeCleanox([id]);
+      const todo = events.filter((e) => (pass ? e.status === "SIAP" : ["SIAP", "BERUBAH"].includes(e.status)));
+      if (!todo.length) break;
+      for (const ev of todo) {
+        const r = await postEvent(ev, req.user?.id || null);
+        if (!r.ok) return res.status(422).json({ message: r.message, done });
+        done.push(r.entry_no ? (r.reversed_no ? `${r.entry_no} (jurnal lama dibalik: ${r.reversed_no})` : r.entry_no) : `jurnal lama dibalik: ${r.reversed_no}`);
+      }
     }
+    if (!done.length) return res.status(422).json({ message: "Tidak ada jurnal yang perlu dibuat atau diperbarui." });
     return res.json({ message: `Selesai: ${done.join("; ")}.` });
   } catch (err) {
     console.error("[journalCleanoxTransaction]", err);

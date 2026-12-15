@@ -1,6 +1,6 @@
 import { pool, cleanoxPosPool, myWaschenPoolRaw, runWithBusiness } from "../../db/pool.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
-import { methodRole, getStartDate, SOURCE as CLEANOX_SOURCE } from "../cleanox/cleanox.controller.js";
+import { methodRole, isCancelled, getStartDate, SOURCE as CLEANOX_SOURCE } from "../cleanox/cleanox.controller.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // ANTAR PERUSAHAAN (Cleanox ↔ Waschen)   — Tahap 7, aiAgent/cleanox.md
@@ -154,7 +154,7 @@ async function cleanoxAffiliatePayments(from, toExcl) {
   if (lnIds.size) { conds.push("p.transaction_id IN (?)"); params.push([...lnIds.keys()]); }
   const [pays] = await cleanoxPosPool.query(
     `SELECT p.id, p.transaction_id, p.payment_kind, p.payment_method_id, p.amount, DATE_FORMAT(p.paid_date, '%Y-%m-%d') AS paid_date,
-            t.transaction_no, t.customer_name
+            t.transaction_no, t.customer_name, t.status, t.compensation_complaint_outlet
        FROM tr_transaction_payments p JOIN tr_transactions t ON t.id = p.transaction_id
       WHERE p.voided_at IS NULL AND p.payment_method_id IN (?) AND (${conds.join(" OR ")})`,
     params,
@@ -173,6 +173,8 @@ async function cleanoxAffiliatePayments(from, toExcl) {
     const journalDate = isDeposit ? dpIds.get(Number(p.id)) : lnIds.get(Number(p.transaction_id));
     if (!journalDate) continue; // jurnalnya bukan di bulan ini
     const m = methodBy.get(Number(p.payment_method_id));
+    // Compensation hanya ditagihkan bila outlet Waschen yang dikomplain terisi dan notanya tidak batal
+    if (cleanoxKind(m) === "COMPENSATION" && (isCancelled(p) || !String(p.compensation_complaint_outlet || "").trim())) continue;
     out.push({
       id: Number(p.id),
       kind: cleanoxKind(m),
