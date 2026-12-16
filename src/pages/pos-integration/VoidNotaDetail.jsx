@@ -16,6 +16,7 @@ import {
   HiOutlineUser,
 } from "react-icons/hi2";
 import { api } from "../../lib/api";
+import ConfirmModal from "../../components/ui/ConfirmModal";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
@@ -116,8 +117,30 @@ const Mini = ({ label, value, tone }) => (
   </div>
 );
 
-// Halaman detail nota void (read-only), tampilan mengikuti halaman detail nota di SuperApp.
-export default function VoidNotaDetail({ id, row, onBack }) {
+// approval di POS: 1 = disetujui, 2 = ditolak, selain itu menunggu
+export const approvalLabel = (v) => (Number(v) === 1 ? "Disetujui" : Number(v) === 2 ? "Ditolak" : "Menunggu");
+
+export const approvalTone = (v) => (Number(v) === 1 ? "bg-emerald-50 text-emerald-700" : Number(v) === 2 ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700");
+
+// Halaman detail nota void, tampilan mengikuti halaman detail nota di SuperApp.
+export default function VoidNotaDetail({ id, row, onBack, onDecided }) {
+  const [notes, setNotes] = useState("");
+  const [ask, setAsk] = useState(null); // "approve" | "reject"
+  const [busy, setBusy] = useState(false);
+  const [fail, setFail] = useState("");
+  const decide = async () => {
+    setBusy(true);
+    setFail("");
+    try {
+      await api(`/finance-ho/pos/voids/${id}/${ask}`, { method: "POST", body: JSON.stringify({ notes }) });
+      onDecided();
+    } catch (e) {
+      setFail(e.message);
+      setAsk(null);
+    } finally {
+      setBusy(false);
+    }
+  };
   const [d, setD] = useState(null);
   const [err, setErr] = useState("");
   const [qrOpen, setQrOpen] = useState(false);
@@ -147,6 +170,17 @@ export default function VoidNotaDetail({ id, row, onBack }) {
           <img src={img} alt="Bukti" className="max-h-full max-w-full rounded-xl" />
         </div>
       )}
+
+      <ConfirmModal
+        open={Boolean(ask)}
+        tone={ask === "approve" ? "success" : "warning"}
+        title={ask === "approve" ? "Setujui hapus nota?" : "Tolak pengajuan hapus?"}
+        desc={ask === "approve" ? "Nota dibatalkan di POS. Keputusan ini tidak bisa diubah dari sini." : "Nota aktif kembali dan dihitung lagi sebagai pendapatan."}
+        confirmLabel={ask === "approve" ? "Setujui" : "Tolak"}
+        loading={busy}
+        onClose={() => !busy && setAsk(null)}
+        onConfirm={decide}
+      />
 
       <button type="button" onClick={onBack} className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-brand-800">
         <HiOutlineArrowLeft className="h-4 w-4" /> Kembali ke daftar Void Nota
@@ -179,9 +213,17 @@ export default function VoidNotaDetail({ id, row, onBack }) {
 
           {row && (row.reason || row.approval) && (
             <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-900">
-              <p className="font-extrabold">Pengajuan hapus nota · {row.approval || "Menunggu"}</p>
+              <p className="font-extrabold">Pengajuan hapus nota · {approvalLabel(row.approval)}</p>
               {row.reason && <p className="mt-1 whitespace-pre-line text-rose-800">{row.reason}</p>}
               {row.requested_at && <p className="mt-1 text-[11px] text-rose-700/80">Diajukan {when(row.requested_at)}</p>}
+              {approvalLabel(row.approval) === "Menunggu" && (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={300} placeholder="Catatan (opsional)" className="min-w-[200px] flex-1 rounded-xl border border-rose-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-brand-600" />
+                  <button type="button" onClick={() => setAsk("reject")} className="rounded-xl border border-rose-300 bg-white px-4 py-2 text-xs font-bold text-rose-700 hover:bg-rose-100">Tolak</button>
+                  <button type="button" onClick={() => setAsk("approve")} className="rounded-xl bg-success-600 px-4 py-2 text-xs font-bold text-white hover:bg-success-700">Setujui</button>
+                </div>
+              )}
+              {fail && <p className="mt-2 font-semibold text-rose-700">{fail}</p>}
             </div>
           )}
 

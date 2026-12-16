@@ -16,7 +16,7 @@ import PageHeader, { FilterButton, PrimaryButton, RefreshButton, SearchBox, Segm
 import FocFilterModal, { METHODS, PAYS, PAYSTATUS, SORTS, STATUSES, activeCount, defaultFilter, filterQuery, periodLabel, rangeOf } from "./FocFilter";
 import SetoranKasir from "./SetoranKasir";
 import RefundPendapatan from "./RefundPendapatan";
-import VoidNotaDetail from "./VoidNotaDetail";
+import VoidNotaDetail, { approvalLabel, approvalTone } from "./VoidNotaDetail";
 import TransaksiCleanox from "./TransaksiCleanox";
 import { getBusiness } from "../../lib/business";
 
@@ -69,7 +69,7 @@ function Stat({ label, value, hint }) {
 }
 
 // Satu hook memuat daftar sesuai tampilan (transaksi / refund / void)
-function useList(path, filter, search, page, enabled = true) {
+function useList(path, filter, search, page, enabled = true, approval = "") {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -78,13 +78,13 @@ function useList(path, filter, search, page, enabled = true) {
     setLoading(true);
     setError("");
     try {
-      setData(await api(`${path}?${filterQuery(filter, { search, page })}`));
+      setData(await api(`${path}?${filterQuery(filter, { search, page, approval })}`));
     } catch (e) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, [path, filter, search, page, enabled]);
+  }, [path, filter, search, page, enabled, approval]);
   useEffect(() => { load(); }, [load]);
   return { data, loading, error, reload: load };
 }
@@ -126,6 +126,7 @@ function FrontOfficeCashier() {
   const [page, setPage] = useState(1);
   const [nota, setNota] = useState(null);
   const [voidSel, setVoidSel] = useState(null); // baris void yang dibuka sebagai halaman detail
+  const [approval, setApproval] = useState(""); // filter persetujuan di Void Nota: "" | pending | approved
   const [exporting, setExporting] = useState(false);
   const [msg, setMsg] = useState("");
 
@@ -142,7 +143,7 @@ function FrontOfficeCashier() {
   const path = view === "void" ? "/finance-ho/pos/voids" : "/finance-ho/pos/transactions";
   const listed = view === "transaksi" || view === "void";
   const [tick, setTick] = useState(0);
-  const { data, loading, error, reload } = useList(path, filter, q, page, listed);
+  const { data, loading, error, reload } = useList(path, filter, q, page, listed, view === "void" ? approval : "");
   const withTools = !(view === "void" && voidSel) && (listed || view === "setoran" || view === "refund"); // tampilan yang memakai Cari + Filter
   const cur = VIEWS.find((v) => v.id === view);
   const n = activeCount(filter);
@@ -208,7 +209,7 @@ function FrontOfficeCashier() {
       {view === "setoran" && <SetoranKasir filter={filter} q={q} tick={tick} />}
       {view === "refund" && <RefundPendapatan filter={filter} q={q} tick={tick} />}
 
-      {detail && <VoidNotaDetail id={voidSel.id} row={voidSel} onBack={() => setVoidSel(null)} />}
+      {detail && <VoidNotaDetail id={voidSel.id} row={voidSel} onBack={() => setVoidSel(null)} onDecided={() => { setVoidSel(null); reload(); }} />}
 
       {listed && !detail && data && (
         <div className={cn("grid gap-3", view === "transaksi" ? "grid-cols-2 lg:grid-cols-3" : "grid-cols-2 lg:grid-cols-3")}>
@@ -247,6 +248,16 @@ function FrontOfficeCashier() {
       )}
 
       {view === "void" && !detail && (
+        <div className="flex flex-wrap gap-2">
+          {[["", "Semua", "all"], ["pending", "Menunggu", "pending"], ["approved", "Disetujui", "approved"]].map(([id, label, key]) => (
+            <button key={key} type="button" onClick={() => { setApproval(id); setPage(1); }} aria-pressed={approval === id} className={cn("rounded-xl border px-3.5 py-2 text-xs font-bold transition", approval === id ? "border-brand-700 bg-brand-700 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-brand-600/50")}>
+              {label}{data?.counts ? ` · ${rp(data.counts[key])}` : ""}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {view === "void" && !detail && (
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
@@ -262,7 +273,7 @@ function FrontOfficeCashier() {
                     <td className="px-3 py-2.5 text-slate-600">{r.outlet_name}</td>
                     <td className="px-3 py-2.5 text-slate-600">{r.cashier || "-"}</td>
                     <td className="max-w-[240px] truncate px-3 py-2.5 text-slate-600" title={r.reason || ""}>{r.reason || "-"}</td>
-                    <td className="px-3 py-2.5"><span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[10px] font-bold text-amber-700">{r.approval || "Menunggu"}</span></td>
+                    <td className="px-3 py-2.5"><span className={cn("rounded-full px-2.5 py-0.5 text-[10px] font-bold", approvalTone(r.approval))}>{approvalLabel(r.approval)}</span></td>
                     <td className="px-3 py-2.5 text-right font-bold tabular-nums text-slate-800">Rp {rp(r.grand_total)}</td>
                   </tr>
                 ))}

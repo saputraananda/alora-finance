@@ -149,7 +149,12 @@ export async function getVoids(req, res) {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = 25;
-    const w = buildWhere(req.query, { voids: true });
+    const base = buildWhere(req.query, { voids: true });
+    // Jumlah per status persetujuan dihitung sebelum filter status, supaya angka di tombol tidak ikut tersaring
+    const approvedSql = "COALESCE(t.delete_approval_status, 0) = 1";
+    const [[cnt]] = await myWaschenPool.query(`SELECT COUNT(*) AS total, COALESCE(SUM(${approvedSql}), 0) AS approved ${FROM} WHERE ${base.sql}`, base.params);
+    const extra = req.query.approval === "approved" ? ` AND ${approvedSql}` : req.query.approval === "pending" ? ` AND NOT (${approvedSql})` : "";
+    const w = { sql: base.sql + extra, params: base.params };
     const [[sum]] = await myWaschenPool.query(`SELECT COUNT(*) AS n, COALESCE(SUM(t.grand_total), 0) AS total ${FROM} WHERE ${w.sql}`, w.params);
     const [rows] = await myWaschenPool.query(
       `SELECT t.id, t.order_no, t.order_date, t.outlet_id, t.cashier_employee_id, t.grand_total, t.payment_status,
@@ -166,6 +171,7 @@ export async function getVoids(req, res) {
         grand_total: toFixed2(r.grand_total), payment_status: r.payment_status, reason: r.delete_reason, approval: r.delete_approval_status, requested_at: r.delete_requested_at,
       })),
       summary: { count: Number(sum.n), total: toFixed2(sum.total) },
+      counts: { all: Number(cnt.total), approved: Number(cnt.approved), pending: Number(cnt.total) - Number(cnt.approved) },
       pagination: { page, limit, total: Number(sum.n), totalPages: Math.max(1, Math.ceil(Number(sum.n) / limit)) },
     });
   } catch (err) {

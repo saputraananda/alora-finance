@@ -5,6 +5,7 @@ import { getPosDay, getPosDetail, postPos, postPosAll, postSync, getRefreshPrevi
 import { getNota } from '../../controllers/pos/nota.controller.js';
 import { getSetoran, getSetoranDetail, koreksiSetoran, postSetoranSync } from '../../controllers/pos/setoran.controller.js';
 import { getFocMeta, getTransactions, getVoids, exportTransactions } from '../../controllers/pos/foc.controller.js';
+import { approveVoid, rejectVoid } from '../../controllers/pos/void.controller.js';
 import { listRefunds, getRefund, approveRefund, rejectRefund, saveSurat, getSuratPdf, buktiMiddleware, uploadBukti, journalRefund, getRefundJournalSuggestion } from '../../controllers/pos/refund.controller.js';
 
 const router = express.Router();
@@ -20,6 +21,8 @@ router.get('/pos/foc/meta', getFocMeta);
 router.get('/pos/transactions/export', exportTransactions);
 router.get('/pos/transactions', getTransactions);
 router.get('/pos/voids', getVoids);
+router.post('/pos/voids/:id/approve', approveVoid);
+router.post('/pos/voids/:id/reject', rejectVoid);
 router.get('/pos/refunds', listRefunds);
 router.get('/pos/refunds/:id', getRefund);
 router.post('/pos/refunds/:id/approve', approveRefund);
