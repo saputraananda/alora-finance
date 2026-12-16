@@ -31,7 +31,7 @@ import {
 } from "react-icons/hi2";
 
 import { clearSession } from "../lib/api";
-import { clearBusiness, getBusiness, isPathReady, isSettingReady, BUSINESS_NAME, menuLabel } from "../lib/business";
+import { clearBusiness, getBusiness, isPathHidden, isPathReady, isSettingReady, BUSINESS_NAME, menuLabel } from "../lib/business";
 import { brandHex } from "../lib/theme";
 import ErrorBoundary from "./ui/ErrorBoundary";
 import { SegmentedTabs, SubNavContext } from "./ui/PageHeader";
@@ -248,7 +248,7 @@ function UserMenu() {
 // pindah tab. Daftar tab dan riwayatnya disimpan di localStorage.
 // ════════════════════════════════════════════════════════════════════════════
 const MAX_TABS = 12;
-const MAX_SHOWN = 5; // jumlah tab yang tampil di bar (sisanya lewat dropdown)
+const MAX_SHOWN = 7; // jumlah tab yang tampil di bar (sisanya lewat dropdown)
 const MAX_HIST = 30; // banyak halaman yang diingat per tab (untuk tombol Kembali)
 const DEFAULT_PATH = "/finance-ho/dashboard";
 const NEW_TAB_PATH = "/finance-ho/tab-baru"; // isi tab baru = halaman Menu
@@ -881,7 +881,7 @@ export default function FinanceLayout({ routes }) {
   // Menu dalam satu kelompok tampil sebagai tab segmen (seperti General Ledger). Anak menu (mis. Pengaturan Umum) dibuat sejajar.
   const navItems = useMemo(
     // Item bersub-menu (Pengaturan Umum) tampil sebagai satu pilihan; bagian-bagiannya ada di daftar sisi kiri halamannya
-    () => (group ? group.items.map((it) => ({ id: it.to, label: menuLabel(it.to)?.label || it.label, icon: it.icon, hint: menuLabel(it.to)?.hint || it.description })) : []),
+    () => (group ? group.items.filter((it) => !isPathHidden(it.to)).map((it) => ({ id: it.to, label: menuLabel(it.to)?.label || it.label, icon: it.icon, hint: menuLabel(it.to)?.hint || it.description })) : []),
     [group]
   );
   const navActive = useMemo(() => {

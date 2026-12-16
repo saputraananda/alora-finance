@@ -31,11 +31,18 @@ const READY_PATHS = {
   ],
 };
 
+// Menu yang tidak ada sama sekali di bisnis ini (disembunyikan dari kartu Menu, bukan "Segera hadir").
+// Cleanox tidak punya kas kecil maupun deposit member.
+const HIDDEN_PATHS = {
+  cleanox: ["/finance-ho/petty-cash", "/finance-ho/pelanggan/deposit"],
+};
+export const isPathHidden = (pathname, business = getBusiness()) => (HIDDEN_PATHS[business] || []).includes(cleanPath(pathname));
+
 // Bagian Pengaturan yang siap per bisnis (id di pages/settings/sections.js). null = semua.
-// Cabang, Metode Bayar, Pemetaan Akun, dan Klasifikasi Pengajuan Cleanox menyusul bersama sumber datanya.
+// Cabang dan Metode Bayar Cleanox menyusul bersama sumber datanya.
 const READY_SETTINGS = {
   waschen: null,
-  cleanox: ["bank", "akun", "kategori-aset", "kategori", "penomoran", "saldo", "kunci"],
+  cleanox: ["bank", "akun", "klasifikasi", "kategori-aset", "kategori", "penomoran", "saldo", "kunci"],
 };
 
 // Disimpan PER TAB browser (sessionStorage), supaya Waschen dan Cleanox bisa dibuka bersamaan di tab berbeda
@@ -93,6 +100,9 @@ const READY_REPORTS = {
   waschen: null,
   cleanox: ["profit-loss", "balance-sheet", "trial-balance", "cash-flow", "ap-aging", "aging", "mdr"],
 };
+// Laporan yang tidak ada sama sekali di bisnis ini (disembunyikan, bukan "Segera hadir")
+const HIDDEN_REPORTS = { cleanox: ["cash-diff"] };
+export const isReportHidden = (id, business = getBusiness()) => (HIDDEN_REPORTS[business] || []).includes(id);
 export function isReportReady(id, business = getBusiness()) {
   const list = READY_REPORTS[business];
   return !list || list.includes(id);

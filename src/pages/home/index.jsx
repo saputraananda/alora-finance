@@ -17,7 +17,7 @@ import {
 } from 'react-icons/hi2';
 import { clearSession } from '../../lib/api';
 import { useAuth } from '../../context/AuthContext';
-import { getBusiness, isPathReady, menuLabel } from '../../lib/business';
+import { getBusiness, isPathHidden, isPathReady, menuLabel } from '../../lib/business';
 import waschenLogo from '../../assets/logo/waschen.webp';
 import cleanoxLogo from '../../assets/logo/cleanox.png';
 
@@ -193,7 +193,7 @@ export default function Home({ embedded = false }) {
             <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Menu Utama Alora Finance</h3>
           </div>
           <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
-            {MENU_ITEMS.map((base) => {
+            {MENU_ITEMS.filter((m) => !isPathHidden(m.path)).map((base) => {
               const item = { ...base, ...menuLabel(base.path) };
               const Icon = item.icon;
               const soon = item.status === 'soon' || !isPathReady(item.path);
@@ -225,12 +225,12 @@ export default function Home({ embedded = false }) {
       </main>
 
       {/* Footer: menempel di dasar layar */}
-      <footer className="relative z-10 mt-auto">
+      <footer className="relative z-10 mt-auto bg-slate-50">
         <div className="mx-auto h-px w-full max-w-[1600px] bg-gradient-to-r from-transparent via-brand-700/25 to-transparent" />
         <div className="mx-auto flex w-full max-w-[1600px] flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-4 sm:px-6">
           {getBusiness() === 'cleanox'
-            ? <img src={cleanoxLogo} alt="Cleanox" className="h-10 w-auto" />
-            : <img src={waschenLogo} alt="Waschen" className="h-6 w-auto" />}
+            ? <img src={cleanoxLogo} alt="Cleanox" className="h-10 w-auto mix-blend-multiply" />
+            : <img src={waschenLogo} alt="Waschen" className="h-6 w-auto mix-blend-multiply" />}
           <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-gold-600">2026</p>
         </div>
       </footer>

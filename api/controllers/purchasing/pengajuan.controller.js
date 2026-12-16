@@ -409,9 +409,25 @@ export async function listClassifications(req, res) {
        WHERE is_active = 1 AND is_header = 0 AND type IN ('BEBAN','ASET')
        ORDER BY code`
     );
+    // Bisnis seperti Cleanox: hitung pemakaian dari pengajuan perusahaannya sendiri (master klasifikasi dipakai bersama)
+    const own = ownCompanyIds();
+    let ownUse = null;
+    if (own) {
+      const used = await q(
+        `SELECT prc.classification_id AS id, COUNT(DISTINCT pr.pr_id) AS n
+         FROM tr_purchase_request_classification prc
+         JOIN tr_purchase_request pr ON pr.pr_id = prc.pr_id AND pr.is_deleted = 0
+         WHERE pr.company_id IN (?) OR EXISTS (SELECT 1 FROM tr_purchase_request_scope s WHERE s.pr_id = pr.pr_id AND s.company_id IN (?))
+         GROUP BY prc.classification_id`,
+        [own, own]
+      );
+      ownUse = new Map(used.map((u) => [Number(u.id), Number(u.n)]));
+    }
     res.json({
+      ownOnly: Boolean(own),
       data: data.map((r) => {
         const m = byId.get(Number(r.id));
+        if (ownUse) r = { ...r, usage_count: ownUse.get(Number(r.id)) || 0 };
         return { ...r, account_id: m?.account_id ?? null, account_code: m?.code ?? null, account_name: m?.name ?? null };
       }),
       accounts,

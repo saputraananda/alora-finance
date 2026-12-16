@@ -12,6 +12,8 @@ export default function Klasifikasi({ embedded = false }) {
   const [error, setError] = useState("");
   const [savingId, setSavingId] = useState(null);
   const [onlyEmpty, setOnlyEmpty] = useState(false);
+  const [ownOnly, setOwnOnly] = useState(false); // server: bisnis ini hanya perlu klasifikasi yang pernah dipakainya
+  const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     if (!embedded) document.title = "Klasifikasi | Alora Finance";
@@ -21,6 +23,7 @@ export default function Klasifikasi({ embedded = false }) {
     try {
       const r = await api("/finance-ho/purchasing/classifications");
       setRows(r.data);
+      setOwnOnly(Boolean(r.ownOnly));
       setAccounts(r.accounts);
     } catch (e) {
       setError(e.message);
@@ -49,9 +52,10 @@ export default function Klasifikasi({ embedded = false }) {
 
   // Hanya klasifikasi bertipe biaya (nama diawali "Biaya") yang ditampilkan
   const biayaRows = (rows || []).filter((r) => /^biaya/i.test(String(r.classification_name || "").trim()));
-  const active = biayaRows.filter((r) => r.is_active);
+  const relevant = ownOnly && !showAll ? biayaRows.filter((r) => Number(r.usage_count) > 0 || r.account_id) : biayaRows;
+  const active = relevant.filter((r) => r.is_active);
   const mapped = active.filter((r) => r.account_id).length;
-  const shown = biayaRows.filter((r) => !onlyEmpty || (r.is_active && !r.account_id));
+  const shown = relevant.filter((r) => !onlyEmpty || (r.is_active && !r.account_id));
 
   return (
     <FinanceOnly>
@@ -74,6 +78,11 @@ export default function Klasifikasi({ embedded = false }) {
               <HiOutlineCheckCircle className={cn("h-5 w-5", mapped === active.length ? "text-success-600" : "text-slate-300")} />
               {mapped} dari {active.length} klasifikasi aktif sudah dipetakan
             </p>
+            {ownOnly && (
+              <label className="ml-auto flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                <input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Tampilkan semua klasifikasi
+              </label>
+            )}
             <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
               <input type="checkbox" checked={onlyEmpty} onChange={(e) => setOnlyEmpty(e.target.checked)} /> Hanya yang belum dipetakan
             </label>

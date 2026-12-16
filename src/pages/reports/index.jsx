@@ -7,7 +7,7 @@ import PeriodFilter, { periodText } from "../../components/ui/PeriodFilter";
 import PageHeader, { FieldSelect, PrimaryButton, RefreshButton } from "../../components/ui/PageHeader";
 import PrintReport, { PRINT_TITLE } from "./PrintReport";
 import { exportReportExcel } from "./exportExcel";
-import { BUSINESS_NAME, getBusiness, hasOutlets, isReportReady } from "../../lib/business";
+import { BUSINESS_NAME, getBusiness, hasOutlets, isReportHidden, isReportReady } from "../../lib/business";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
@@ -457,7 +457,7 @@ export default function LaporanKeuangan() {
   };
 
   const active = REPORTS.find((r) => r.id === type);
-  const reports = useMemo(() => REPORTS.map((r) => (isReportReady(r.id) ? r : { ...r, disabled: true, sub: "Segera hadir" })), []);
+  const reports = useMemo(() => REPORTS.filter((r) => !isReportHidden(r.id)).map((r) => (isReportReady(r.id) ? r : { ...r, disabled: true, sub: "Segera hadir" })), []);
   const [exporting, setExporting] = useState(false);
   const periodLabelText = type === "balance-sheet" || type === "aging" || type === "ap-aging" ? `per ${dmy(ready ? data.as_of : null)}` : period.custom ? periodText(period) : `${cutoffMonthLabel(month)} (${cutoffRangeLabel(month)})`;
   const outletName = !hasOutlets() ? BUSINESS_NAME[getBusiness()] || "Semua cabang" : outlet === "PUSAT" ? "Pusat" : outlets.find((o) => String(o.id) === outlet)?.name || "Semua cabang";
