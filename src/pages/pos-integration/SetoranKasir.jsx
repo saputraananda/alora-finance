@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   HiOutlineBookOpen,
   HiOutlineCheckCircle,
+  HiOutlineArrowPath,
+  HiOutlineArrowUpTray,
   HiOutlineClock,
+  HiOutlineDocumentText,
   HiOutlineChevronLeft,
   HiOutlineChevronRight,
   HiOutlinePencilSquare,
@@ -12,7 +15,7 @@ import {
   HiOutlineTrash,
   HiOutlineXMark,
 } from "react-icons/hi2";
-import { api } from "../../lib/api";
+import { api, authHeaders } from "../../lib/api";
 import { rangeOf } from "./FocFilter";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
@@ -20,6 +23,103 @@ const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).f
 const dmy = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "-");
 const th = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400";
 const inp = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand-500";
+
+const apiBase = () => (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const isPdf = (u) => /\.pdf($|\?)/i.test(u || "");
+
+// Upload / ganti bukti setor tunai (meniru POS): tulis ke closing shift di POS.
+function UploadBuktiModal({ r, onClose, onDone }) {
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [notes, setNotes] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const inputRef = useRef(null);
+
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && !busy && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [busy, onClose]);
+  useEffect(() => () => preview && URL.revokeObjectURL(preview), [preview]);
+
+  const pick = (f) => {
+    if (!f) return;
+    if (!/\.(jpe?g|png|webp|pdf)$/i.test(f.name)) return setErr("Bukti harus berupa PDF atau gambar JPG, PNG, WEBP.");
+    if (f.size > 5 * 1024 * 1024) return setErr("Ukuran file maksimal 5 MB.");
+    setErr("");
+    setFile(f);
+    setPreview(/^image\//.test(f.type) ? URL.createObjectURL(f) : null);
+  };
+  const clear = () => { setFile(null); setPreview(null); if (inputRef.current) inputRef.current.value = ""; };
+
+  const submit = async () => {
+    setBusy(true);
+    setErr("");
+    try {
+      const fd = new FormData();
+      fd.append("proof", file);
+      if (notes.trim()) fd.append("notes", notes.trim());
+      const res = await fetch(`${apiBase()}/api/finance-ho/pos/setoran/shift/${r.shift_id}/bukti`, { method: "POST", headers: authHeaders(), body: fd });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(out.message || "Gagal mengunggah bukti setoran");
+      onDone();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return createPortal(
+    <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={() => !busy && onClose()} />
+      <div className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+          <div>
+            <h3 className="text-base font-extrabold text-slate-900">{r.has_proof ? "Ganti Bukti Setoran Tunai" : "Upload Setoran Tunai"}</h3>
+            <p className="text-[11px] text-slate-500">Bukti setor uang hasil closing Final</p>
+          </div>
+          <button type="button" onClick={onClose} disabled={busy} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"><HiOutlineXMark className="h-5 w-5" /></button>
+        </div>
+        <div className="space-y-4 px-5 py-4">
+          <div className="rounded-2xl bg-slate-50 px-4 py-3 text-xs text-slate-600">
+            <p className="font-bold text-slate-800">{r.outlet_name} · {SHIFT[r.shift_number] || `Shift ${r.shift_number ?? "-"}`}</p>
+            <p>Closing {dmy(r.date)} {r.time}</p>
+            <p>Tunai disetor <strong className="text-slate-900">Rp {rp(r.amount)}</strong></p>
+          </div>
+          <div>
+            <p className="mb-1.5 text-[11px] font-bold text-slate-600">Bukti Setoran (foto/PDF) <span className="text-rose-500">*</span></p>
+            {file ? (
+              <div className="flex items-center gap-3 rounded-2xl border border-slate-200 p-2.5">
+                {preview ? <img src={preview} alt="" className="h-14 w-14 rounded-xl object-cover" /> : <div className="flex h-14 w-14 items-center justify-center rounded-xl bg-slate-100 text-slate-500"><HiOutlineDocumentText className="h-6 w-6" /></div>}
+                <div className="min-w-0 flex-1"><p className="truncate text-xs font-bold text-slate-800">{file.name}</p><p className="text-[11px] text-slate-400">{(file.size / 1024).toFixed(0)} KB</p></div>
+                <button type="button" onClick={clear} disabled={busy} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-rose-600"><HiOutlineTrash className="h-4 w-4" /></button>
+              </div>
+            ) : (
+              <button type="button" onClick={() => inputRef.current?.click()} className="flex w-full flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-slate-200 px-4 py-6 text-slate-500 hover:border-brand-400 hover:bg-brand-50/40">
+                <HiOutlineArrowUpTray className="h-6 w-6" />
+                <span className="text-xs font-bold">Upload foto / PDF bukti setoran</span>
+                <span className="text-[11px] text-slate-400">JPG, PNG, WEBP, PDF · maks. 5 MB</span>
+              </button>
+            )}
+            <input ref={inputRef} type="file" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(e) => pick(e.target.files?.[0])} />
+          </div>
+          <div>
+            <p className="mb-1.5 text-[11px] font-bold text-slate-600">Keterangan (Notes)</p>
+            <textarea rows={2} maxLength={500} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Contoh : Setor ke rekening BCA outlet, tanggal 31 Agustus" className="w-full resize-none rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-brand-500" />
+          </div>
+          {err && <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700">{err}</p>}
+        </div>
+        <div className="flex gap-2 border-t border-slate-100 px-5 py-3">
+          <button type="button" onClick={onClose} disabled={busy} className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
+          <button type="button" onClick={submit} disabled={busy || !file} className="flex-1 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">{busy ? "Mengunggah…" : "Upload Bukti"}</button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
 
 // Detail jurnal setoran + koreksi. Jurnal yang tercatat tidak diubah di tempat: simpan = jurnal balik + jurnal baru yang benar.
 function SetoranModal({ id, onClose, onSaved }) {
@@ -186,7 +286,7 @@ function StatusBlock({ r, today }) {
   return <div className="flex items-start gap-2"><HiOutlineClock className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" /><div><p className="text-sm font-extrabold text-amber-800">Bukti setor belum ada</p><p className="text-[11px] text-amber-700">Batas {short(r.deadline)}</p></div></div>;
 }
 
-// Halaman "Jurnal Setoran Kasir": daftar closing shift per tanggal + status bukti setor tunai (hanya dilihat, upload dilakukan kasir di POS).
+// Halaman "Jurnal Setoran Kasir": daftar closing shift per tanggal + status bukti setor tunai (bukti bisa diupload kasir di POS atau Finance di sini).
 // Klik satu closing membuka rincian jurnal setorannya.
 export default function SetoranKasir({ filter, q, tick }) {
   const [page, setPage] = useState(1);
@@ -196,10 +296,12 @@ export default function SetoranKasir({ filter, q, tick }) {
   const [error, setError] = useState("");
   const [open, setOpen] = useState(null);
   const [img, setImg] = useState(null);
+  const [up, setUp] = useState(null);
 
   const rangeKey = JSON.stringify([rangeOf(filter), filter.outlets]);
   useEffect(() => { setPage(1); }, [q, rangeKey, sstatus]);
 
+  const seenTick = useRef(tick);
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
@@ -208,6 +310,7 @@ export default function SetoranKasir({ filter, q, tick }) {
       const qs = new URLSearchParams({ from: r.from, to: r.to, page: String(page), sstatus });
       if (filter.outlets.length) qs.set("outlets", filter.outlets.join(","));
       if (q) qs.set("search", q);
+      if (seenTick.current !== tick) { qs.set("fresh", "1"); seenTick.current = tick; } // tombol segarkan: paksa sinkron jurnal
       setData(await api(`/finance-ho/pos/setoran?${qs}`));
     } catch (e) {
       setError(e.message);
@@ -229,6 +332,7 @@ export default function SetoranKasir({ filter, q, tick }) {
 
   return (
     <div className="space-y-4">
+      {up && <UploadBuktiModal r={up} onClose={() => setUp(null)} onDone={() => { setUp(null); load(); }} />}
       {open && <SetoranModal id={open} onClose={() => setOpen(null)} onSaved={() => { setOpen(null); load(); }} />}
       {img && (
         <div className="fixed inset-0 z-[9995] flex items-center justify-center bg-black/70 p-4" onClick={() => setImg(null)}>
@@ -272,10 +376,12 @@ export default function SetoranKasir({ filter, q, tick }) {
                     <p className="text-base font-extrabold tabular-nums text-slate-900">Rp {rp(r.amount)}</p>
                   </div>
                   <div className="w-[230px] shrink-0 border-l border-slate-200 pl-4"><StatusBlock r={r} today={today} /></div>
-                  <div className="ml-auto flex w-[120px] justify-end">
+                  <div className="ml-auto flex w-[150px] items-center justify-end gap-1.5">
                     {r.has_proof && (r.proof
-                      ? <button type="button" onClick={(e) => { e.stopPropagation(); setImg(r.proof); }} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 hover:bg-slate-50"><HiOutlinePhoto className="h-4 w-4" /> Lihat bukti</button>
+                      ? <button type="button" onClick={(e) => { e.stopPropagation(); isPdf(r.proof) ? window.open(r.proof, "_blank", "noopener") : setImg(r.proof); }} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 hover:bg-slate-50"><HiOutlinePhoto className="h-4 w-4" /> Lihat bukti</button>
                       : <span className="text-[10px] text-slate-400" title="Alamat server foto belum diatur (POS_ASSET_BASE_URL)">Foto tidak tersedia</span>)}
+                    {(r.state === "belum" || r.state === "terlambat") && <button type="button" onClick={(e) => { e.stopPropagation(); setUp(r); }} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-brand-700"><HiOutlineArrowUpTray className="h-4 w-4" /> Upload bukti</button>}
+                    {r.state === "sudah" && <button type="button" title="Ganti bukti" aria-label="Ganti bukti" onClick={(e) => { e.stopPropagation(); setUp(r); }} className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:bg-slate-50 hover:text-brand-600"><HiOutlineArrowPath className="h-4 w-4" /></button>}
                   </div>
                 </div>
               ))}

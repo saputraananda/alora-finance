@@ -1,10 +1,15 @@
-import { pool, myWaschenPool } from "../../db/pool.js";
+import { pool, myWaschenPool, currentBusiness } from "../../db/pool.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { dayLockMessage } from "../../utils/dayLock.js";
 import { loadOutletOverrides } from "../../utils/accountResolver.js";
 import { loadStartDates, beforeStart } from "../../utils/outletStart.js";
 import { loadAccountMap } from "./pos.controller.js";
 import { employeeNames } from "./nota.controller.js";
+import { loadMe } from "../../utils/pengajuanAccess.js";
+import multer from "multer";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 
 // ════════════════════════════════════════════════════════════════════════════
 // JURNAL SETORAN KASIR
@@ -16,6 +21,8 @@ import { employeeNames } from "./nota.controller.js";
 
 export const SETORAN_ROLES = { KAS_SENTRAL: { label: "Kas Sentral (dipegang Finance)", code: "1-1101" } };
 const SOURCE = "SETORAN_KASIR";
+const UPLOAD_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../uploads/setoran");
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 const isDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ""));
 const MONTH = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
 const longDate = (d) => `${Number(d.slice(8, 10))} ${MONTH[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}`;
@@ -134,13 +141,21 @@ const wibToday = () => new Date(Date.now() + 7 * 3600000).toISOString().slice(0,
 const dayDiff = (a, b) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / DAYMS);
 const addDay = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * DAYMS).toISOString().slice(0, 10);
 
+// Sinkron jurnal otomatis dibatasi sekali per menit untuk periode yang sama, supaya klik kartu/filter tidak menunggu sinkron ulang.
+// Tombol segarkan mengirim fresh=1 untuk memaksa sinkron.
+const lastSync = new Map();
+
 export async function getSetoran(req, res) {
   try {
     const { from, to } = req.query;
     if (!isDate(from) || !isDate(to)) return res.status(422).json({ message: "Periode tidak valid." });
     // Jurnal otomatis: closing shift Final yang belum dijurnal langsung dibuatkan jurnalnya (tanpa tombol)
     try {
-      await syncSetoran(from, to, req.user?.id || null);
+      const key = `${currentBusiness()}|${from}|${to}`;
+      if (req.query.fresh === "1" || Date.now() - (lastSync.get(key) || 0) > 60000) {
+        await syncSetoran(from, to, req.user?.id || null);
+        lastSync.set(key, Date.now());
+      }
     } catch (e) {
       console.warn("[getSetoran] jurnal otomatis gagal:", e.message);
     }
@@ -156,14 +171,31 @@ export async function getSetoran(req, res) {
     const [shifts] = await myWaschenPool.query(
       `SELECT s.id, s.outlet_id, s.shift_number, s.cashier_employee_id, s.closed_by_employee_id, DATE_FORMAT(s.closed_at, '%Y-%m-%d') AS d, DATE_FORMAT(s.closed_at, '%H.%i') AS hm,
               s.deposit_proof_url, DATE_FORMAT(s.deposit_uploaded_at, '%Y-%m-%d %H:%i') AS up_at, s.deposit_uploaded_by, o.name AS outlet_name,
-              (SELECT COALESCE(SUM(l.amount), 0) FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
-                WHERE t.outlet_id = s.outlet_id AND t.is_delete_requested = 0 AND l.payment_method LIKE 'Tunai%'
-                  AND l.log_type IN ('DP', 'Lunas', 'Pelunasan') AND l.created_at >= DATE(s.closed_at) AND l.created_at <= s.closed_at) AS cash
+              DATE_FORMAT(s.closed_at, '%Y-%m-%d %H:%i:%s') AS closed_full
        FROM tr_cashier_shift s LEFT JOIN mst_outlet o ON o.id = s.outlet_id
        WHERE s.status = 'Closed' AND s.close_type = 'Final' AND s.closed_at >= ? AND s.closed_at < DATE_ADD(?, INTERVAL 1 DAY)${extra}
        ORDER BY s.closed_at DESC, s.id DESC`,
       p
     );
+
+    // Tunai tiap closing: satu kali baca pembayaran tunai pada periode, dijumlahkan per closing di sini
+    // (subquery per closing memindai puluhan ribu nota per cabang dan membutuhkan belasan detik)
+    const cashBy = new Map();
+    if (shifts.length) {
+      const [pay] = await myWaschenPool.query(
+        `SELECT t.outlet_id, DATE_FORMAT(l.created_at, '%Y-%m-%d %H:%i:%s') AS at, l.amount
+         FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
+         WHERE l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY) AND t.is_delete_requested = 0
+           AND l.payment_method LIKE 'Tunai%' AND l.log_type IN ('DP', 'Lunas', 'Pelunasan')`,
+        [from, to]
+      );
+      const byOutlet = new Map();
+      pay.forEach((x) => { const k = Number(x.outlet_id); if (!byOutlet.has(k)) byOutlet.set(k, []); byOutlet.get(k).push(x); });
+      shifts.forEach((x) => {
+        const lo = `${x.d} 00:00:00`;
+        cashBy.set(x.id, (byOutlet.get(Number(x.outlet_id)) || []).reduce((a, l) => (l.at >= lo && l.at <= x.closed_full ? a + Number(l.amount) : a), 0));
+      });
+    }
 
     // Jurnal setoran tiap closing (versi aktif; bila semua sudah dikoreksi, ambil yang terbaru)
     const jBy = new Map();
@@ -178,7 +210,7 @@ export async function getSetoran(req, res) {
     const today = wibToday();
 
     let all = shifts.map((x) => {
-      const amount = toFixed2(x.cash);
+      const amount = toFixed2(cashBy.get(x.id) || 0);
       const deadline = addDay(x.d, 1);
       const hasProof = Boolean(x.deposit_proof_url);
       const late = dayDiff(today, deadline);
@@ -317,4 +349,80 @@ export async function koreksiSetoran(req, res) {
   } finally {
     conn.release();
   }
+}
+
+// ── Upload bukti setor (meniru POS: POST /api/deposit-report/:id/proof) ──────────────
+// Menulis tr_cashier_shift.deposit_* di POS (izin user 2026-12-17). File disimpan di server alfi,
+// POS menyimpan alamat absolut (ALFI_PUBLIC_URL) ke file itu.
+const proofUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname).toLowerCase().replace(/[^.a-z0-9]/g, "");
+      cb(null, `${Date.now()}-${Math.random().toString(36).slice(2, 10)}${ext}`);
+    },
+  }),
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    const ok = /\.(jpe?g|png|webp|pdf)$/i.test(file.originalname);
+    cb(ok ? null : new Error("Bukti harus berupa PDF atau gambar JPG, PNG, WEBP (maks. 5 MB)."), ok);
+  },
+});
+export const proofMiddleware = (req, res, next) =>
+  proofUpload.single("proof")(req, res, (err) => (err ? res.status(422).json({ message: err.message }) : next()));
+
+// Isi file harus cocok dengan jenisnya (bukan hanya nama): PDF, PNG, WEBP, JPEG
+function validContent(file) {
+  const fd = fs.openSync(file, "r");
+  try {
+    const b = Buffer.alloc(12);
+    fs.readSync(fd, b, 0, 12, 0);
+    const ext = path.extname(file).toLowerCase();
+    if (ext === ".pdf") return b.subarray(0, 4).toString("latin1") === "%PDF";
+    if (ext === ".png") return b.subarray(1, 4).toString("latin1") === "PNG";
+    if (ext === ".webp") return b.subarray(0, 4).toString("latin1") === "RIFF" && b.subarray(8, 12).toString("latin1") === "WEBP";
+    return b[0] === 0xff && b[1] === 0xd8;
+  } finally { fs.closeSync(fd); }
+}
+
+// POST /pos/setoran/shift/:shiftId/bukti (multipart: proof, notes)
+export async function uploadSetoranBukti(req, res) {
+  const drop = () => req.file && fs.unlink(req.file.path, () => {});
+  try {
+    const id = Number(req.params.shiftId);
+    if (!req.file) return res.status(422).json({ message: "File bukti setoran tidak ditemukan." });
+    if (!id) { drop(); return res.status(400).json({ message: "ID closing tidak valid." }); }
+    if (!validContent(req.file.path)) { drop(); return res.status(422).json({ message: "Isi file tidak sesuai jenisnya. Unggah PDF, JPG, PNG, atau WEBP yang asli." }); }
+    const base = String(process.env.ALFI_PUBLIC_URL || "").trim().replace(/\/+$/, "");
+    if (!base) { drop(); return res.status(409).json({ message: "ALFI_PUBLIC_URL belum diisi di .env alfi, jadi POS belum bisa membuka file ini. Isi dulu lalu restart backend." }); }
+    const me = await loadMe(req);
+    if (!me?.employee_id) { drop(); return res.status(403).json({ message: "Akun Anda belum terhubung ke data karyawan, jadi pengunggah tidak bisa dicatat." }); }
+    const [[sh]] = await myWaschenPool.query("SELECT id, deposit_proof_url, status, close_type FROM tr_cashier_shift WHERE id = ?", [id]);
+    if (!sh) { drop(); return res.status(404).json({ message: "Closing tidak ditemukan." }); }
+    if (sh.status !== "Closed" || sh.close_type !== "Final") { drop(); return res.status(409).json({ message: "Bukti setor hanya untuk closing Final." }); }
+    const notes = String(req.body?.notes || "").trim().slice(0, 500) || null;
+    const url = `${base}/api/finance-ho/pos/setoran/bukti/${req.file.filename}`;
+    await myWaschenPool.query(
+      "UPDATE tr_cashier_shift SET deposit_proof_url = ?, deposit_notes = ?, deposit_uploaded_at = NOW(), deposit_uploaded_by = ?, updated_at = NOW() WHERE id = ?",
+      [url, notes, me.employee_id, id]
+    );
+    // Hapus file lama hanya bila itu file kiriman alfi
+    const old = String(sh.deposit_proof_url || "");
+    if (old.includes("/pos/setoran/bukti/")) fs.unlink(path.join(UPLOAD_DIR, path.basename(old)), () => {});
+    return res.status(201).json({ message: sh.deposit_proof_url ? "Bukti setoran diganti." : "Bukti setoran tersimpan." });
+  } catch (err) {
+    drop();
+    console.error("[uploadSetoranBukti]", err);
+    return res.status(500).json({ message: "Gagal menyimpan bukti setoran", error: err.message });
+  }
+}
+
+// GET /pos/setoran/bukti/:file — tanpa token (dibuka dari POS/<img>; nama file acak)
+export function getSetoranBuktiFile(req, res) {
+  const file = path.basename(String(req.params.file || ""));
+  if (!/^[\w\-.]+$/.test(file)) return res.status(404).end();
+  const full = path.join(UPLOAD_DIR, file);
+  if (!fs.existsSync(full)) return res.status(404).end();
+  res.setHeader("Cache-Control", "public, max-age=86400");
+  return res.sendFile(full);
 }
