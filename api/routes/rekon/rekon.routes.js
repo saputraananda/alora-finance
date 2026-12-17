@@ -33,6 +33,7 @@ import {
   previewImport,
   confirmImport,
   listImportFiles,
+  getImportFile,
 } from '../../controllers/rekon/bankImport.controller.js';
 
 import {
@@ -88,6 +89,7 @@ router.get('/rekon/bank/import/adapters', listAdapters);
 router.post('/rekon/bank/import/preview', importFileMiddleware, previewImport);
 router.post('/rekon/bank/import/confirm', confirmImport);
 router.get('/rekon/bank/import/files', listImportFiles);
+router.get('/rekon/bank/import/files/:id', getImportFile);
 router.get('/rekon/bank/template', bankTemplate);
 router.post('/rekon/bank/import', bankFileMiddleware, importBankStatement);
 router.post('/rekon/bank/auto-match', autoMatch);

@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 import multer from "multer";
 import { fileURLToPath } from "url";
-import { pool } from "../../db/pool.js";
+import { pool, mainPool } from "../../db/pool.js";
 import { ADAPTERS, FIELD_LABEL, assignReconCodes, bankPrefix, parseStatement, ymOf } from "../../utils/bankImport.js";
 import { loadDefault, renderNumber } from "../../utils/numbering.js";
 
@@ -253,7 +253,7 @@ export async function confirmImport(req, res) {
     await conn.query(`UPDATE tr_bank_import_file SET stored_path = ?, imported_rows = ?, duplicate_rows = ?, invalid_rows = ? WHERE id = ?`, [
       path.relative(STORAGE, stored).replace(/\\/g, "/"), inserted, duplicates, invalid.length, fileId,
     ]);
-    const detail = `${meta.name} · masuk ${inserted}, duplikat ${duplicates}, invalid dilewati ${invalid.length}`;
+    const detail = `${meta.name} · ${inserted} mutasi baru masuk${duplicates ? `, ${duplicates} sudah pernah diimpor (dilewati)` : ""}${invalid.length ? `, ${invalid.length} baris tidak valid dilewati` : ""}`;
     try {
       await conn.query(`INSERT INTO tr_audit_logs (entity, entity_id, action, actor_id, after_value) VALUES ('tr_bank_import_file', ?, 'CREATE', ?, ?)`, [
         fileId, uid, JSON.stringify({ file: meta.name, bank_account_id: bankId, imported: inserted, duplicate: duplicates, invalid: invalid.length }),
@@ -266,7 +266,7 @@ export async function confirmImport(req, res) {
     fs.rmSync(tmpBin, { force: true });
     fs.rmSync(tmpMeta, { force: true });
     return res.status(201).json({
-      message: `${inserted} mutasi diimpor${duplicates ? `, ${duplicates} duplikat dilewati` : ""}${invalid.length ? `, ${invalid.length} baris invalid dilewati` : ""}.`,
+      message: `${inserted} mutasi diimpor${duplicates ? `, ${duplicates} sudah pernah diimpor (dilewati)` : ""}${invalid.length ? `, ${invalid.length} baris invalid dilewati` : ""}.`,
       file_id: fileId,
       imported: inserted,
       duplicate: duplicates,
@@ -297,6 +297,51 @@ export async function listImportFiles(req, res) {
     return res.json({ data: rows });
   } catch (err) {
     return res.status(500).json({ message: "Gagal memuat riwayat import", error: err.message });
+  }
+}
+
+// GET /rekon/bank/import/files/:id — detail satu file: info, rentang tanggal mutasi, total, dan daftar mutasi yang masih tersimpan
+export async function getImportFile(req, res) {
+  try {
+    const id = Number(req.params.id);
+    const [fr] = await pool.query(
+      `SELECT f.id, f.original_name, f.adapter, f.account_number, f.account_holder, f.currency,
+              f.total_rows, f.imported_rows, f.duplicate_rows, f.invalid_rows, f.created_by,
+              DATE_FORMAT(f.created_at,'%Y-%m-%d %H:%i:%s') AS created_at,
+              b.bank_name, b.account_no AS bank_account_no
+       FROM tr_bank_import_file f LEFT JOIN mst_bank_account b ON b.id = f.bank_account_id WHERE f.id = ?`,
+      [id]
+    );
+    const file = fr[0];
+    if (!file) return res.status(404).json({ message: "File import tidak ditemukan." });
+    const [rows] = await pool.query(
+      `SELECT m.excel_row, m.recon_code, DATE_FORMAT(s.trx_date,'%Y-%m-%d') AS trx_date, s.description, s.amount, s.balance
+       FROM tr_bank_statement_meta m JOIN tr_bank_statement s ON s.id = m.statement_id
+       WHERE m.import_file_id = ? ORDER BY m.excel_row LIMIT 1000`,
+      [id]
+    );
+    let userName = null;
+    if (file.created_by) {
+      try {
+        const [u] = await mainPool.query(`SELECT name FROM users WHERE id = ?`, [file.created_by]);
+        userName = u[0]?.name || null;
+      } catch {
+        /* nama pengguna opsional */
+      }
+    }
+    const amt = (r) => Number(r.amount) || 0;
+    const dates = rows.map((r) => r.trx_date).sort();
+    return res.json({
+      file: { ...file, user_name: userName },
+      stored_rows: rows.length,
+      date_from: dates[0] || null,
+      date_to: dates[dates.length - 1] || null,
+      total_credit: Math.round(rows.filter((r) => amt(r) > 0).reduce((a, r) => a + amt(r), 0)),
+      total_debit: Math.round(rows.filter((r) => amt(r) < 0).reduce((a, r) => a - amt(r), 0)),
+      rows,
+    });
+  } catch (err) {
+    return res.status(500).json({ message: "Gagal memuat detail file import", error: err.message });
   }
 }
 
