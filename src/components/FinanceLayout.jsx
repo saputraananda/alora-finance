@@ -31,6 +31,7 @@ import {
 } from "react-icons/hi2";
 
 import { clearSession } from "../lib/api";
+import { MENU_ITEMS } from "../pages/home";
 import { clearBusiness, getBusiness, isPathHidden, isPathReady, isSettingReady, BUSINESS_NAME, menuLabel } from "../lib/business";
 import { brandHex } from "../lib/theme";
 import ErrorBoundary from "./ui/ErrorBoundary";
@@ -406,8 +407,15 @@ function TabView({ routes, tab, setDirty, closeTab }) {
   );
 }
 
-function TabBar({ tabs, activeKey, dirty, onActivate, onClose, onCloseMany, onReorder, onNew, canGoBack, backTitle, onBack, onHome, trailing }) {
+function TabBar({ tabs, activeKey, dirty, onActivate, onClose, onCloseMany, onReorder, onNew, canGoBack, backTitle, onBack, onHome, onGo, trailing }) {
   const stripRef = useRef(null);
+  const [menuOpen, setMenuOpen] = useState(false); // daftar menu muncul saat tombol Menu di-hover
+  const menuTimer = useRef(null);
+  const activePage = tabs.find((t) => t.key === activeKey)?.pageKey;
+  const onMenuPage = activePage === "menu" || activePage === "tab-baru"; // sedang di halaman Menu: daftar tidak perlu
+  const openMenu = () => { if (onMenuPage) return; clearTimeout(menuTimer.current); setMenuOpen(true); };
+  const closeMenuSoon = () => { clearTimeout(menuTimer.current); menuTimer.current = setTimeout(() => setMenuOpen(false), 160); };
+  useEffect(() => () => clearTimeout(menuTimer.current), []);
   const [ctx, setCtx] = useState(null); // {x, y, key}
   const [list, setList] = useState(null); // {x, y}
   const [drag, setDrag] = useState(null); // {from, over}: seret tab untuk memindahkan urutan
@@ -437,15 +445,53 @@ function TabBar({ tabs, activeKey, dirty, onActivate, onClose, onCloseMany, onRe
 
   return (
     <div className="sticky top-0 z-30 flex items-end gap-1 bg-gradient-to-r from-brand-700 via-brand-600 to-brand-700 px-3 pt-2 print:hidden" role="tablist" aria-label="Halaman terbuka">
-      <button
-        type="button"
-        onClick={onHome}
-        title="Menu"
-        className="mb-1 flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-white/10 px-3 text-xs font-semibold text-white transition hover:bg-white/20"
+      <div
+        className="relative mb-1 shrink-0"
+        onMouseEnter={openMenu}
+        onMouseLeave={closeMenuSoon}
+        onFocus={openMenu}
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setMenuOpen(false); }}
+        onKeyDown={(e) => { if (e.key === "Escape") setMenuOpen(false); }}
       >
-        <HiOutlineHome className="h-4 w-4" />
-        <span className="hidden sm:inline">Menu</span>
-      </button>
+        <button
+          type="button"
+          onClick={() => { setMenuOpen(false); onHome(); }}
+          aria-haspopup={onMenuPage ? undefined : "menu"}
+          aria-expanded={onMenuPage ? undefined : menuOpen}
+          className="flex h-8 items-center gap-1.5 rounded-lg bg-white/10 px-3 text-xs font-semibold text-white transition hover:bg-white/20"
+        >
+          <HiOutlineHome className="h-4 w-4" />
+          <span className="hidden sm:inline">Menu</span>
+          {!onMenuPage && <HiOutlineChevronDown className={cn("h-3 w-3 text-white/60 transition", menuOpen && "rotate-180")} />}
+        </button>
+        {menuOpen && !onMenuPage && (
+          <div className="absolute left-0 top-full z-50 pt-1.5">
+            <div role="menu" aria-label="Daftar menu" className="max-h-[70vh] w-72 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl">
+              {MENU_ITEMS.filter((m) => !isPathHidden(m.path)).map((base) => {
+                const item = { ...base, ...menuLabel(base.path) };
+                const Icon = item.icon;
+                const soon = item.status === "soon" || !isPathReady(item.path);
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    role="menuitem"
+                    disabled={soon}
+                    onClick={() => { setMenuOpen(false); onGo(item.path); }}
+                    className={cn("flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition", soon ? "cursor-not-allowed opacity-50" : "hover:bg-slate-100")}
+                  >
+                    <span className={cn("flex h-8 w-8 shrink-0 items-center justify-center rounded-lg", item.iconWrap)}><Icon className="h-4 w-4" /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs font-bold text-slate-800">{item.label}</span>
+                      <span className="block truncate text-[10px] text-slate-400">{soon ? "Segera hadir" : item.hint}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
       <button
         type="button"
         onClick={onBack}
@@ -906,7 +952,7 @@ export default function FinanceLayout({ routes }) {
     <div className="flex min-h-screen bg-slate-50 text-slate-800 antialiased font-sans">
       {/* ── Main Content Area ────────────────────────────────────────────── */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <TabBar tabs={viewTabs} activeKey={activeId} dirty={dirty} onActivate={activate} onClose={closeOne} onCloseMany={closeKeys} onReorder={reorder} onNew={newTab} canGoBack={canGoBack} backTitle={backTitle} onBack={goBack} onHome={() => navigate(BERANDA_PATH)} trailing={<UserMenu />} />
+        <TabBar tabs={viewTabs} activeKey={activeId} dirty={dirty} onActivate={activate} onClose={closeOne} onCloseMany={closeKeys} onReorder={reorder} onNew={newTab} canGoBack={canGoBack} backTitle={backTitle} onBack={goBack} onHome={() => navigate(BERANDA_PATH)} onGo={(p) => navigate(p)} trailing={<UserMenu />} />
 
         {/* Halaman tiap tab: yang tidak aktif disembunyikan, bukan dibuang */}
         <main className="flex-1">

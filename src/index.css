@@ -79,3 +79,14 @@ textarea:not(.auth-scope *):focus {
   border-color: rgb(var(--gold-400)) !important;
   --tw-ring-color: rgb(var(--gold-400) / 0.3) !important;
 }
+
+/* Panah dropdown: jarak dari tepi kanan yang sama di semua pilihan (bawaan browser terlalu mepet) */
+select:not(.auth-scope *):not([multiple]):not([size]) {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  background-size: 1rem 1rem;
+  padding-right: 2.25rem;
+}
