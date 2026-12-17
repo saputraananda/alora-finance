@@ -6,7 +6,7 @@ import PDFDocument from "pdfkit";
 import { pool as alfiPool, myWaschenPool, mainPool } from "../../db/pool.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { loadMe } from "../../utils/pengajuanAccess.js";
-import { employeeNames, assetUrl, posNotaUrl } from "./nota.controller.js";
+import { employeeNames, assetUrl, posNotaUrl, superappRefundUrl } from "./nota.controller.js";
 import { addDepositBalance, walletFromMethod, httpError } from "../../utils/posWallet.js";
 import { postRefundJournal, suggestRefundJournal, refundJournalOf } from "../../utils/refundJournal.js";
 
@@ -119,6 +119,13 @@ export async function listRefunds(req, res) {
     const [nPending, nApproved, nRejected] = await Promise.all([countOf(COND.pending), countOf(COND.approved), countOf(COND.rejected)]);
     const [[all]] = await myWaschenPool.query(`SELECT COUNT(*) AS n ${FROMQ} WHERE ${baseWhere}`, p);
     const counts = { all: Number(all.n), approved: nApproved, rejected: nRejected, pending: nPending };
+    // Nominal untuk card ringkasan (mengikuti filter periode/cabang/pencarian, tidak terpengaruh tab status)
+    const sumOf = async (cond) => {
+      const [[x]] = await myWaschenPool.query(`SELECT COALESCE(SUM(r.amount), 0) AS total ${FROMQ} WHERE ${baseWhere}${cond ? ` AND ${cond[0]}` : ""}`, cond ? [...p, cond[1]] : p);
+      return toFixed2(x.total);
+    };
+    const [tAll, tApproved, tPending] = await Promise.all([sumOf(null), sumOf(COND.approved), sumOf(COND.pending)]);
+    const totals = { all: tAll, approved: tApproved, pending: tPending };
 
     const rstatus = String(req.query.rstatus || "").toLowerCase();
     const w2 = [baseWhere];
@@ -150,6 +157,7 @@ export async function listRefunds(req, res) {
         };
       }),
       counts,
+      totals,
       summary: { count: Number(sum.n), total: toFixed2(sum.total) },
       pagination: { page, limit, total: Number(sum.n), totalPages: Math.max(1, Math.ceil(Number(sum.n) / limit)) },
     });
@@ -459,38 +467,39 @@ export function buildPdf(res, { d, review }) {
     doc.fillColor("#000000").font("Times-Bold").fontSize(16).text("Waschen Alora Indonesia", 62, 40, { width: contentW, align: "center" });
     top = 70;
   }
-  top += 28;
+  top += 34;
 
   doc.fillColor("#000000");
   doc.y = top;
-  doc.font("Times-Bold").fontSize(12).text(review.letter_no, 62, top, { width: contentW, align: "center" });
-  doc.moveDown(1.2);
-  doc.font("Times-Roman").fontSize(11.5);
+  doc.font("Times-Bold").fontSize(12.5).text(review.letter_no, 62, top, { width: contentW, align: "center" });
+  doc.moveDown(1.6);
+  doc.font("Times-Roman").fontSize(12);
+  doc.options.lineGap = 2;
   const ld = String(review.letter_date).slice(0, 10);
   doc.text(`Bogor, ${longDatePad(ld)}`, 62, doc.y, { width: contentW });
-  doc.moveDown(1.2);
+  doc.moveDown(1.6);
   doc.text("Perihal: Permintaan Pengajuan Refund Dana");
-  doc.moveDown(0.8);
+  doc.moveDown(1.1);
   doc.text("Saya yang bertandatangan di bawah ini:");
-  doc.moveDown(0.6);
+  doc.moveDown(0.8);
   const row = (k, v) => { const y = doc.y; doc.text(k, 62, y, { width: 70 }); doc.text(`: ${v}`, 132, y, { width: contentW - 70 }); };
   row("Nama", review.reviewed_by_name || "-");
   row("Jabatan", String(review.reviewed_by_position || "-").replace(/accountiing/gi, "Accounting"));
-  doc.moveDown(0.8);
+  doc.moveDown(1.1);
   doc.text("Refund Kronologi:", 62, doc.y);
+  doc.moveDown(0.6);
+  String(review.kronologi || "").split(/\n+/).forEach((para) => { doc.text(para, 62, doc.y, { width: contentW, align: "justify" }); doc.moveDown(0.7); });
   doc.moveDown(0.4);
-  String(review.kronologi || "").split(/\n+/).forEach((para) => { doc.text(para, 62, doc.y, { width: contentW, align: "justify" }); doc.moveDown(0.5); });
-  doc.moveDown(0.3);
   doc.text(refundParagraph(r), 62, doc.y, { width: contentW, align: "justify" });
-  doc.moveDown(0.8);
+  doc.moveDown(1.2);
   doc.font("Times-Bold");
   const kv = (k, v) => { const y = doc.y; doc.text(k, 62, y, { width: 100 }); doc.text(`: ${v}`, 162, y, { width: contentW - 100 }); };
   kv("Nama Pemilik", review.recipient_name);
   kv("No Rekening", [review.recipient_bank, review.recipient_account].filter(Boolean).join(" "));
   kv("Nominal Refund", `Rp. ${idr(r.amount)},-`);
-  doc.font("Times-Roman").moveDown(0.8);
-  doc.text("Demikian saya sampaikan sebenar benarnya.", 62, doc.y);
-  doc.moveDown(0.8);
+  doc.font("Times-Roman").moveDown(1.2);
+  doc.text("Demikian saya sampaikan sebenar-benarnya.", 62, doc.y);
+  doc.moveDown(1.1);
 
   const link = (label, url) => {
     const y = doc.y;
@@ -499,11 +508,14 @@ export function buildPdf(res, { d, review }) {
     doc.fillColor("#1155cc").text("Lampiran", { link: url, underline: true });
     doc.fillColor("#000000");
   };
-  link("Lampiran nota dan bukti payment", posNotaUrl(r.order_no));
+  link("Lampiran nota dan bukti payment", superappRefundUrl(r.order_no) || posNotaUrl(r.order_no)); // utamakan pengajuan refund di SuperApp; bila SUPERAPP_APP_URL kosong, pakai riwayat nota POS
 
-  doc.moveDown(2.5);
-  doc.text("Dibuat Oleh,", 62, doc.y, { width: contentW, align: "left" });
-  doc.text(review.reviewed_by_name || "-", 62, doc.y, { width: contentW, align: "left" });
+  // Penutup: "Dibuat Oleh" + nama, jarak rapat (tanpa tanda tangan basah, tanpa kolom Mengetahui)
+  doc.moveDown(3.2);
+  if (doc.y > doc.page.height - 130) doc.addPage();
+  const sy = doc.y;
+  doc.text("Dibuat Oleh,", 62, sy, { width: contentW, align: "left" });
+  doc.text(review.reviewed_by_name || "-", 62, sy + 20, { width: contentW, align: "left" });
   doc.end();
 }
 
@@ -522,7 +534,7 @@ export async function getSuratPdf(req, res) {
   }
 }
 
-// ── Bukti refund (foto) ─────────────────────────────────────────────────────
+// ── Bukti refund (foto atau PDF) ─────────────────────────────────────────────────────
 const upload = multer({
   storage: multer.diskStorage({
     destination: (_req, _file, cb) => cb(null, UPLOAD_DIR),
@@ -533,8 +545,8 @@ const upload = multer({
   }),
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: (_req, file, cb) => {
-    const ok = /\.(jpe?g|png|webp)$/i.test(file.originalname);
-    cb(ok ? null : new Error("Bukti harus berupa gambar JPG, PNG, atau WEBP (maks. 5 MB)."), ok);
+    const ok = /\.(jpe?g|png|webp|pdf)$/i.test(file.originalname);
+    cb(ok ? null : new Error("Bukti harus berupa PDF atau gambar JPG, PNG, WEBP (maks. 5 MB)."), ok);
   },
 });
 export const buktiMiddleware = (req, res, next) =>

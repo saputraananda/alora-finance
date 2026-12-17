@@ -29,6 +29,13 @@ const PILLS = [["pending", "Pending"], ["approved", "Disetujui"], ["rejected", "
 
 const Badge = ({ state }) => <span className={cn("inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-[10px] font-bold", STATE_META[state]?.cls)}>{STATE_META[state]?.label || state}</span>;
 const Label = ({ children }) => <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{children}</p>;
+const SumCard = ({ label, value, count, tone }) => (
+  <div className="rounded-2xl border border-slate-200/80 bg-white px-4 py-3">
+    <Label>{label}</Label>
+    <p className={cn("mt-0.5 text-lg font-extrabold tracking-tight", tone || "text-slate-800")}>Rp {rp(value)}</p>
+    <p className="text-[11px] text-slate-400">{rp(count)} nota</p>
+  </div>
+);
 const Card = ({ children }) => <div className="min-w-0 rounded-2xl border border-slate-200 bg-white p-3.5">{children}</div>;
 const inputCls = "mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 
@@ -74,9 +81,19 @@ function Summary({ d }) {
   );
 }
 
+function PdfLink({ href, caption, name }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 hover:bg-slate-100">
+      <span className="rounded-md bg-rose-50 px-2 py-1 text-[10px] font-extrabold text-rose-600">PDF</span>
+      <span className="min-w-0"><span className="block truncate text-xs font-bold text-slate-700">{name || "Buka bukti refund (PDF)"}</span>{caption && <span className="block text-[11px] text-slate-400">{caption}</span>}</span>
+    </a>
+  );
+}
+
 function Proof({ src, caption }) {
   const [bad, setBad] = useState(false);
-  if (!src || bad) return <p className="text-slate-400">Tidak ada foto bukti.</p>;
+  if (!src || bad) return <p className="text-slate-400">Tidak ada file bukti.</p>;
+  if (/\.pdf($|\?)/i.test(src)) return <PdfLink href={src} caption={caption} />;
   return (
     <figure>
       <a href={src} target="_blank" rel="noreferrer"><img src={src} alt={caption} onError={() => setBad(true)} className="max-h-56 rounded-xl border border-slate-200 object-cover" /></a>
@@ -108,7 +125,7 @@ function JournalInfo({ d, onDone }) {
         setAmount(num(r.amount));
       }
     }).catch((e) => setErr(e.message));
-    api("/finance-ho/accounts/select?headers=1").then((r) => setAccounts(r.data || [])).catch(() => {});
+    api("/finance-ho/accounts/select?headers=1").then((r) => setAccounts(r.data || [])).catch(() => { });
   }, [open, d.id]);
 
   if (d.state !== "DONE") return null;
@@ -356,8 +373,8 @@ function BuktiModal({ id, onClose, onChanged }) {
   return (
     <Shell d={d} title="Bukti refund" onClose={onClose} footer={d && (
       <>
-        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" onChange={pick} className="hidden" />
-        <button type="button" onClick={() => input.current?.click()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"><HiOutlinePhoto className="h-4 w-4" /> {current || file ? "Pilih foto lain" : "Pilih foto"}</button>
+        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={pick} className="hidden" />
+        <button type="button" onClick={() => input.current?.click()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"><HiOutlineDocumentText className="h-4 w-4" /> {current || file ? "Pilih file lain" : "Pilih file"}</button>
         <button type="button" disabled={!file || busy} onClick={upload} className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">{busy ? "Mengunggah..." : "Upload"}</button>
       </>
     )}>
@@ -367,11 +384,11 @@ function BuktiModal({ id, onClose, onChanged }) {
         <>
           <Summary d={d} />
           <div>
-            <Label>{preview ? "Foto yang akan diunggah" : "Bukti refund"}</Label>
+            <Label>{preview ? "File yang akan diunggah" : "Bukti refund"}</Label>
             <div className="mt-1.5">
-              {preview ? <img src={preview} alt="Pratinjau bukti" className="max-h-72 rounded-xl border border-slate-200 object-contain" />
+              {preview ? (file?.type === "application/pdf" || /\.pdf$/i.test(file?.name || "") ? <PdfLink href={preview} name={file.name} /> : <img src={preview} alt="Pratinjau bukti" className="max-h-72 rounded-xl border border-slate-200 object-contain" />)
                 : current ? <Proof src={current} caption={`Diunggah ${when(d.review.proof_uploaded_at)}`} />
-                : <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-slate-400">Belum ada bukti refund. Unggah foto bukti transfer ke pelanggan (JPG, PNG, atau WEBP, maks. 5 MB).</p>}
+                  : <p className="rounded-xl border border-dashed border-slate-300 p-6 text-center text-slate-400">Belum ada bukti refund. Unggah bukti transfer ke pelanggan (PDF, JPG, PNG, atau WEBP, maks. 5 MB).</p>}
             </div>
           </div>
           <JournalInfo d={d} onDone={reload} />
@@ -427,6 +444,14 @@ export default function RefundPendapatan({ filter, q, tick }) {
       {modal?.mode === "review" && <ReviewModal id={modal.id} onClose={() => setModal(null)} onChanged={(m, what) => { changed(m); if (what === "approve") setRstatus("approved"); }} />}
       {modal?.mode === "surat" && <SuratModal id={modal.id} onClose={() => setModal(null)} onChanged={() => load()} />}
       {modal?.mode === "bukti" && <BuktiModal id={modal.id} onClose={() => setModal(null)} onChanged={(m) => { setNotice(m); load(); }} />}
+
+      {data && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <SumCard label="Total Nota Refund" value={data.totals?.all} count={data.counts?.all} />
+          <SumCard label="Total Refund Selesai" value={data.totals?.approved} count={data.counts?.approved} tone="text-emerald-700" />
+          <SumCard label="Total Pending Refund" value={data.totals?.pending} count={data.counts?.pending} tone="text-amber-700" />
+        </div>
+      )}
 
       <div className="flex flex-wrap items-center gap-1.5">
         {PILLS.map(([k, label]) => (
