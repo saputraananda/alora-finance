@@ -16,7 +16,8 @@ import { approveFinance, rejectFinance } from '../../controllers/purchasing/peng
 import { payRequest, getPayAccounts, rejectPayment, journalRequest, addAttachments, getAttachmentFile } from '../../controllers/purchasing/pengajuanPayment.controller.js';
 import { getInstallments, addInstallment, journalInstallment } from '../../controllers/purchasing/pengajuanInstallment.controller.js';
 import { createRequest, getFormOptions } from '../../controllers/purchasing/pengajuanCreate.controller.js';
-import { listVendors, lookupPr, listVouchers, listVoucherLines, getVoucher, createVoucher, listReturns, createReturn } from '../../controllers/purchasing/pengajuanVoucher.controller.js';
+import { listVendors, lookupPr, listVouchers, listVoucherLines, getVoucher, createVoucher, nextVoucherNo, listInventoryItems, listGudang } from '../../controllers/purchasing/pengajuanVoucher.controller.js';
+import { lookupVouchers, lookupItems, listReturns, getReturn, createReturn, markSuccess, recordRefund, returnProofMiddleware } from '../../controllers/purchasing/purchaseReturn.controller.js';
 import { purchaseProofUpload, purchaseAttachmentUpload } from '../../utils/purchaseUpload.js';
 
 const router = express.Router();
@@ -58,9 +59,17 @@ router.get('/purchasing/vendors', listVendors);
 router.get('/purchasing/pr-lookup', lookupPr);
 router.get('/purchasing/vouchers', listVouchers);
 router.get('/purchasing/voucher-lines', listVoucherLines);
+router.get('/purchasing/vouchers/next-no', nextVoucherNo);
+router.get('/purchasing/inventory-items', listInventoryItems);
+router.get('/purchasing/gudang', listGudang);
 router.get('/purchasing/vouchers/:id', getVoucher);
 router.post('/purchasing/vouchers', createVoucher);
+router.get('/purchasing/returns/vouchers', lookupVouchers);
+router.get('/purchasing/returns/items', lookupItems);
 router.get('/purchasing/returns', listReturns);
-router.post('/purchasing/returns', createReturn);
+router.get('/purchasing/returns/:id', getReturn);
+router.post('/purchasing/returns', returnProofMiddleware, createReturn);
+router.post('/purchasing/returns/:id/success', markSuccess);
+router.post('/purchasing/returns/:id/refund', recordRefund);
 
 export default router;

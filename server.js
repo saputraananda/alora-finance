@@ -13,6 +13,7 @@ import financeGeneralLedgerRoutes from './api/routes/ledger/ledger.routes.js';
 import financePosRoutes from './api/routes/pos/pos.routes.js';
 import { getBuktiFile } from './api/controllers/pos/refund.controller.js';
 import { getSetoranBuktiFile } from './api/controllers/pos/setoran.controller.js';
+import { getReturnProofFile } from './api/controllers/purchasing/purchaseReturn.controller.js';
 import financeRekonRoutes from './api/routes/rekon/rekon.routes.js';
 import financeSettingsRoutes from './api/routes/settings/settings.routes.js';
 import financeReportsRoutes from './api/routes/reports/reports.routes.js';
@@ -50,6 +51,7 @@ app.use('/api', businessContext);
 // Foto bukti refund dipakai <img> (tanpa token, nama file acak). Harus di atas router finance-ho yang memeriksa token.
 app.get('/api/finance-ho/pos/refunds/bukti/:file', getBuktiFile);
 app.get('/api/finance-ho/pos/setoran/bukti/:file', getSetoranBuktiFile);
+app.get('/api/finance-ho/purchasing/returns/bukti/:file', getReturnProofFile);
 
 // API Routes
 app.use('/api/auth', authRoutes);
