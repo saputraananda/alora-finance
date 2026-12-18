@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { HiOutlineCheckCircle, HiOutlineClock, HiOutlineCreditCard, HiOutlineDocumentText } from "react-icons/hi2";
 import { api } from "../../lib/api";
 import PageHeader, { FilterButton, RefreshButton, SearchBox } from "../../components/ui/PageHeader";
+import TabWidthSearch from "../../components/ui/TabWidthSearch";
 import FinanceOnly from "./components/FinanceOnly";
 import RequestDetailModal from "./components/RequestDetailModal";
 import PelunasanModal from "./components/PelunasanModal";
@@ -40,8 +41,8 @@ export default function Pembayaran() {
 
   useEffect(() => {
     document.title = "Pembayaran Vendor | Alora Finance";
-    api("/finance-ho/purchasing/departments").then((r) => setDepartments(r.data)).catch(() => {});
-    api("/finance-ho/purchasing/companies").then((r) => setCompanies(r.data)).catch(() => {});
+    api("/finance-ho/purchasing/departments").then((r) => setDepartments(r.data)).catch(() => { });
+    api("/finance-ho/purchasing/companies").then((r) => setCompanies(r.data)).catch(() => { });
   }, []);
   useEffect(() => {
     const t = setTimeout(() => setSearch(searchInput.trim()), 400);
@@ -99,7 +100,15 @@ export default function Pembayaran() {
           <FilterButton count={vendorActiveCount(filter)} onClick={() => setFilterOpen(true)} />
           <RefreshButton onClick={load} spinning={loading} />
         </PageHeader>
-
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <TabWidthSearch value={searchInput} onChange={setSearchInput} placeholder="Cari kode PR, barang, atau pengaju..." />
+          <div className="flex gap-1.5">
+            {[["unpaid", `Belum Lunas (${s?.count_unpaid ?? 0})`], ["paid", `Lunas (${s?.count_paid ?? 0})`], ["all", `Semua (${s?.count_all ?? 0})`]].map(([k, l]) => (
+              <button key={k} type="button" onClick={() => setTab(k)}
+                className={cn("rounded-xl px-3.5 py-1.5 text-xs font-bold transition", tab === k ? "bg-brand-600 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-600 hover:border-brand-400")}>{l}</button>
+            ))}
+          </div>
+        </div>
         {s && (
           <div className="grid gap-3 sm:grid-cols-3">
             <Sum label="Total target" value={s.target} tone="text-slate-800" icon={HiOutlineDocumentText} iconCls="bg-slate-100 text-slate-600" />
@@ -108,15 +117,7 @@ export default function Pembayaran() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari kode PR, barang, atau pengaju..." />
-          <div className="flex gap-1.5">
-            {[["unpaid", `Belum Lunas (${s?.count_unpaid ?? 0})`], ["paid", `Lunas (${s?.count_paid ?? 0})`], ["all", `Semua (${s?.count_all ?? 0})`]].map(([k, l]) => (
-              <button key={k} type="button" onClick={() => setTab(k)}
-                className={cn("rounded-xl px-3.5 py-1.5 text-xs font-bold transition", tab === k ? "bg-brand-600 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-600 hover:border-brand-400")}>{l}</button>
-            ))}
-          </div>
-        </div>
+
 
         {notice && (
           <p className="flex items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-semibold text-brand-700">{notice}

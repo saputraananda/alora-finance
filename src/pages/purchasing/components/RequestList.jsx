@@ -4,6 +4,7 @@ import { api } from "../../../lib/api";
 import { STATUS_META, TYPE_LABEL, cn, dmy, getStatusDisplay, rp, thCls } from "../utils/format";
 import DateFilter, { useDateFilter } from "../../../components/DateFilter";
 import PageHeader, { FieldSelect, MoreFilters, RefreshButton, SearchBox } from "../../../components/ui/PageHeader";
+import TabWidthSearch from "../../../components/ui/TabWidthSearch";
 import RequestDetailModal from "./RequestDetailModal";
 
 const REFRESH_MS = 10000; // muat ulang diam-diam (SuperApp: 5 detik)
@@ -187,7 +188,7 @@ export default function RequestList({ tab, emptyText = "Belum ada pengajuan", he
 
       {isFaktur && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-         <SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari nama barang, kode, atau nama pengaju..." />
+         <TabWidthSearch value={searchInput} onChange={setSearchInput} placeholder="Cari nama barang, kode, atau nama pengaju..." />
          <div className="flex gap-1.5">
           {[["", "Semua"], ["disetujui", "Disetujui"], ["ditolak", "Ditolak"]].map(([k, l]) => (
             <button key={k} type="button" onClick={() => { setDecision(k); setStatus(""); setPage(1); }}
