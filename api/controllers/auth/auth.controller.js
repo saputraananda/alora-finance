@@ -2,6 +2,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { mainPool } from '../../db/pool.js';
 import { JWT_SECRET } from '../../middleware/auth.js';
+import { canAccessAlfi, DENIED_MESSAGE } from '../../config/access.js';
 
 /**
  * Login SSO: satu akun SuperApp (tabel users + mst_employee) dipakai untuk semua aplikasi.
@@ -33,6 +34,10 @@ export const login = async (req, res) => {
     const ok = user?.password_hash ? await bcrypt.compare(password, user.password_hash) : false;
     if (!ok) {
       return res.status(401).json({ success: false, message: 'Username atau password salah' });
+    }
+
+    if (!canAccessAlfi(user.role, user.username)) {
+      return res.status(403).json({ success: false, message: DENIED_MESSAGE });
     }
 
     const payload = {
