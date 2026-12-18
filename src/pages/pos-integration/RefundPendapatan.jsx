@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { HiOutlineArrowUpTray, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineClipboardDocument, HiOutlineDocumentArrowDown, HiOutlineDocumentText, HiOutlinePhoto, HiOutlineXMark } from "react-icons/hi2";
 import { api, apiFileUrl, authHeaders } from "../../lib/api";
 import { filterQuery } from "./FocFilter";
+import PageSizeSelect from "../../components/ui/PageSizeSelect";
 import AccountSelect from "../purchasing/components/AccountSelect";
 
 // Frontliner Kasir › Refund Pendapatan.
@@ -412,6 +413,7 @@ function IconAction({ done, icon: Icon, label, onClick }) {
 export default function RefundPendapatan({ filter, q, tick }) {
   const [rstatus, setRstatus] = useState("pending");
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(25);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -419,20 +421,20 @@ export default function RefundPendapatan({ filter, q, tick }) {
   const [modal, setModal] = useState(null); // { id, mode: review | surat | bukti }
   const seq = useRef(0);
 
-  useEffect(() => { setPage(1); }, [q, rstatus]);
+  useEffect(() => { setPage(1); }, [q, rstatus, limit]);
 
   const load = useCallback(async () => {
     const my = ++seq.current;
     setLoading(true);
     try {
-      const r = await api(`/finance-ho/pos/refunds?${filterQuery(filter, { search: q, page, rstatus })}`);
+      const r = await api(`/finance-ho/pos/refunds?${filterQuery(filter, { search: q, page, rstatus, limit })}`);
       if (my === seq.current) { setData(r); setError(""); }
     } catch (e) {
       if (my === seq.current) setError(e.message);
     } finally {
       if (my === seq.current) setLoading(false);
     }
-  }, [filter, q, page, rstatus]);
+  }, [filter, q, page, rstatus, limit]);
   useEffect(() => { load(); }, [load, tick]);
 
   const rows = data?.rows || [];
@@ -510,7 +512,7 @@ export default function RefundPendapatan({ filter, q, tick }) {
         </div>
         {p && (
           <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-xs text-slate-500">
-            <span>{rp(p.total)} data</span>
+            <div className="flex flex-wrap items-center gap-4"><span>{rp(p.total)} data</span><PageSizeSelect value={limit} onChange={setLimit} /></div>
             <div className="flex items-center gap-1.5">
               <button type="button" disabled={p.page <= 1} onClick={() => setPage(p.page - 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white disabled:opacity-40"><HiOutlineChevronLeft className="h-4 w-4" /></button>
               <span className="px-1 font-bold text-slate-700">{p.page} / {p.totalPages}</span>

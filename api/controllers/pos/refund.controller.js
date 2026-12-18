@@ -94,7 +94,7 @@ const reviewState = (rv, posStatus, type) => {
 export async function listRefunds(req, res) {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = 25;
+    const limit = [10, 25, 100].includes(Number(req.query.limit)) ? Number(req.query.limit) : 25;
     const where = ["1=1"];
     const p = [];
     if (isDate(req.query.from)) { where.push("r.requested_at >= ?"); p.push(req.query.from); }

@@ -40,6 +40,9 @@ function buildWhere(q, { voids = false } = {}) {
   const col = q.basis === "paid" ? "t.paid_at" : "t.order_date";
   if (isDate(q.from)) { where.push(`${col} >= ?`); p.push(q.from); }
   if (isDate(q.to)) { where.push(`${col} < DATE_ADD(?, INTERVAL 1 DAY)`); p.push(q.to); }
+  // Piutang: hanya nota yang masih ada sisa tagihan (sama dengan Aging piutang di Laporan)
+  if (q.outstanding === "1") where.push("(t.payment_status <> 'Lunas' AND t.grand_total > t.paid_amount)");
+  if (q.pickup === "taken") where.push("t.picked_up_at IS NOT NULL"); // sudah diambil / diantar
   const outlets = nums(q.outlets);
   if (outlets.length) { where.push("t.outlet_id IN (?)"); p.push(outlets); }
   const cashiers = nums(q.cashiers);
@@ -79,6 +82,7 @@ async function outletMap() {
   return new Map(rows.map((o) => [Number(o.id), { name: o.name, code: o.outlet_code }]));
 }
 
+const wibToday = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
 const FROM = "FROM tr_transaction t LEFT JOIN mst_customer c ON c.id = t.customer_id";
 
 // ── GET /pos/foc/meta?from=&to= : pilihan filter (cabang, pembuat nota) ─────
@@ -111,11 +115,11 @@ export async function getTransactions(req, res) {
     );
     const [rows] = await myWaschenPool.query(
       `SELECT t.id, t.order_no, t.order_date, t.outlet_id, t.cashier_employee_id, t.order_category, t.work_status, t.picked_up_at,
-              t.grand_total, t.paid_amount, t.payment_status, t.payment_method,
+              t.grand_total, t.paid_amount, t.payment_status, t.payment_method, DATEDIFF(?, DATE(t.order_date)) AS age,
               c.name AS customer_name, c.phone AS customer_phone,
               (SELECT GROUP_CONCAT(DISTINCT l.payment_method SEPARATOR ', ') FROM tr_payment_log l WHERE l.transaction_id = t.id AND l.log_type IN ('DP','Lunas','Pelunasan')) AS methods
        ${FROM} WHERE ${w.sql} ORDER BY ${ORDER[req.query.sort] || ORDER.terbaru} LIMIT ? OFFSET ?`,
-      [...w.params, limit, (page - 1) * limit]
+      [wibToday(), ...w.params, limit, (page - 1) * limit]
     );
     const om = await outletMap();
     const names = await employeeNames(rows.map((r) => r.cashier_employee_id));
@@ -135,6 +139,7 @@ export async function getTransactions(req, res) {
         grand_total: toFixed2(r.grand_total),
         paid_amount: toFixed2(r.paid_amount),
         payment_status: r.payment_status,
+        age: Math.max(0, Number(r.age) || 0),
         methods: r.methods || r.payment_method || null,
       })),
       summary: { count: Number(sum.n), total: toFixed2(sum.total), paid: toFixed2(sum.paid) },
@@ -150,7 +155,7 @@ export async function getTransactions(req, res) {
 export async function getVoids(req, res) {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = 25;
+    const limit = [10, 25, 100].includes(Number(req.query.limit)) ? Number(req.query.limit) : 25;
     const base = buildWhere(req.query, { voids: true });
     // Jumlah per status persetujuan dihitung sebelum filter status, supaya angka di tombol tidak ikut tersaring
     const approvedSql = "COALESCE(t.delete_approval_status, 0) = 1";
@@ -206,12 +211,74 @@ export async function getVoids(req, res) {
   }
 }
 
+// ── GET /pos/piutang/aging — umur piutang per pelanggan (nota POS belum lunas, BACA SAJA) ──
+// Umur = hari sejak tanggal nota (belum ada kebijakan jatuh tempo). Kelompok umur sama untuk semua cabang.
+const AGE_BUCKETS = [[0, 3], [4, 7], [8, 14], [15, 30], [31, 60], [61, 90], [91, Infinity]];
+export async function getPiutangAging(req, res) {
+  try {
+    const w = buildWhere({ ...req.query, outstanding: "1" });
+    const today = wibToday();
+    const [rows] = await myWaschenPool.query(
+      `SELECT t.id, t.order_no, t.order_date, t.outlet_id, t.customer_id, t.grand_total, t.paid_amount, t.payment_status, t.picked_up_at, DATEDIFF(?, DATE(t.order_date)) AS age,
+              c.name AS customer_name, c.phone AS customer_phone
+       ${FROM} WHERE ${w.sql}`,
+      [today, ...w.params]
+    );
+    const om = await outletMap();
+    // Piutang per outlet: semua outlet tetap tampil walau satu outlet sedang dipilih di filter (filter lain tetap berlaku)
+    const wo = buildWhere({ ...req.query, outstanding: "1", outlets: "" });
+    const [outRows] = await myWaschenPool.query(
+      `SELECT t.outlet_id, COUNT(*) AS n, COALESCE(SUM(t.grand_total - t.paid_amount), 0) AS sisa,
+              COALESCE(SUM(IF(DATEDIFF(?, DATE(t.order_date)) > 30, t.grand_total - t.paid_amount, 0)), 0) AS over30,
+              COALESCE(SUM(IF(t.picked_up_at IS NOT NULL, t.grand_total - t.paid_amount, 0)), 0) AS taken
+       ${FROM} WHERE ${wo.sql} GROUP BY t.outlet_id ORDER BY sisa DESC`,
+      [today, ...wo.params]
+    );
+    const by_outlet = outRows.map((o) => ({ outlet_id: String(o.outlet_id), outlet_name: om.get(Number(o.outlet_id))?.name || `Outlet #${o.outlet_id}`, count: Number(o.n), sisa: toFixed2(o.sisa), over30: toFixed2(o.over30), taken: toFixed2(o.taken) }));
+    const bucketsTotal = AGE_BUCKETS.map(() => 0);
+    const by = new Map();
+    let piutang = 0, oldest = 0, over30 = 0;
+    const kind = { outstanding: { count: 0, sisa: 0 }, dp: { count: 0, sisa: 0 }, taken: { count: 0, sisa: 0 } }; // rincian untuk card
+    rows.forEach((r) => {
+      const sisa = Math.max(0, Number(r.grand_total) - Number(r.paid_amount));
+      const age = Math.max(0, Number(r.age) || 0);
+      const bi = AGE_BUCKETS.findIndex(([a, b]) => age >= a && age <= b);
+      bucketsTotal[bi] += sisa;
+      piutang += sisa;
+      const kd = r.payment_status === "DP" ? kind.dp : kind.outstanding;
+      kd.count += 1; kd.sisa += sisa;
+      if (r.picked_up_at) { kind.taken.count += 1; kind.taken.sisa += sisa; }
+      oldest = Math.max(oldest, age);
+      if (age > 30) over30 += sisa;
+      const key = r.customer_id ? `c${r.customer_id}` : `n${r.id}`;
+      const c = by.get(key) || { key, customer: r.customer_name || "Tanpa nama", phone: r.customer_phone || null, amount: 0, count: 0, oldest: 0, buckets: AGE_BUCKETS.map(() => 0), notes: [] };
+      c.amount += sisa; c.count += 1; c.oldest = Math.max(c.oldest, age); c.buckets[bi] += sisa;
+      c.notes.push({ id: Number(r.id), order_no: r.order_no, order_date: r.order_date, outlet_name: om.get(Number(r.outlet_id))?.name || "-", grand_total: toFixed2(r.grand_total), paid_amount: toFixed2(r.paid_amount), sisa: toFixed2(sisa), age });
+      by.set(key, c);
+    });
+    const customers = [...by.values()].sort((a, b) => b.amount - a.amount).map((c) => ({
+      ...c, amount: toFixed2(c.amount), buckets: c.buckets.map(toFixed2), notes: c.notes.sort((a, b) => b.age - a.age),
+    }));
+    return res.json({
+      today,
+      summary: { count: rows.length, piutang: toFixed2(piutang), oldest, over30: toFixed2(over30), customers: customers.length },
+      kinds: Object.fromEntries(Object.entries(kind).map(([k, v]) => [k, { count: v.count, sisa: toFixed2(v.sisa) }])),
+      buckets: bucketsTotal.map(toFixed2),
+      by_outlet,
+      customers,
+    });
+  } catch (err) {
+    console.error("[getPiutangAging]", err);
+    return res.status(500).json({ message: "Gagal memuat aging piutang", error: err.message });
+  }
+}
+
 // ── GET /pos/pay-voids — Request Hapus Pelunasan (tr_payment_void_request, BACA SAJA) ─────
 // Kasir POS mengajukan pembatalan satu pembayaran pada nota; nota tidak dihapus. Tanggal = waktu pengajuan.
 export async function getPayVoids(req, res) {
   try {
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = 10;
+    const limit = [10, 25, 100].includes(Number(req.query.limit)) ? Number(req.query.limit) : 10;
     const where = ["1=1"];
     const p = [];
     if (isDate(req.query.from)) { where.push("v.requested_at >= ?"); p.push(req.query.from); }
@@ -254,6 +321,137 @@ export async function getPayVoids(req, res) {
   } catch (err) {
     console.error("[getPayVoids]", err);
     return res.status(500).json({ message: "Gagal memuat request hapus pelunasan", error: err.message });
+  }
+}
+
+// ── GET /pos/piutang/export — Excel piutang (kolom dan gaya mengikuti Dashboard Piutang SuperApp) ──
+export async function exportPiutang(req, res) {
+  try {
+    const w = buildWhere({ ...req.query, outstanding: "1", basis: "created" });
+    const today = wibToday();
+    const [rows] = await myWaschenPool.query(
+      `SELECT t.id, t.order_no, t.order_date, t.outlet_id, t.grand_total, t.paid_amount, t.payment_status, t.work_status, t.picked_up_at, t.source, DATEDIFF(?, DATE(t.order_date)) AS age,
+              c.name AS customer_name, c.phone AS customer_phone
+       ${FROM} WHERE ${w.sql} ORDER BY age DESC, t.id ASC LIMIT ${EXPORT_MAX + 1}`,
+      [today, ...w.params]
+    );
+    const truncated = rows.length > EXPORT_MAX;
+    const data = (truncated ? rows.slice(0, EXPORT_MAX) : rows).map((r) => ({ ...r, remaining: Math.max(0, Number(r.grand_total) - Number(r.paid_amount)), age: Math.max(0, Number(r.age) || 0) }));
+    const om = await outletMap();
+
+    const MAROON = "FF5F1340", CREAM = "FFF8F4F7", ZEBRA = "FFFBF7F9", LINE = "FFE7D5DE", TEXT = "FF1E293B", MUTED = "FF64748B";
+    const line = { style: "thin", color: { argb: LINE } };
+    const border = { top: line, left: line, bottom: line, right: line };
+    const solid = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
+    const dmy = (d) => (d ? `${String(d).slice(8, 10)}/${String(d).slice(5, 7)}/${String(d).slice(0, 4)}` : "-");
+
+    const names = [];
+    const outletIds = nums(req.query.outlets);
+    outletIds.forEach((id) => names.push(om.get(id)?.name || id));
+    const ps = list(req.query.paystatus).filter((x) => ["DP", "Outstanding"].includes(x));
+    const r = { from: req.query.from, to: req.query.to };
+    const filters = [
+      ["Per tanggal", dmy(today)],
+      ["Tanggal nota", isDate(r.from) && isDate(r.to) ? (r.from === r.to ? dmy(r.from) : `${dmy(r.from)} – ${dmy(r.to)}`) : "Semua periode"],
+      ["Outlet", names.length ? names.join(", ") : "Semua outlet"],
+      ["Status bayar", ps.length === 1 ? (ps[0] === "DP" ? "Sisa DP" : "Belum bayar") : "Belum bayar + DP"],
+      ["Pengambilan", req.query.pickup === "taken" ? "Sudah diambil" : "Semua"],
+      ...(String(req.query.search || "").trim() ? [["Pencarian", String(req.query.search).trim()]] : []),
+      ...(truncated ? [["Catatan", `Dibatasi ${EXPORT_MAX} baris pertama (tertua)`]] : []),
+    ];
+    const cols = [
+      { header: "No", width: 6, type: "number", value: (_, i) => i + 1 },
+      { header: "No. Nota", width: 22, value: (x) => x.order_no },
+      { header: "Tanggal Nota", width: 18, type: "datetime", value: (x) => x.order_date },
+      { header: "Umur (hari)", width: 11, type: "number", value: (x) => x.age },
+      { header: "Outlet", width: 28, value: (x) => om.get(Number(x.outlet_id))?.name || "-" },
+      { header: "Customer", width: 24, value: (x) => x.customer_name || "-" },
+      { header: "No. HP", width: 16, value: (x) => x.customer_phone || "" },
+      { header: "Status Bayar", width: 13, align: "center", value: (x) => (x.payment_status === "Outstanding" ? "Belum Bayar" : x.payment_status) },
+      { header: "Grand Total", width: 15, type: "money", key: "grand_total", value: (x) => x.grand_total },
+      { header: "Dibayar", width: 15, type: "money", key: "paid_amount", value: (x) => x.paid_amount },
+      { header: "Sisa Piutang", width: 15, type: "money", key: "remaining", value: (x) => x.remaining },
+      { header: "Progres (%)", width: 11, type: "number", value: (x) => Math.round(Number(x.work_status) || 0) },
+      { header: "Diambil", width: 10, align: "center", value: (x) => (x.picked_up_at ? "Sudah" : "Belum") },
+      { header: "Tgl Diambil", width: 18, type: "datetime", value: (x) => x.picked_up_at },
+      { header: "Sumber", width: 11, value: (x) => (String(x.source || "").toUpperCase() === "SMARTLINK" ? "Smartlink" : "POS") },
+    ];
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = "Alora Finance";
+    const headerRow = 3 + filters.length + 1;
+    const ws = wb.addWorksheet("Piutang", { views: [{ state: "frozen", ySplit: headerRow, showGridLines: false }], pageSetup: { orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
+    const last = cols.length;
+    ws.mergeCells(1, 1, 1, last);
+    const t = ws.getCell(1, 1);
+    t.value = "Piutang My Waschen";
+    t.font = { bold: true, size: 15, color: { argb: "FFFFFFFF" } };
+    t.fill = solid(MAROON);
+    t.alignment = { horizontal: "left", vertical: "middle", indent: 1 };
+    ws.getRow(1).height = 26;
+    ws.mergeCells(2, 1, 2, last);
+    const stamp = ws.getCell(2, 1);
+    stamp.value = `Diunduh ${new Intl.DateTimeFormat("id-ID", { dateStyle: "long", timeStyle: "short", timeZone: "Asia/Jakarta" }).format(new Date())} WIB · ${data.length} baris`;
+    stamp.font = { italic: true, size: 9, color: { argb: MUTED } };
+    stamp.alignment = { indent: 1 };
+    filters.forEach(([label, value], i) => {
+      const rr = 3 + i;
+      ws.mergeCells(rr, 1, rr, last);
+      const c = ws.getCell(rr, 1);
+      c.value = { richText: [{ text: `${label}: `, font: { bold: true, size: 10, color: { argb: TEXT } } }, { text: String(value ?? "—"), font: { size: 10, color: { argb: TEXT } } }] };
+      c.fill = solid(CREAM);
+      c.alignment = { indent: 1 };
+    });
+    cols.forEach((col, i) => {
+      const c = ws.getCell(headerRow, i + 1);
+      c.value = col.header;
+      c.font = { bold: true, size: 10, color: { argb: "FFFFFFFF" } };
+      c.fill = solid(MAROON);
+      c.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
+      c.border = border;
+      ws.getColumn(i + 1).width = col.width;
+    });
+    ws.getRow(headerRow).height = 22;
+    data.forEach((row, ri) => {
+      const rr = headerRow + 1 + ri;
+      cols.forEach((col, ci) => {
+        const c = ws.getCell(rr, ci + 1);
+        let v = col.value(row, ri);
+        if (col.type === "money" || col.type === "number") {
+          v = v == null || v === "" ? null : Number(v) || 0;
+          c.numFmt = col.type === "money" ? '"Rp" #,##0' : "#,##0";
+        } else if (col.type === "datetime") {
+          const m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+          v = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0))) : (v instanceof Date ? new Date(v.getTime() + 7 * 3600e3) : null);
+          c.numFmt = "dd mmm yyyy hh:mm";
+        } else if (v == null) v = "";
+        c.value = v;
+        c.font = { size: 10, color: { argb: TEXT } };
+        c.border = border;
+        c.alignment = { vertical: "middle", horizontal: col.align || (["money", "number"].includes(col.type) ? "right" : col.type === "datetime" ? "center" : "left") };
+        if (ri % 2 === 1) c.fill = solid(ZEBRA);
+      });
+    });
+    if (data.length) {
+      const rr = headerRow + 1 + data.length;
+      cols.forEach((col, ci) => {
+        const c = ws.getCell(rr, ci + 1);
+        if (ci === 0) c.value = "TOTAL";
+        else if (col.key) { c.value = data.reduce((a, x) => a + Number(x[col.key] || 0), 0); c.numFmt = '"Rp" #,##0'; c.alignment = { horizontal: "right" }; }
+        c.font = { bold: true, size: 10, color: { argb: TEXT } };
+        c.fill = solid(CREAM);
+        c.border = border;
+      });
+    }
+    ws.autoFilter = { from: { row: headerRow, column: 1 }, to: { row: headerRow, column: last } };
+
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="piutang-${today}.xlsx"`);
+    await wb.xlsx.write(res);
+    return res.end();
+  } catch (err) {
+    console.error("[exportPiutang]", err);
+    if (!res.headersSent) res.status(500).json({ message: "Gagal membuat file Excel piutang", error: err.message });
   }
 }
 

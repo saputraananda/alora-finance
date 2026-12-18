@@ -404,7 +404,7 @@ export async function getCleanoxTransactions(req, res) {
     const { from, to } = req.query;
     if (!isDate(from) || !isDate(to)) return res.status(422).json({ message: "Periode tidak valid." });
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = 25;
+    const limit = [10, 25, 100].includes(Number(req.query.limit)) ? Number(req.query.limit) : 25;
     const q = String(req.query.q || "").trim();
     const conds = ["t.service_date >= ?", "t.service_date < DATE_ADD(?, INTERVAL 1 DAY)"];
     const params = [from, to];

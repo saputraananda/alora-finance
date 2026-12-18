@@ -17,6 +17,7 @@ import {
 } from "react-icons/hi2";
 import { api, authHeaders } from "../../lib/api";
 import { rangeOf } from "./FocFilter";
+import PageSizeSelect from "../../components/ui/PageSizeSelect";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
@@ -290,6 +291,7 @@ function StatusBlock({ r, today }) {
 // Klik satu closing membuka rincian jurnal setorannya.
 export default function SetoranKasir({ filter, q, tick }) {
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [sstatus, setSstatus] = useState("semua");
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -299,7 +301,7 @@ export default function SetoranKasir({ filter, q, tick }) {
   const [up, setUp] = useState(null);
 
   const rangeKey = JSON.stringify([rangeOf(filter), filter.outlets]);
-  useEffect(() => { setPage(1); }, [q, rangeKey, sstatus]);
+  useEffect(() => { setPage(1); }, [q, rangeKey, sstatus, limit]);
 
   const seenTick = useRef(tick);
   const load = useCallback(async () => {
@@ -307,7 +309,7 @@ export default function SetoranKasir({ filter, q, tick }) {
     setError("");
     try {
       const r = rangeOf(filter);
-      const qs = new URLSearchParams({ from: r.from, to: r.to, page: String(page), sstatus });
+      const qs = new URLSearchParams({ from: r.from, to: r.to, page: String(page), limit: String(limit), sstatus });
       if (filter.outlets.length) qs.set("outlets", filter.outlets.join(","));
       if (q) qs.set("search", q);
       if (seenTick.current !== tick) { qs.set("fresh", "1"); seenTick.current = tick; } // tombol segarkan: paksa sinkron jurnal
@@ -317,7 +319,7 @@ export default function SetoranKasir({ filter, q, tick }) {
     } finally {
       setLoading(false);
     }
-  }, [rangeKey, page, q, sstatus, tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [rangeKey, page, q, sstatus, tick, limit]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [load]);
 
   // Kelompokkan baris halaman ini per tanggal closing
@@ -391,7 +393,7 @@ export default function SetoranKasir({ filter, q, tick }) {
 
         {data?.pagination && data.pagination.total > 0 && (
           <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-            <span>{data.pagination.total} closing</span>
+            <div className="flex flex-wrap items-center gap-4"><span>{data.pagination.total} closing</span><PageSizeSelect value={limit} onChange={setLimit} /></div>
             <div className="flex items-center gap-1.5">
               <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white disabled:opacity-40"><HiOutlineChevronLeft className="h-4 w-4" /></button>
               <span className="px-1 font-bold text-slate-700">{page} / {data.pagination.totalPages}</span>

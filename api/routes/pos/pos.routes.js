@@ -4,7 +4,7 @@ import { getPosDay, getPosDetail, postPos, postPosAll, postSync, getRefreshPrevi
 
 import { getNota } from '../../controllers/pos/nota.controller.js';
 import { getSetoran, getSetoranDetail, koreksiSetoran, postSetoranSync, proofMiddleware, uploadSetoranBukti } from '../../controllers/pos/setoran.controller.js';
-import { getFocMeta, getTransactions, getVoids, getPayVoids, exportTransactions } from '../../controllers/pos/foc.controller.js';
+import { getFocMeta, getTransactions, getVoids, getPayVoids, getPiutangAging, exportPiutang, exportTransactions } from '../../controllers/pos/foc.controller.js';
 import { approveVoid, rejectVoid } from '../../controllers/pos/void.controller.js';
 import { approvePayVoid, rejectPayVoid } from '../../controllers/pos/payVoid.controller.js';
 import { listRefunds, getRefund, approveRefund, rejectRefund, saveSurat, getSuratPdf, buktiMiddleware, uploadBukti, journalRefund, getRefundJournalSuggestion } from '../../controllers/pos/refund.controller.js';
@@ -22,6 +22,8 @@ router.get('/pos/foc/meta', getFocMeta);
 router.get('/pos/transactions/export', exportTransactions);
 router.get('/pos/transactions', getTransactions);
 router.get('/pos/voids', getVoids);
+router.get('/pos/piutang/aging', getPiutangAging);
+router.get('/pos/piutang/export', exportPiutang);
 router.get('/pos/pay-voids', getPayVoids);
 router.post('/pos/pay-voids/:id/approve', approvePayVoid);
 router.post('/pos/pay-voids/:id/reject', rejectPayVoid);

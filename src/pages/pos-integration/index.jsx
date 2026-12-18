@@ -20,12 +20,14 @@ import {
 import { api, authHeaders } from "../../lib/api";
 import NotaModal from "../../components/NotaModal";
 import PageHeader, { FilterButton, PrimaryButton, RefreshButton, SearchBox, SegmentedTabs } from "../../components/ui/PageHeader";
-import FocFilterModal, { METHODS, PAYSTATUS, SORTS, STATUSES, activeCount, defaultFilter, filterQuery, periodLabel, rangeOf } from "./FocFilter";
+import FocFilterModal, { METHODS, PAYSTATUS, SORTS, STATUSES, activeCount, defaultFilter, filterQuery, periodLabel, piutangFilter, rangeOf } from "./FocFilter";
 import SetoranKasir from "./SetoranKasir";
 import RefundPendapatan from "./RefundPendapatan";
 import HapusPelunasan from "./HapusPelunasan";
+import Piutang from "./Piutang";
 import VoidNotaDetail, { approvalLabel } from "./VoidNotaDetail";
 import ConfirmModal from "../../components/ui/ConfirmModal";
+import PageSizeSelect from "../../components/ui/PageSizeSelect";
 import TransaksiCleanox from "./TransaksiCleanox";
 import { getBusiness } from "../../lib/business";
 
@@ -46,6 +48,7 @@ const th = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slat
 
 const VIEWS = [
   { id: "transaksi", label: "Transaksi Pendapatan", icon: HiOutlineArrowsRightLeft, desc: "Riwayat nota dari POS" },
+  { id: "piutang", label: "Piutang", icon: HiOutlineClock, desc: "Nota belum lunas & umur piutang" },
   { id: "refund", label: "Refund Pendapatan", icon: HiOutlineReceiptRefund, desc: "Pengajuan refund nota" },
   { id: "void", label: "Void Nota", icon: HiOutlineTrash, desc: "Nota yang diajukan hapus" },
   { id: "pelunasan", label: "Request Hapus Pelunasan", icon: HiOutlineBanknotes, desc: "Pengajuan batal pembayaran nota" },
@@ -60,11 +63,11 @@ function workTone(p) {
 }
 const PAY_TONE = { Lunas: "bg-success-50 text-success-700 border-success-200", DP: "bg-amber-50 text-amber-800 border-amber-200", Outstanding: "bg-rose-50 text-rose-700 border-rose-200" };
 
-function Pager({ p, onPage }) {
+function Pager({ p, onPage, limit, onLimit }) {
   if (!p) return null;
   return (
     <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-xs text-slate-500">
-      <span>{rp(p.total)} data</span>
+      <div className="flex flex-wrap items-center gap-4"><span>{rp(p.total)} data</span><PageSizeSelect value={limit} onChange={onLimit} /></div>
       <div className="flex items-center gap-1.5">
         <button type="button" disabled={p.page <= 1} onClick={() => onPage(p.page - 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white disabled:opacity-40"><HiOutlineChevronLeft className="h-4 w-4" /></button>
         <span className="px-1 font-bold text-slate-700">{p.page} / {p.totalPages}</span>
@@ -85,7 +88,7 @@ function Stat({ label, value, hint }) {
 }
 
 // Satu hook memuat daftar sesuai tampilan (transaksi / refund / void)
-function useList(path, filter, search, page, enabled = true, approval = "") {
+function useList(path, filter, search, page, enabled = true, approval = "", limit = 25) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -94,13 +97,13 @@ function useList(path, filter, search, page, enabled = true, approval = "") {
     setLoading(true);
     setError("");
     try {
-      setData(await api(`${path}?${filterQuery(filter, { search, page, approval })}`));
+      setData(await api(`${path}?${filterQuery(filter, { search, page, approval, limit })}`));
     } catch (e) {
       setError(e.message);
     } finally {
       setLoading(false);
     }
-  }, [path, filter, search, page, enabled, approval]);
+  }, [path, filter, search, page, enabled, approval, limit]);
   useEffect(() => { load(); }, [load]);
   return { data, loading, error, reload: load };
 }
@@ -150,10 +153,12 @@ function FrontOfficeCashier() {
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(25);
   const [nota, setNota] = useState(null);
   const [voidSel, setVoidSel] = useState(null); // baris void yang dibuka sebagai halaman detail
   const [approval, setApproval] = useState(""); // filter persetujuan di Void Nota: "" | pending | approved
   const [exporting, setExporting] = useState(false);
+  const [pmode, setPmode] = useState("all"); // card aktif di tab Piutang: all | outstanding | dp | taken | aging
   const [msg, setMsg] = useState("");
   const [decision, setDecision] = useState(null); // { row, mode: "approve" | "reject" }
   const [deciding, setDeciding] = useState(false);
@@ -171,10 +176,11 @@ function FrontOfficeCashier() {
   const path = view === "void" ? "/finance-ho/pos/voids" : "/finance-ho/pos/transactions";
   const listed = view === "transaksi" || view === "void";
   const [tick, setTick] = useState(0);
-  const { data, loading, error, reload } = useList(path, filter, q, page, listed, view === "void" ? approval : "");
-  const withTools = !(view === "void" && voidSel) && (listed || view === "setoran" || view === "refund" || view === "pelunasan"); // tampilan yang memakai Cari + Filter
+  const { data, loading, error, reload } = useList(path, filter, q, page, listed, view === "void" ? approval : "", limit);
+  const withTools = !(view === "void" && voidSel) && (listed || view === "setoran" || view === "refund" || view === "pelunasan" || view === "piutang"); // tampilan yang memakai Cari + Filter
   const cur = VIEWS.find((v) => v.id === view);
-  const n = activeCount(filter);
+  const effFilter = view === "piutang" ? piutangFilter(filter) : filter; // tab Piutang tidak memakai tanggal bayar, Lunas, dan jenis pembayaran
+  const n = activeCount(effFilter);
 
 
   const exportExcel = async () => {
@@ -182,13 +188,14 @@ function FrontOfficeCashier() {
     setMsg("");
     try {
       const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
-      const res = await fetch(`${base}/api/finance-ho/pos/transactions/export?${filterQuery(filter, { search: q })}`, { headers: authHeaders() });
+      const piutang = view === "piutang";
+      const res = await fetch(`${base}/api/finance-ho/pos/${piutang ? "piutang" : "transactions"}/export?${filterQuery(piutang ? effFilter : filter, { search: q, ...(piutang ? (pmode === "outstanding" ? { paystatus: "Outstanding" } : pmode === "dp" ? { paystatus: "DP" } : pmode === "taken" ? { pickup: "taken" } : {}) : {}) })}`, { headers: authHeaders() });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || "Gagal membuat file Excel");
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
       const r = rangeOf(filter);
       a.href = url;
-      a.download = `transaksi-pos-${r.from}_${r.to}.xlsx`;
+      a.download = `${piutang ? "piutang" : "transaksi-pos"}-${r.from}_${r.to}.xlsx`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
@@ -229,20 +236,30 @@ function FrontOfficeCashier() {
         onConfirm={decideVoid}
       />
       {nota && <NotaModal transactionId={nota} onClose={() => setNota(null)} />}
-      {filterOpen && <FocFilterModal value={filter} meta={meta} onClose={() => setFilterOpen(false)} onApply={(f) => { setFilter(f); setPage(1); setFilterOpen(false); }} />}
+      {filterOpen && <FocFilterModal value={effFilter} piutang={view === "piutang"} meta={meta} onClose={() => setFilterOpen(false)} onApply={(f) => { setFilter(f); setPage(1); setFilterOpen(false); }} />}
 
       <PageHeader
+        stacked
+        toolbar={
+          <>
+            {withTools && <FilterButton count={n} onClick={() => setFilterOpen(true)} />}
+            {(view === "transaksi" || view === "piutang") && <PrimaryButton onClick={exportExcel} disabled={exporting} icon={HiOutlineArrowDownTray}>{exporting ? "Menyiapkan..." : "Export Excel"}</PrimaryButton>}
+            <RefreshButton onClick={() => (listed ? reload() : setTick((t) => t + 1))} spinning={loading && listed} />
+          </>
+        }
         title={cur.label}
         subtitle={`${cur.desc}${withTools ? ` · ${periodLabel(filter)}` : ""}`}
         subnav={<SegmentedTabs tabs={VIEWS.map((v) => ({ id: v.id, label: v.label, icon: v.icon, title: v.desc }))} value={view} onChange={goView} label="Frontliner Kasir" />}
         search={withTools ? <SearchBox value={search} onChange={setSearch} placeholder={view === "setoran" ? "Cari no. jurnal / keterangan" : view === "refund" || view === "pelunasan" ? "Cari no. nota, pelanggan, alasan..." : "Cari nota / nama customer"} /> : null}
       >
-        {withTools && <FilterButton count={n} onClick={() => setFilterOpen(true)} />}
         {view === "transaksi" && (
-          <select aria-label="Urutkan transaksi" title="Urutkan transaksi" value={filter.sort} onChange={(e) => { const v = e.target.value; setFilter((f) => ({ ...f, sort: v })); setPage(1); }} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 outline-none">{SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          <div role="group" aria-label="Urutkan transaksi" className="flex flex-wrap items-center gap-1.5">
+            {SORTS.map(([v, l]) => (
+              <button key={v} type="button" aria-pressed={filter.sort === v} onClick={() => { setFilter((x) => ({ ...x, sort: v })); setPage(1); }}
+                className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${filter.sort === v ? "bg-brand-600 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-600 hover:border-brand-400"}`}>{l}</button>
+            ))}
+          </div>
         )}
-        {view === "transaksi" && <PrimaryButton onClick={exportExcel} disabled={exporting} icon={HiOutlineArrowDownTray}>{exporting ? "Menyiapkan..." : "Export Excel"}</PrimaryButton>}
-        <RefreshButton onClick={() => (listed ? reload() : setTick((t) => t + 1))} spinning={loading && listed} />
       </PageHeader>
 
       {(msg || error) && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{msg || error}</p>}
@@ -250,6 +267,7 @@ function FrontOfficeCashier() {
       {view === "setoran" && <SetoranKasir filter={filter} q={q} tick={tick} />}
       {view === "refund" && <RefundPendapatan filter={filter} q={q} tick={tick} />}
       {view === "pelunasan" && <HapusPelunasan filter={filter} q={q} tick={tick} />}
+      {view === "piutang" && <Piutang filter={effFilter} q={q} tick={tick} mode={pmode} onMode={setPmode} onToggleOutlet={(id) => { setFilter((f) => ({ ...f, outlets: f.outlets.includes(id) ? f.outlets.filter((x) => x !== id) : [...f.outlets, id] })); setPage(1); }} />}
 
       {detail && <VoidNotaDetail id={voidSel.id} row={voidSel} onBack={() => setVoidSel(null)} onDecided={() => { setVoidSel(null); reload(); }} />}
 
@@ -258,7 +276,7 @@ function FrontOfficeCashier() {
           <Stat label={view === "transaksi" ? "Jumlah nota" : "Jumlah void"} value={rp(data.summary?.count)} />
           <Stat label={view === "transaksi" ? "Total tagihan" : "Total nilai nota"} value={`Rp ${rp(data.summary?.total)}`} />
           {view === "transaksi" && <Stat label="Total dibayar" value={`Rp ${rp(data.summary?.paid)}`} />}
-          {view === "transaksi" && <Stat label="Total outstanding" value={`Rp ${rp(Math.max(0, (data.summary?.total || 0) - (data.summary?.paid || 0)))}`} hint="Tagihan yang belum terbayar" />}
+          {view === "transaksi" && <Stat label="Total outstanding" value={`Rp ${rp(Math.max(0, (data.summary?.total || 0) - (data.summary?.paid || 0)))}`} />}
         </div>
       )}
 
@@ -307,17 +325,7 @@ function FrontOfficeCashier() {
               </tbody>
             </table>
           </div>
-          <Pager p={data?.pagination} onPage={setPage} />
-        </div>
-      )}
-
-      {view === "void" && !detail && (
-        <div className="flex flex-wrap gap-2">
-          {[["", "Semua", "all"], ["pending", "Menunggu", "pending"], ["approved", "Disetujui", "approved"], ["rejected", "Ditolak", "rejected"]].map(([id, label, key]) => (
-            <button key={key} type="button" onClick={() => { setApproval(id); setPage(1); }} aria-pressed={approval === id} className={cn("rounded-xl border px-3.5 py-2 text-xs font-bold transition", approval === id ? "border-brand-700 bg-brand-700 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-brand-600/50")}>
-              {label}{data?.counts ? ` · ${rp(data.counts[key])}` : ""}
-            </button>
-          ))}
+          <Pager p={data?.pagination} onPage={setPage} limit={limit} onLimit={(n) => { setLimit(n); setPage(1); }} />
         </div>
       )}
 
@@ -380,7 +388,7 @@ function FrontOfficeCashier() {
               </tbody>
             </table>
           </div>
-          <Pager p={data?.pagination} onPage={setPage} />
+          <Pager p={data?.pagination} onPage={setPage} limit={limit} onLimit={(n) => { setLimit(n); setPage(1); }} />
         </div>
       )}
     </div>

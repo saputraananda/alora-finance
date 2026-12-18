@@ -15,6 +15,7 @@ import {
 import { api } from "../../lib/api";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import { filterQuery } from "./FocFilter";
+import PageSizeSelect from "../../components/ui/PageSizeSelect";
 
 // Frontliner Kasir › Request Hapus Pelunasan.
 // Pengajuan kasir POS untuk membatalkan satu pembayaran pada nota (nota tidak dihapus). Setujui membatalkan pembayaran itu di POS (aturan sama dengan SuperApp); Tolak membiarkan pembayaran tetap.
@@ -118,6 +119,7 @@ function DetailModal({ r, onClose, onDecide }) {
 export default function HapusPelunasan({ filter, q, tick }) {
   const [pstatus, setPstatus] = useState("");
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -127,20 +129,20 @@ export default function HapusPelunasan({ filter, q, tick }) {
   const [notice, setNotice] = useState("");
   const seq = useRef(0);
 
-  useEffect(() => { setPage(1); }, [q, pstatus]);
+  useEffect(() => { setPage(1); }, [q, pstatus, limit]);
 
   const load = useCallback(async () => {
     const my = ++seq.current;
     setLoading(true);
     try {
-      const r = await api(`/finance-ho/pos/pay-voids?${filterQuery(filter, { search: q, page, pstatus })}`);
+      const r = await api(`/finance-ho/pos/pay-voids?${filterQuery(filter, { search: q, page, pstatus, limit })}`);
       if (my === seq.current) { setData(r); setError(""); }
     } catch (e) {
       if (my === seq.current) setError(e.message);
     } finally {
       if (my === seq.current) setLoading(false);
     }
-  }, [filter, q, page, pstatus]);
+  }, [filter, q, page, pstatus, limit]);
   useEffect(() => { load(); }, [load, tick]);
 
   const rows = data?.rows || [];
@@ -192,15 +194,6 @@ export default function HapusPelunasan({ filter, q, tick }) {
         ))}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {[["", "Semua", "all"], ["pending", "Menunggu", "pending"], ["approved", "Disetujui", "approved"], ["rejected", "Ditolak", "rejected"]].map(([id, label, key]) => (
-          <button key={key} type="button" onClick={() => setPstatus(id)} aria-pressed={pstatus === id} className={cn("rounded-xl border px-3.5 py-2 text-xs font-bold transition", pstatus === id ? "border-brand-700 bg-brand-700 text-white" : "border-slate-200 bg-white text-slate-600 hover:border-brand-600/50")}>
-            {label}{data?.counts ? ` · ${rp(data.counts[key])}` : ""}
-          </button>
-        ))}
-      </div>
-
-      <p className="text-[11px] text-slate-400">Periode berdasarkan tanggal pengajuan. Nota tidak dihapus — hanya pembayaran terakhirnya yang dibatalkan. Klik baris untuk melihat rincian.</p>
       {notice && (
         <p className="flex items-center justify-between rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-semibold text-brand-700">{notice}
           <button type="button" onClick={() => setNotice("")} className="text-brand-500 hover:text-brand-700">Tutup</button></p>
@@ -261,7 +254,7 @@ export default function HapusPelunasan({ filter, q, tick }) {
         </div>
         {p && (
           <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-xs text-slate-500">
-            <span>{rp(p.total)} data</span>
+            <div className="flex flex-wrap items-center gap-4"><span>{rp(p.total)} data</span><PageSizeSelect value={limit} onChange={setLimit} /></div>
             <div className="flex items-center gap-1.5">
               <button type="button" disabled={p.page <= 1} onClick={() => setPage(p.page - 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white disabled:opacity-40"><HiOutlineChevronLeft className="h-4 w-4" /></button>
               <span className="px-1 font-bold text-slate-700">{p.page} / {p.totalPages}</span>

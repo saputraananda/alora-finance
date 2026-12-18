@@ -44,6 +44,12 @@ export function defaultFilter() {
   };
 }
 
+// Tab Piutang hanya berisi nota yang belum lunas: filter yang tidak relevan (tanggal bayar, status bayar, jenis pembayaran)
+// dibuang dari filter yang dipakai di sana, dan tidak ditampilkan di panel Filter.
+export function piutangFilter(f) {
+  return { ...f, basis: "created", paystatus: [], methods: [] };
+}
+
 // Rentang tanggal dari pilihan periode
 export function rangeOf(f) {
   if (f.mode === "cutoff") return cutoffRangeForKey(f.cutoff);
@@ -119,7 +125,7 @@ function Checks({ options, value, onChange, cols = 1 }) {
 const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 outline-none focus:border-brand-500";
 
 // Modal "Filter": bagian dibuka satu per satu (akordeon) seperti di my-waschen. Nilai baru dipakai setelah "Terapkan".
-export default function FocFilterModal({ value, meta, onApply, onClose }) {
+export default function FocFilterModal({ value, meta, onApply, onClose, piutang = false }) {
   const [f, setF] = useState(value);
   const [shown, setShown] = useState(false); // animasi masuk/keluar panel
   useEffect(() => { const id = requestAnimationFrame(() => setShown(true)); return () => cancelAnimationFrame(id); }, []);
@@ -150,12 +156,16 @@ export default function FocFilterModal({ value, meta, onApply, onClose }) {
         <div className="flex-1 overflow-y-auto">
 
           <Section title="Periode" badge="Diterapkan" open={open.has("periode")} onToggle={() => tog("periode")}>
-            <label className="mb-1 block text-[11px] font-semibold text-slate-500">Berdasarkan</label>
-            <select value={f.basis} onChange={(e) => set("basis", e.target.value)} className={inputCls}>
-              <option value="created">Tanggal pembuatan nota</option>
-              <option value="paid">Tanggal pembayaran</option>
-            </select>
-            <p className="mb-1 mt-3 text-[11px] font-semibold text-slate-500">Jenis periode</p>
+            {!piutang && (
+              <>
+                <label className="mb-1 block text-[11px] font-semibold text-slate-500">Berdasarkan</label>
+                <select value={f.basis} onChange={(e) => set("basis", e.target.value)} className={inputCls}>
+                  <option value="created">Tanggal pembuatan nota</option>
+                  <option value="paid">Tanggal pembayaran</option>
+                </select>
+              </>
+            )}
+            <p className={cn("mb-1 text-[11px] font-semibold text-slate-500", !piutang && "mt-3")}>Jenis periode</p>
             <div className="grid grid-cols-4 gap-1.5">
               {[["cutoff", "Cutoff"], ["year", "Tahun"], ["month", "Bulan"], ["date", "Tanggal"]].map(([v, l]) => (
                 <button key={v} type="button" onClick={() => set("mode", v)} className={cn("rounded-lg border px-2 py-2 text-xs font-bold transition", f.mode === v ? "border-sky-400 bg-sky-50 text-sky-700" : "border-slate-200 text-slate-500 hover:bg-slate-50")}>{l}</button>
@@ -191,13 +201,17 @@ export default function FocFilterModal({ value, meta, onApply, onClose }) {
           <Section title="Jenis transaksi" badge={f.categories.length || null} open={open.has("kategori")} onToggle={() => tog("kategori")}>
             <Checks options={CATEGORIES.map((c) => [c, c])} value={f.categories} onChange={(v) => set("categories", v)} />
           </Section>
-          <Section title="Status bayar" badge={f.paystatus.length || null} open={open.has("paystatus")} onToggle={() => tog("paystatus")}>
-            <Checks options={PAYSTATUS} value={f.paystatus} onChange={(v) => set("paystatus", v)} />
-            <p className="mt-2 text-[11px] text-slate-400">Posisi pembayaran nota saat ini. Pilih "Belum bayar" untuk melihat nota yang belum ada pembayarannya.</p>
-          </Section>
-          <Section title="Jenis pembayaran" badge={f.methods.length || null} open={open.has("methods")} onToggle={() => tog("methods")}>
-            <Checks options={METHODS} value={f.methods} onChange={(v) => set("methods", v)} />
-          </Section>
+          {!piutang && (
+            <Section title="Status bayar" badge={f.paystatus.length || null} open={open.has("paystatus")} onToggle={() => tog("paystatus")}>
+              <Checks options={PAYSTATUS} value={f.paystatus} onChange={(v) => set("paystatus", v)} />
+              <p className="mt-2 text-[11px] text-slate-400">Posisi pembayaran nota saat ini. Pilih "Belum bayar" untuk melihat nota yang belum ada pembayarannya.</p>
+            </Section>
+          )}
+          {!piutang && (
+            <Section title="Jenis pembayaran" badge={f.methods.length || null} open={open.has("methods")} onToggle={() => tog("methods")}>
+              <Checks options={METHODS} value={f.methods} onChange={(v) => set("methods", v)} />
+            </Section>
+          )}
           <Section title="Unit / outlet" badge={f.outlets.length || null} open={open.has("outlets")} onToggle={() => tog("outlets")}>
             <Checks options={(meta?.outlets || []).map((o) => [String(o.id), o.name])} value={f.outlets} onChange={(v) => set("outlets", v)} cols={2} />
           </Section>

@@ -29,7 +29,9 @@ export function SegmentedTabs({ tabs, value, onChange, label = "Sub halaman" }) 
   );
 }
 
-export default function PageHeader({ title, subtitle, subnav, search, children }) {
+// stacked: tab (subnav) di satu kartu; cari + filter/aksi di kartu terpisah di bawahnya (untuk tab yang panjang)
+// toolbar (khusus stacked): filter/urut/export/refresh ditaruh di kartu tab, rata kanan, sejajar dengan tab
+export default function PageHeader({ title, subtitle, subnav, search, children, toolbar, stacked = false }) {
   const ctxNav = useContext(SubNavContext);
   const nav = subnav ?? ctxNav;
   return (
@@ -38,12 +40,27 @@ export default function PageHeader({ title, subtitle, subnav, search, children }
         <h1 className="text-xl font-extrabold tracking-tight text-slate-900">{title}</h1>
         {subtitle && <p className="mt-1 text-xs text-slate-500">{subtitle}</p>}
       </div>
-      {(children || nav || search) && (
+      {(children || toolbar || nav || search) && (stacked ? (
+        <div className="space-y-3">
+          {(nav || toolbar) && (
+            <div className="flex w-full min-w-0 max-w-full flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">{nav}</div>
+              {toolbar && <div className="flex flex-wrap items-center justify-end gap-2">{toolbar}</div>}
+            </div>
+          )}
+          {(search || children) && (
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="min-w-[14rem] flex-1 basis-[16rem] [&>div]:w-full [&>div]:max-w-full">{search}</div>
+              {children && <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{children}</div>}
+            </div>
+          )}
+        </div>
+      ) : (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 shadow-sm">
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{nav}{search}</div>
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">{nav}{search && <div className="min-w-0 max-w-2xl flex-1 basis-[20rem] [&>div]:sm:w-full">{search}</div>}</div>
           {children && <div className="flex flex-wrap items-center justify-end gap-2">{children}</div>}
         </div>
-      )}
+      ))}
     </div>
   );
 }

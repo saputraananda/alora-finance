@@ -8,6 +8,7 @@ import {
   HiOutlineChevronRight,
 } from "react-icons/hi2";
 import { api } from "../../lib/api";
+import PageSizeSelect from "../../components/ui/PageSizeSelect";
 import { hasOutlets, journalSources } from "../../lib/business";
 import {
   currentCutoffKey,
@@ -66,6 +67,7 @@ export default function JurnalUmum() {
   const [outlets, setOutlets] = useState([]);
   const [loading, setLoading] = useState(false);
   const [pagination, setPagination] = useState({ page: 1, limit: 25, total: 0, totalPages: 1 });
+  const [pageSize, setPageSize] = useState(25);
 
   // Filter (sesuai mockup: Cabang · Periode · Sumber · Status · Cari)
   // Periode: rentang tanggal, bawaan = periode cutoff berjalan (26 bulan lalu – 25 bulan ini)
@@ -123,7 +125,7 @@ export default function JurnalUmum() {
     async (page = 1) => {
       setLoading(true);
       try {
-        const res = await api(`/finance-ho/journals?${buildQuery(page, 25).toString()}`);
+        const res = await api(`/finance-ho/journals?${buildQuery(page, pageSize).toString()}`);
         setJournals(res.data || []);
         if (res.outlets?.length) setOutlets(res.outlets);
         if (res.pagination) setPagination(res.pagination);
@@ -133,7 +135,7 @@ export default function JurnalUmum() {
         setLoading(false);
       }
     },
-    [buildQuery]
+    [buildQuery, pageSize]
   );
 
   useEffect(() => {
@@ -367,6 +369,7 @@ export default function JurnalUmum() {
               </span>
 
               <div className="flex items-center gap-2">
+                <PageSizeSelect value={pageSize} onChange={setPageSize} />
                 {pagination.totalPages > 1 && (
                   <div className="flex items-center gap-1.5">
                     <button

@@ -160,7 +160,7 @@ export async function getSetoran(req, res) {
       console.warn("[getSetoran] jurnal otomatis gagal:", e.message);
     }
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
-    const limit = 10;
+    const limit = [10, 25, 100].includes(Number(req.query.limit)) ? Number(req.query.limit) : 10;
     const outlets = String(req.query.outlets || "").split(",").map(Number).filter(Boolean);
     const search = String(req.query.search || "").trim().toLowerCase();
     const sstatus = ["belum", "sudah", "terlambat"].includes(req.query.sstatus) ? req.query.sstatus : "semua";

@@ -5,6 +5,7 @@ import {
   HiOutlineUsers,
 } from "react-icons/hi2";
 import { api } from "../../lib/api";
+import PageSizeSelect from "../../components/ui/PageSizeSelect";
 import CustomerTransactionsDialog from "./CustomerTransactionsDialog";
 import PageHeader, { FieldSelect, RefreshButton, SearchBox } from "../../components/ui/PageHeader";
 import { hasOutlets } from "../../lib/business";
@@ -24,6 +25,7 @@ export default function DaftarCustomer() {
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(25);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -39,7 +41,7 @@ export default function DaftarCustomer() {
     setLoading(true);
     setError("");
     try {
-      const qs = new URLSearchParams({ page: String(page), limit: "25" });
+      const qs = new URLSearchParams({ page: String(page), limit: String(limit) });
       if (outlet) qs.set("outlet", outlet);
       if (q) qs.set("search", q);
       setData(await api(`/finance-ho/customers?${qs}`));
@@ -48,7 +50,7 @@ export default function DaftarCustomer() {
     } finally {
       setLoading(false);
     }
-  }, [outlet, q, page]);
+  }, [outlet, q, page, limit]);
   useEffect(() => { load(); }, [load]);
 
   return (
@@ -105,7 +107,7 @@ export default function DaftarCustomer() {
         </div>
         {data && (
           <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-xs text-slate-500">
-            <span>{rp(data.pagination.total)} customer</span>
+            <div className="flex flex-wrap items-center gap-4"><span>{rp(data.pagination.total)} customer</span><PageSizeSelect value={limit} onChange={(n) => { setLimit(n); setPage(1); }} /></div>
             <div className="flex items-center gap-1.5">
               <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white disabled:opacity-40"><HiOutlineChevronLeft className="h-4 w-4" /></button>
               <span className="px-1 font-bold text-slate-700">{page} / {data.pagination.totalPages}</span>

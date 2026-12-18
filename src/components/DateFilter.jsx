@@ -109,9 +109,6 @@ export default function DateFilter({ f, modes, compact = false }) {
         </>
       )}
 
-      {f.mode === "all" && (
-        <span className="rounded-full bg-slate-100 px-3 py-1.5 text-[11px] text-slate-400">Menampilkan semua periode</span>
-      )}
     </div>
   );
 }
