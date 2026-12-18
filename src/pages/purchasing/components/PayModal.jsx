@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { HiOutlineArrowUpTray, HiOutlinePlus, HiOutlineTrash, HiOutlineXMark } from "react-icons/hi2";
+import { HiOutlineArrowUpTray, HiOutlineDocumentText, HiOutlinePlus, HiOutlineTrash, HiOutlineXMark } from "react-icons/hi2";
 import { api, authHeaders } from "../../../lib/api";
 import { cn, rp } from "../utils/format";
 import AccountSelect from "./AccountSelect";
+import FakturFormModal from "./FakturFormModal";
 import AttachmentPreview from "./AttachmentPreview";
 import PickedFilePreview from "./PickedFilePreview";
 
@@ -43,14 +44,14 @@ function buildTargets(scope = []) {
 }
 
 // Isian rupiah: tampil dengan pemisah ribuan, nilainya disimpan sebagai angka polos.
-function Money({ value, onChange, label }) {
+function Money({ value, onChange, label, disabled }) {
   return (
     <div>
       <input
-        type="text" inputMode="numeric" aria-label={label} placeholder="0"
+        type="text" inputMode="numeric" aria-label={label} placeholder="0" disabled={disabled}
         value={value ? rp(value) : ""}
         onChange={(e) => onChange(e.target.value.replace(/[^0-9]/g, "").replace(/^0+/, ""))}
-        className={cn(inputCls, "text-right font-semibold tabular-nums text-slate-800")}
+        className={cn(inputCls, "text-right font-semibold tabular-nums text-slate-800 disabled:bg-slate-50 disabled:text-slate-600")}
       />
     </div>
   );
@@ -68,14 +69,15 @@ function Lines({ title, rows, accounts, onChange, onRemove, onAdd, extra }) {
         {rows.map((r, i) => (
           <div key={r.key} className={gridCls}>
             <div className="flex min-w-0 items-center gap-2">
-              {rows.length > 1 && (
+              {rows.length > 1 && !r.locked && (
                 <button type="button" onClick={() => onRemove(r.key)} aria-label="Hapus baris" title="Hapus baris" className="shrink-0 text-slate-400 transition hover:text-rose-500"><HiOutlineTrash className="h-4 w-4" /></button>
               )}
-              <div className="min-w-0 flex-1 [&_button]:h-9 [&_button]:rounded-lg">
+              <div className={cn("min-w-0 flex-1 [&_button]:h-9 [&_button]:rounded-lg", r.locked && "pointer-events-none opacity-70")}>
               <AccountSelect accounts={accounts} value={r.id} onChange={(id) => onChange(r.key, { id })} placeholder="Pilih akun…" ariaLabel={`Akun ${title} baris ${i + 1}`} />
+              {r.locked && <span className="mt-0.5 block text-[10px] font-semibold text-success-700">otomatis dari faktur</span>}
               </div>
             </div>
-            <Money value={r.nominal} onChange={(nominal) => onChange(r.key, { nominal, auto: false })} label={`Nominal ${title} baris ${i + 1}`} />
+            <Money value={r.nominal} disabled={r.locked} onChange={(nominal) => onChange(r.key, { nominal, auto: false })} label={`Nominal ${title} baris ${i + 1}`} />
           </div>
         ))}
       </div>
@@ -153,6 +155,8 @@ function Percent({ value, onChange, label }) {
 export default function PayModal({ pr, scope, classifications, allocations, attachments = [], campuran = false, onClose, onDone }) {
   const [accounts, setAccounts] = useState([]);
   // Baris jurnal. Baris Kredit pertama "auto": nominalnya mengikuti total Debit sampai diketik sendiri.
+  const [faktur, setFaktur] = useState(null); // draf Faktur Pembelian terlampir
+  const [fakturOpen, setFakturOpen] = useState(null); // null | "edit" | "view"
   const [debits, setDebits] = useState(() => [newRow({ nominal: Number(pr.amount) > 0 ? String(Math.round(pr.amount)) : "" })]);
   const [credits, setCredits] = useState(() => [newRow({ auto: true })]);
   const [creditTouched, setCreditTouched] = useState(false);
@@ -189,10 +193,18 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
     setCredits((rows) => rows.map((r, i) => (i === 0 ? { ...r, id } : r)));
   }, [method, accounts, creditTouched, defaults]);
 
-  const totalDebit = sumRows(debits);
+  // Debit dari faktur: nominal per akun biaya, terkunci. Baris manual (biaya admin, tambahan) tetap bisa diubah.
+  const fakturRows = useMemo(() => {
+    if (!faktur) return [];
+    const m = new Map();
+    for (const r of faktur.rows) m.set(String(r.account_id), (m.get(String(r.account_id)) || 0) + Math.round(Number(r.qty) * Number(r.price) * 100) / 100);
+    return [...m].map(([id, v]) => ({ key: `f-${id}`, id, nominal: String(Math.round(v * 100) / 100), locked: true }));
+  }, [faktur]);
+  const allDebits = [...fakturRows, ...debits];
+  const totalDebit = sumRows(allDebits);
   const creditRows = credits.map((r) => (r.auto ? { ...r, nominal: String(Math.max(0, totalDebit - sumRows(credits.filter((x) => x.key !== r.key))) || "") } : r));
   const totalCredit = sumRows(creditRows);
-  const feeNum = sumRows(debits.filter((r) => adminId && r.id === adminId));
+  const feeNum = sumRows(allDebits.filter((r) => adminId && r.id === adminId));
   const nominalNum = totalDebit - feeNum; // nilai pengajuan yang dicatat di SuperApp
   const diff = totalDebit - totalCredit;
   const balanced = totalDebit > 0 && Math.round(diff) === 0;
@@ -225,6 +237,15 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
     if (v === "cash") setCredits((rows) => rows.filter((r) => !r.fromAdmin));
   };
 
+  const attachFaktur = (d) => {
+    setFaktur(d);
+    setFakturOpen(null);
+    setError("");
+    // baris Debit kosong bawaan diganti baris dari faktur; baris biaya admin tetap
+    setDebits((rows) => rows.filter((r) => r.id && r.id !== ""));
+  };
+  const canFaktur = pr.type !== "reimburse";
+
   // Lampiran yang sudah ada otomatis jadi bukti bayar; kalau Finance mengunggah file, file itu yang dipakai.
   const proofId = attachments.length ? Math.max(...attachments.map((a) => a.attachment_id)) : null;
 
@@ -248,11 +269,11 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
 
   const submit = async () => {
     setError("");
-    for (const [label, rows] of [["Debit", debits], ["Kredit", creditRows]]) {
+    for (const [label, rows] of [["Debit", allDebits], ["Kredit", creditRows]]) {
       if (rows.some((r) => !r.id || !(Number(r.nominal) > 0))) return setError(`Setiap baris ${label} wajib punya akun dan nominal.`);
       if (new Set(rows.map((r) => r.id)).size !== rows.length) return setError(`Akun ${label} tidak boleh dipakai dua kali.`);
     }
-    if (debits.some((d) => creditRows.some((c) => c.id === d.id))) return setError("Akun Debit dan Kredit tidak boleh sama.");
+    if (allDebits.some((d) => creditRows.some((c) => c.id === d.id))) return setError("Akun Debit dan Kredit tidak boleh sama.");
     if (!balanced) return setError(`Total Debit (Rp ${rp(totalDebit)}) harus sama dengan total Kredit (Rp ${rp(totalCredit)}).`);
     if (nominalNum <= 0) return setError("Isi baris Debit untuk nilai pengajuan, bukan hanya biaya admin.");
     if (method === "kredit" && (!terminValue || Number(terminValue) <= 0)) return setError("Termin wajib diisi untuk kredit.");
@@ -264,7 +285,8 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
 
     const fd = new FormData();
     const toLines = (rows) => rows.map((r) => ({ account_id: Number(r.id), nominal: Number(r.nominal) }));
-    fd.append("postings", JSON.stringify({ debit: toLines(debits), credit: toLines(creditRows) }));
+    fd.append("postings", JSON.stringify({ debit: toLines(allDebits), credit: toLines(creditRows) }));
+    if (faktur) fd.append("faktur", JSON.stringify(faktur.payload));
     fd.append("payment_method", method);
     if (method === "kredit") {
       fd.append("termin_value", terminValue);
@@ -343,9 +365,21 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
           </Section>
 
           <Section title="Jurnal">
+            {faktur && (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-success-200 bg-success-50/60 px-4 py-3">
+                <p className="min-w-0 text-xs text-slate-700">
+                  <b className="text-success-700">Faktur terlampir</b> · {faktur.rows.length} item · Rp {rp(faktur.total)}{faktur.refNo ? ` · ${faktur.refNo}` : ""}
+                  <span className="block text-[10px] text-slate-400">Disimpan beserta pembayaran; stok bertambah di gudang tujuan.</span>
+                </p>
+                <span className="flex shrink-0 gap-3 text-[11px] font-bold">
+                  <button type="button" onClick={() => setFakturOpen("view")} className="text-slate-600 hover:underline">Lihat</button>
+                  <button type="button" onClick={() => setFakturOpen("edit")} className="text-brand-700 hover:underline">Edit</button>
+                </span>
+              </div>
+            )}
             <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 shadow-sm">
               <Lines
-                title="Debit" rows={debits} accounts={accounts} onChange={patch(setDebits)} onRemove={removeDebit} onAdd={() => setDebits((r) => [...r, newRow()])}
+                title="Debit" rows={allDebits} accounts={accounts} onChange={(k, v) => { if (!String(k).startsWith("f-")) patch(setDebits)(k, v); }} onRemove={removeDebit} onAdd={() => setDebits((r) => [...r, newRow()])}
                 extra={
                   <span className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
                     Biaya admin
@@ -431,11 +465,22 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
 
         <div className="flex justify-end gap-2 border-t border-slate-100 px-6 py-4">
           <button type="button" onClick={onClose} disabled={busy} className="rounded-xl px-4 py-2 text-xs font-bold text-slate-500 hover:bg-slate-100">Batal</button>
+          {canFaktur && (
+            <button type="button" onClick={() => setFakturOpen(faktur ? "edit" : "edit")} disabled={busy} className={cn("inline-flex items-center gap-1.5 rounded-xl border px-4 py-2 text-xs font-bold", faktur ? "border-success-200 bg-success-50 text-success-700" : "border-brand-300 text-brand-700 hover:bg-brand-50")}>
+              {faktur ? "✓ Faktur terlampir" : <><HiOutlineDocumentText className="h-4 w-4" /> Buat Faktur Pembelian</>}
+            </button>
+          )}
           <button type="button" onClick={submit} disabled={busy || !balanced} title={balanced ? "" : "Total Debit dan Kredit harus sama"} className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700 disabled:opacity-50">
             {busy ? "Memproses..." : "Catat pembayaran"}
           </button>
         </div>
       </div>
+      {fakturOpen && (
+        <FakturFormModal
+          mode="draft" pr={pr} initial={faktur} readOnly={fakturOpen === "view"}
+          onClose={() => setFakturOpen(null)} onDone={attachFaktur}
+        />
+      )}
     </div>,
     document.body
   );

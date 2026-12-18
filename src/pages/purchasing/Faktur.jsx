@@ -5,96 +5,14 @@ import { api } from "../../lib/api";
 import { brandColor } from "../../lib/theme";
 import DateFilter, { useDateFilter } from "../../components/DateFilter";
 import PageHeader, { PrimaryButton, RefreshButton, SearchBox } from "../../components/ui/PageHeader";
+import TabWidthSearch from "../../components/ui/TabWidthSearch";
 import FinanceOnly from "./components/FinanceOnly";
-import AccountSelect from "./components/AccountSelect";
-import VendorField from "./components/VendorField";
+import FakturForm from "./components/FakturFormModal";
 import { cn, dmy, rp, thCls } from "./utils/format";
 
-const inputCls = "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
-const lbl = "text-[11px] font-bold text-slate-500";
 const today = () => new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 
 const n = (v) => Number(v) || 0;
-
-// Form Faktur Pembelian: Pembayaran ke (vendor), Nama item, Bank (akun bank), Nilai pembayaran, Tanggal bayar.
-function FakturForm({ onClose, onDone }) {
-  const [vendor, setVendor] = useState({ vendor_id: null, vendor_name: "" });
-  const [accounts, setAccounts] = useState([]);
-  const [item, setItem] = useState("");
-  const [bank, setBank] = useState("");
-  const [payDate, setPayDate] = useState(today());
-  const [amount, setAmount] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [credit, setCredit] = useState([]);
-
-  useEffect(() => {
-    api("/finance-ho/purchasing/credit?paid=unpaid").then((r) => setCredit(r.data || [])).catch(() => {});
-    api("/finance-ho/accounts/select?headers=1").then((r) => setAccounts((r.data || []).filter((a) => /^1-13\d\d$/.test(a.code) && !Number(a.is_header)))).catch((e) => setError(e.message));
-  }, []);
-
-  // Vendor ini masih punya hutang pengajuan kredit? Bayarnya lewat Proses Pelunasan, bukan di sini.
-  const name = vendor.vendor_name.trim().toLowerCase();
-  const debts = name
-    ? credit.filter((r) => (vendor.vendor_id && Number(r.vendor_id) === Number(vendor.vendor_id)) || String(r.vendor || "").trim().toLowerCase() === name)
-    : [];
-
-  const submit = async () => {
-    setError("");
-    if (!vendor.vendor_name.trim()) return setError("Pembayaran ke (vendor) wajib diisi.");
-    if (!item.trim()) return setError("Nama item wajib diisi.");
-    if (!bank) return setError("Bank wajib dipilih.");
-    if (!n(amount)) return setError("Nilai pembayaran wajib diisi.");
-    setBusy(true);
-    try {
-      onDone(await api("/finance-ho/purchasing/vouchers", {
-        method: "POST",
-        body: JSON.stringify({ ...vendor, item_name: item.trim(), bank_account_id: Number(bank), pay_date: payDate, amount: n(amount) }),
-      }));
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return createPortal(
-    <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={busy ? undefined : onClose} />
-      <div className="relative flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex items-start justify-between border-b border-slate-100 p-5">
-          <div>
-            <h3 className="text-base font-bold text-slate-800">Faktur Pembelian</h3>
-            <p className="text-xs text-slate-500">Tersimpan di alfi dan dijurnal: Debit Utang Usaha, Kredit akun bank.</p>
-          </div>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Tutup"><HiOutlineXMark className="h-5 w-5" /></button>
-        </div>
-        <div className="space-y-4 overflow-auto p-5">
-          <div><p className={lbl}>Pembayaran ke *</p><div className="mt-1"><VendorField value={vendor} onChange={setVendor} /></div></div>
-          {debts.length > 0 && (
-            <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-              <p className="font-bold">Vendor ini masih punya hutang dari pengajuan kredit.</p>
-              <ul className="mt-1 space-y-0.5">
-                {debts.map((r) => <li key={r.pr_id} className="flex justify-between gap-3"><span className="min-w-0 truncate">{r.pr_code} · {r.nama_barang}</span><span className="shrink-0 font-semibold tabular-nums">Rp {rp(r.sisa)}</span></li>)}
-              </ul>
-              <p className="mt-1.5">Kalau yang dibayar tagihan ini, pakai <b>Proses Pelunasan</b> di tab Pembayaran Vendor supaya tidak terbayar dua kali.</p>
-            </div>
-          )}
-          <label className={cn("block", lbl)}>Nama item *<input type="text" maxLength={200} value={item} onChange={(e) => setItem(e.target.value)} className={cn(inputCls, "mt-1")} placeholder="Mis. Hanger kawat 500 pcs" /></label>
-          <div><p className={lbl}>Bank *</p><div className="mt-1"><AccountSelect accounts={accounts} value={bank} onChange={setBank} placeholder="— Pilih akun bank —" ariaLabel="Bank" /></div></div>
-          <label className={cn("block", lbl)}>Nilai pembayaran *<input type="number" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} className={cn(inputCls, "mt-1")} placeholder="0" /></label>
-          <label className={cn("block", lbl)}>Tanggal bayar *<input type="date" value={payDate} onChange={(e) => e.target.value && setPayDate(e.target.value)} className={cn(inputCls, "mt-1")} /></label>
-          {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
-        </div>
-        <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50 p-4">
-          <button type="button" onClick={onClose} disabled={busy} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-500">Batal</button>
-          <button type="button" onClick={submit} disabled={busy} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700 disabled:opacity-60">{busy ? "Menyimpan..." : "Simpan"}</button>
-        </div>
-      </div>
-    </div>,
-    document.body
-  );
-}
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -222,7 +140,7 @@ export default function Faktur() {
         </PageHeader>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <SearchBox value={searchInput} onChange={setSearchInput} placeholder="Cari nama item..." />
+          <TabWidthSearch value={searchInput} onChange={setSearchInput} placeholder="Cari nama item..." />
           <DateFilter f={date} />
         </div>
 

@@ -6,6 +6,7 @@ import { loadMe } from '../../utils/pengajuanAccess.js';
 import { postPurchaseJournal, postAffiliateShareJournal, businessName } from '../../utils/purchaseJournal.js';
 import { businessOfCompany } from '../../config/businesses.js';
 import { pool as alfiPool } from '../../db/pool.js';
+import { normalizeFaktur, fakturDebitLines, saveFaktur } from '../../utils/purchaseFaktur.js';
 import { removeUploaded } from '../../utils/purchaseUpload.js';
 import { sanitize, audit, loadPr, writeLog } from './pengajuanActions.controller.js';
 
@@ -291,6 +292,23 @@ export async function payRequest(req, res) {
     lineNominal = pk.debit.reduce((a, x) => a + x.nominal, 0) - (lineFee || 0);
     if (lineNominal <= 0) return fail(400, 'Isi baris Debit untuk nilai pengajuan, bukan hanya biaya admin.');
   }
+  // Faktur Pembelian terlampir (draf dari form Buat Faktur) — divalidasi dulu, disimpan setelah pembayaran tercatat
+  let faktur = null;
+  if (b.faktur) {
+    if (classIds.length) return fail(400, 'Faktur hanya untuk alur akun Debit/Kredit.');
+    let raw;
+    try { raw = JSON.parse(b.faktur); } catch { return fail(400, 'Data faktur tidak valid.'); }
+    const r = await normalizeFaktur(raw, { fromPr: true, prId: id });
+    if (r.error) return fail(r.status || 400, r.error);
+    const need = fakturDebitLines(r.data);
+    for (const n of need) {
+      const have = pk.debit.filter((x) => x.account_id === n.account_id).reduce((a, x) => a + x.nominal, 0);
+      if (have + 0.005 < n.nominal) return fail(400, 'Baris Debit tidak sesuai dengan akun pada faktur. Buka ulang form bayar.');
+    }
+    const diffReason = sanitize(String(raw.diff_reason || '')).slice(0, 255);
+    if (Math.abs(r.data.total - lineNominal) > 0.5 && !diffReason) return fail(400, 'Total faktur berbeda dengan total pengajuan. Isi alasan selisih.');
+    faktur = { data: r.data, diffReason: diffReason || null };
+  }
   const method = ['cash', 'kredit'].includes(b.payment_method) ? b.payment_method : null;
   if (!method) return fail(400, 'Metode pembayaran (Tunai/Kredit) wajib dipilih.');
   // Bukti boleh berupa file baru atau lampiran pengajuan yang sudah ada
@@ -460,8 +478,18 @@ export async function payRequest(req, res) {
       console.error('[purchasing.payRequest/journal]', e);
       journal = { status: 'GAGAL', message: 'Pembayaran tercatat, tetapi jurnal gagal dibuat. Coba jurnalkan ulang.' };
     }
+    let fakturInfo = null;
+    if (faktur) {
+      try {
+        fakturInfo = await saveFaktur(faktur.data, { prId: id, prCode: pr.pr_code, diffReason: faktur.diffReason, req });
+      } catch (e) {
+        console.error('[purchasing.payRequest/faktur]', e);
+        fakturInfo = { error: e.http ? e.message : 'Faktur gagal disimpan. Pembayaran tercatat; buat faktur dari menu Faktur Pembelian.' };
+      }
+    }
     res.json({
       success: true,
+      faktur: fakturInfo,
       message: reimburse ? 'Pembayaran reimburse dicatat — reimburse selesai.' : method === 'kredit' ? 'PR kredit diterbitkan.' : 'Pembayaran dicatat.',
       journal,
     });
