@@ -145,7 +145,7 @@ export default function Home({ embedded = false }) {
 
       <main className="relative z-10 mx-auto flex w-full max-w-[1600px] flex-grow flex-col gap-5 p-3 sm:p-4 lg:gap-6 lg:p-6">
         {/* Banner */}
-        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-r from-white to-white p-5 shadow-[0_10px_24px_-14px_rgb(var(--brand-700)/0.35),inset_0_-4px_0_rgb(var(--gold-400))] sm:rounded-3xl sm:p-8">
+        <div className="relative overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-r from-white to-white p-5 shadow-[0_10px_24px_-14px_rgb(var(--brand-700)/0.35),inset_0_-4px_0_rgb(var(--gold-400))] sm:rounded-3xl sm:p-7">
           {/* Ilustrasi dompet dan koin, dibuat samar seperti bayangan */}
           <svg aria-hidden="true" viewBox="0 0 260 150" fill="none" className="pointer-events-none absolute bottom-3 right-5 hidden h-[88%] overflow-visible w-auto md:right-10 lg:right-16 text-brand-700 sm:block">
             {/* Bayangan alas */}
@@ -183,10 +183,10 @@ export default function Home({ embedded = false }) {
             <path d="M229 63 Q229 71 237 71 Q229 71 229 79 Q229 71 221 71 Q229 71 229 63 Z" fill="rgb(var(--gold-400))" opacity=".42" />
             <path d="M184 28 Q184 34 190 34 Q184 34 184 40 Q184 34 178 34 Q184 34 184 28 Z" fill="rgb(var(--gold-400))" opacity=".32" />
           </svg>
-          <p className="relative text-[11px] font-semibold uppercase tracking-widest text-slate-400">{today}</p>
+          <p className="relative text-xs font-semibold uppercase tracking-widest text-slate-400">{today}</p>
           <h1 className="relative mt-2 tracking-tight">
             <span className="block text-base font-bold text-slate-600 sm:text-lg">{greeting()}</span>
-            <span className="mt-0.5 block text-2xl font-extrabold text-brand-700 sm:text-4xl">{fullName}</span>
+            <span className="mt-0.5 block text-3xl font-extrabold text-brand-700 sm:text-4xl">{fullName}</span>
           </h1>
           <p key={sloganIndex} className="relative mt-2 text-xs text-slate-500 sm:text-sm">
             {SLOGANS[sloganIndex]}
@@ -195,8 +195,8 @@ export default function Home({ embedded = false }) {
 
         {/* Menu cepat */}
         <div>
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Menu Utama Alora Finance</h3>
+          <div className="mb-3.5 flex items-center justify-between gap-2">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">Menu Utama Alora Finance</h3>
           </div>
           <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
             {MENU_ITEMS.filter((m) => !isPathHidden(m.path)).map((base) => {
@@ -209,18 +209,18 @@ export default function Home({ embedded = false }) {
                   type="button"
                   disabled={soon}
                   onClick={() => navigate(item.path)}
-                  className={`group flex flex-col items-center rounded-2xl border border-slate-200/80 bg-white p-4 text-center transition-all duration-300 ${soon
+                  className={`group flex flex-col items-center rounded-2xl border border-slate-200/80 bg-white px-4 py-4 text-center transition-all duration-300 ${soon
                     ? 'cursor-not-allowed opacity-70'
                     : 'cursor-pointer transform hover:-translate-y-1 hover:border-brand-600/60 hover:shadow-md'
                     }`}
                 >
                   <div className={`mb-2.5 rounded-2xl p-3 transition-all duration-200 ${soon ? '' : 'group-hover:scale-110'} ${item.iconWrap}`}>
-                    <Icon className="h-5 w-5" />
+                    <Icon className="h-[22px] w-[22px]" />
                   </div>
-                  <span className={`text-xs font-bold text-slate-800 transition-colors ${soon ? '' : item.labelHover}`}>
+                  <span className={`text-[13px] font-bold text-slate-800 transition-colors ${soon ? '' : item.labelHover}`}>
                     {item.label}
                   </span>
-                  <span className="mt-1 hidden text-[9px] text-slate-400 sm:inline">
+                  <span className="mt-1 hidden text-[10px] text-slate-400 sm:inline">
                     {soon ? 'Segera hadir' : item.hint}
                   </span>
                 </button>
