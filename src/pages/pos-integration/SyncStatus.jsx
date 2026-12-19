@@ -268,7 +268,7 @@ function DetailBatch({ date, row, onBack, onPosted }) {
 }
 
 // ═════════════════════ SINKRONISASI HARIAN ══════════════════════════════
-// Tanggal dipilih di header halaman induk (Front Office Cashier) dan dikirim lewat props
+// Tanggal dipilih di header halaman induk (Frontliner Kasir) dan dikirim lewat props
 export function defaultSyncDate(params) {
   const qd = params?.get("date");
   if (qd && /^\d{4}-\d{2}-\d{2}$/.test(qd)) return qd;
@@ -343,7 +343,7 @@ export default function PosIntegration({ date, tick }) {
 
       {mapMissing.length > 0 && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-          Pemetaan akun belum lengkap: {mapMissing.map((m) => m.label).join(", ")}. Lengkapi di <Link to="/finance-ho/pengaturan/pemetaan-akun" className="font-bold underline">Pengaturan › Pemetaan akun</Link>.
+          Pemetaan akun belum lengkap: {mapMissing.map((m) => m.label).join(", ")}. Lengkapi di <Link to="/finance-ho/pengaturan/pemetaan-akun" state={{ newTab: true }} className="font-bold underline">Pengaturan › Pemetaan akun</Link>.
         </div>
       )}
 
@@ -456,7 +456,7 @@ export default function PosIntegration({ date, tick }) {
         {showMap && (
           <p className="border-t border-slate-100 px-4 pt-3 text-[11px] text-slate-500">
             Ubah pemetaan layanan dan metode bayar di{" "}
-            <Link to="/finance-ho/pengaturan/pemetaan-akun" className="font-bold text-brand-700 hover:underline">Pengaturan › Pemetaan akun</Link>.
+            <Link to="/finance-ho/pengaturan/pemetaan-akun" state={{ newTab: true }} className="font-bold text-brand-700 hover:underline">Pengaturan › Pemetaan akun</Link>.
           </p>
         )}
         {showMap && (

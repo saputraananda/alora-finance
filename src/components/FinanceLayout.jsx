@@ -691,10 +691,24 @@ export default function FinanceLayout({ routes }) {
     const st = location.state && typeof location.state === "object" ? { ...location.state } : null;
     const closeFlag = Boolean(st?.closeTab); // form selesai disimpan: gantikan entri form agar Kembali tidak membuka form lagi
     if (st) delete st.closeTab;
+    // Tautan saran ke halaman lain (state.newTab): buka di tab baru, atau pindah ke tab yang sudah menampilkannya
+    const wantNewTab = Boolean(st?.newTab);
+    if (st) delete st.newTab;
     const keepState = st && Object.keys(st).length ? st : null;
     const here = curOf(act);
+    if (wantNewTab) {
+      const same = tabsRef.current.find((t) => { const c = curOf(t); return c.pathname === location.pathname && c.search === location.search; });
+      if (same) {
+        if (same.id !== act.id) {
+          setTrail((tr) => [...tr.filter((k) => k !== act.id && k !== same.id), act.id].slice(-20));
+          setActiveId(same.id);
+          setMounted((m) => (m.has(same.id) ? m : new Set(m).add(same.id)));
+        }
+        return;
+      }
+    }
     // Tab Dashboard terkunci: halaman lain tidak menggantikannya, tetapi dibuka di tab baru
-    if (isPinned(act.id) && key !== keyOf(DEFAULT_PATH)) {
+    if ((isPinned(act.id) && key !== keyOf(DEFAULT_PATH)) || wantNewTab) {
       if (tabsRef.current.length >= MAX_TABS) {
         setNotice(`Batas ${MAX_TABS} tab tercapai. Tutup satu tab dulu sebelum membuka halaman lain.`);
         mirror(here);

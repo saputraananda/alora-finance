@@ -284,7 +284,7 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
             {(paidNoJournal || /belum dipetakan/i.test(`${notice} ${actionError}`)) && (
               <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
                 Jurnal belum bisa dibuat bila ada klasifikasi yang belum punya akun. Atur di{" "}
-                <Link to={settingsPath("klasifikasi")} className="font-bold underline">Pengaturan › Klasifikasi Pengajuan</Link>, lalu kembali ke sini dan klik Buat jurnal.
+                <Link to={settingsPath("klasifikasi")} state={{ newTab: true }} className="font-bold underline">Pengaturan › Klasifikasi Pengajuan</Link>, lalu kembali ke sini dan klik Buat jurnal.
               </p>
             )}
             {affiliate && !rejecting && (
