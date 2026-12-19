@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { ImageLink } from "../../components/ui/ImageDialog";
 import {
   HiOutlineArrowDownTray,
   HiOutlineBanknotes,
@@ -130,9 +131,9 @@ function VoidAttachment({ url }) {
   const [bad, setBad] = useState(false);
   if (!url) return <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-dashed border-slate-200 text-slate-300"><HiOutlinePaperClip className="h-4 w-4" /></span>;
   return (
-    <a href={url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title="Buka lampiran" className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-slate-400 hover:border-brand-300">
+    <ImageLink href={url} image onClick={(e) => e.stopPropagation()} title="Lihat lampiran" className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-slate-400 hover:border-brand-300">
       {bad ? <HiOutlinePaperClip className="h-4 w-4" /> : <img src={url} alt="Lampiran" onError={() => setBad(true)} className="h-full w-full object-cover" />}
-    </a>
+    </ImageLink>
   );
 }
 

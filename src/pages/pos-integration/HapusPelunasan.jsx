@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ImageLink } from "../../components/ui/ImageDialog";
 import { createPortal } from "react-dom";
 import {
   HiOutlineBanknotes,
@@ -46,9 +47,9 @@ function Attachment({ url }) {
   const [bad, setBad] = useState(false);
   if (!url) return <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-dashed border-slate-200 text-slate-300"><HiOutlinePaperClip className="h-4 w-4" /></span>;
   return (
-    <a href={url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} title="Buka lampiran" className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-slate-400 hover:border-brand-300">
+    <ImageLink href={url} image onClick={(e) => e.stopPropagation()} title="Lihat lampiran" className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 text-slate-400 hover:border-brand-300">
       {bad ? <HiOutlinePaperClip className="h-4 w-4" /> : <img src={url} alt="Lampiran" onError={() => setBad(true)} className="h-full w-full object-cover" />}
-    </a>
+    </ImageLink>
   );
 }
 
@@ -95,7 +96,7 @@ function DetailModal({ r, onClose, onDecide }) {
             <p className="mt-1 whitespace-pre-line rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-700">{r.reason || "—"}</p>
           </div>
           {r.attachment && (
-            <a href={r.attachment} target="_blank" rel="noreferrer" className="block"><img src={r.attachment} alt="Lampiran" className="max-h-64 w-full rounded-xl border border-slate-200 object-contain" /></a>
+            <ImageLink href={r.attachment} image className="block"><img src={r.attachment} alt="Lampiran" className="max-h-64 w-full cursor-zoom-in rounded-xl border border-slate-200 object-contain" /></ImageLink>
           )}
           {r.status !== "Pending" && (
             <p className="rounded-xl border border-slate-200 px-3 py-2 text-[11px] text-slate-600">

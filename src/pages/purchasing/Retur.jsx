@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ImageLink } from "../../components/ui/ImageDialog";
 import { createPortal } from "react-dom";
 import { HiOutlineArrowUturnLeft, HiOutlineCheck, HiOutlineDocumentText, HiOutlinePhoto, HiOutlinePlus, HiOutlineXMark } from "react-icons/hi2";
 import { api, apiFileUrl, authHeaders } from "../../lib/api";
@@ -433,7 +434,7 @@ function DetailModal({ id, onClose }) {
           </div>
           {d.proofs.length > 0 && (
             <div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">Foto bukti</p>
-              <div className="flex flex-wrap gap-2">{d.proofs.map((f) => <a key={f} href={proofUrl(f)} target="_blank" rel="noreferrer"><img src={proofUrl(f)} alt="Bukti retur" className="h-20 w-20 rounded-lg border border-slate-200 object-cover" /></a>)}</div></div>
+              <div className="flex flex-wrap gap-2">{d.proofs.map((f) => <ImageLink key={f} href={proofUrl(f)} image alt="Bukti retur"><img src={proofUrl(f)} alt="Bukti retur" className="h-20 w-20 cursor-zoom-in rounded-lg border border-slate-200 object-cover" /></ImageLink>)}</div></div>
           )}
         </>
       )}

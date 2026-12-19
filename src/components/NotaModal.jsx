@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import ImageDialog from "./ui/ImageDialog";
 import { createPortal } from "react-dom";
 import { HiOutlineChevronDown, HiOutlineChevronUp, HiOutlineExclamationTriangle, HiOutlinePhoto, HiOutlineReceiptPercent, HiOutlineXMark } from "react-icons/hi2";
 import { api } from "../lib/api";
@@ -33,12 +34,13 @@ const Card = ({ className = "", children }) => <div className={`min-w-0 rounded-
 
 function Proof({ p, onOpen }) {
   const [bad, setBad] = useState(false);
+  const [open, setOpen] = useState(false);
   const isPdf = /\.pdf($|\?)/i.test(p.path || p.url || "");
   const showImg = p.url && !bad && !isPdf;
   return (
     <figure className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       {showImg ? (
-        <button type="button" onClick={() => onOpen(p.url)} className="block w-full"><img src={p.url} alt={p.label} onError={() => setBad(true)} className="h-32 w-full object-cover" loading="lazy" /></button>
+        <button type="button" onClick={() => setOpen(true)} className="block w-full"><img src={p.url} alt={p.label} onError={() => setBad(true)} className="h-32 w-full object-cover" loading="lazy" /></button>
       ) : p.url && isPdf ? (
         <a href={p.url} target="_blank" rel="noreferrer" className="flex h-32 flex-col items-center justify-center gap-1 bg-slate-50 p-2 text-center text-[11px] font-bold underline" style={{ color: WINE }}>Lihat PDF bukti bayar</a>
       ) : (
@@ -49,6 +51,7 @@ function Proof({ p, onOpen }) {
         </div>
       )}
       <figcaption className="truncate px-2 py-1.5 text-[10px] text-slate-500" title={p.label}>{p.label}</figcaption>
+      {open && <ImageDialog src={p.url} alt={p.label} onClose={() => setOpen(false)} />}
     </figure>
   );
 }
@@ -190,7 +193,7 @@ export default function NotaModal({ transactionId, orderNo, onClose }) {
                   <p className="mt-2 rounded-xl border border-dashed border-slate-200 bg-white p-4 text-center text-slate-400">Tidak ada foto bukti pembayaran pada nota ini.</p>
                 ) : (
                   <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-                    {proofs.map((p, k) => <Proof key={k} p={p} onOpen={(u) => window.open(u, "_blank", "noopener")} />)}
+                    {proofs.map((p, k) => <Proof key={k} p={p} />)}
                   </div>
                 )}
               </Card>

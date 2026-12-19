@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { ImageLink } from "./ui/ImageDialog";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
@@ -251,15 +252,14 @@ export function DetailJurnalModal({ open, journalId, onClose, onReversed, onEdit
               )}
 
               {data.attachment_url && (
-                <a
+                <ImageLink
                   href={data.attachment_url}
-                  target="_blank"
-                  rel="noreferrer"
+                  hint={data.attachment_name || ""}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-brand-400 hover:text-brand-700"
                 >
                   <HiOutlinePaperClip className="h-4 w-4" />
                   Lampiran: {data.attachment_name || "lihat file"}
-                </a>
+                </ImageLink>
               )}
 
               {data.reverses_entry_no && (

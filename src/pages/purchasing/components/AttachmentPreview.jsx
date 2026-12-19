@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ImageLink } from "../../../components/ui/ImageDialog";
 import { HiOutlineDocumentText } from "react-icons/hi2";
 import { authHeaders } from "../../../lib/api";
 
@@ -48,7 +49,7 @@ export default function AttachmentPreview({ prId, file }) {
     </>
   );
   return url ? (
-    <a href={url} target="_blank" rel="noreferrer" className="block min-w-0 transition hover:opacity-80">{body}</a>
+    <ImageLink href={url} image={!!isImage} alt={name} className="block min-w-0 transition hover:opacity-80">{body}</ImageLink>
   ) : (
     <div className="min-w-0">{body}</div>
   );

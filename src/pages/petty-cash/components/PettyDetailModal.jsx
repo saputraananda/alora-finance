@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ImageLink } from "../../../components/ui/ImageDialog";
 import { createPortal } from "react-dom";
 import { HiOutlineXMark } from "react-icons/hi2";
 import { api } from "../../../lib/api";
@@ -149,9 +150,9 @@ export default function PettyDetailModal({ id, onClose, onChanged }) {
                     <a href={d.receipt_url} target="_blank" rel="noreferrer" className="font-semibold underline">Coba buka alamatnya</a>
                   </p>
                 ) : d.receipt_url ? (
-                  <a href={d.receipt_url} target="_blank" rel="noreferrer">
-                    <img src={d.receipt_url} alt="Bukti petty cash" className="max-h-64 rounded-xl border border-slate-200 object-contain" onError={() => setImgFailed(true)} />
-                  </a>
+                  <ImageLink href={d.receipt_url} image alt="Bukti petty cash">
+                    <img src={d.receipt_url} alt="Bukti petty cash" className="max-h-64 cursor-zoom-in rounded-xl border border-slate-200 object-contain" onError={() => setImgFailed(true)} />
+                  </ImageLink>
                 ) : d.has_receipt ? (
                   <p className="text-xs text-amber-600">Ada bukti di POS, tetapi alamat server gambar belum diatur (POS_ASSET_BASE_URL).</p>
                 ) : (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { ImageLink } from "../../components/ui/ImageDialog";
 import { createPortal } from "react-dom";
 import { HiOutlineArrowUpTray, HiOutlineChevronLeft, HiOutlineChevronRight, HiOutlineClipboardDocument, HiOutlineDocumentArrowDown, HiOutlineDocumentText, HiOutlinePhoto, HiOutlineXMark } from "react-icons/hi2";
 import { api, apiFileUrl, authHeaders } from "../../lib/api";
@@ -97,7 +98,7 @@ function Proof({ src, caption }) {
   if (/\.pdf($|\?)/i.test(src)) return <PdfLink href={src} caption={caption} />;
   return (
     <figure>
-      <a href={src} target="_blank" rel="noreferrer"><img src={src} alt={caption} onError={() => setBad(true)} className="max-h-56 rounded-xl border border-slate-200 object-cover" /></a>
+      <ImageLink href={src} image alt={caption}><img src={src} alt={caption} onError={() => setBad(true)} className="max-h-56 cursor-zoom-in rounded-xl border border-slate-200 object-cover" /></ImageLink>
       <figcaption className="mt-1 text-[11px] font-semibold text-slate-500">{caption}</figcaption>
     </figure>
   );

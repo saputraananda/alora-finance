@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { ImageLink } from "../../../components/ui/ImageDialog";
 import { HiOutlineCheckCircle, HiOutlineDocumentText, HiOutlineXMark } from "react-icons/hi2";
 
 // Pratinjau file yang baru dipilih (belum terkirim): gambar tampil sebagai thumbnail,
@@ -20,9 +21,9 @@ export default function PickedFilePreview({ file, onRemove, className = "h-28 w-
   return (
     <div className={`relative shrink-0 overflow-hidden rounded-xl border border-success-300 bg-white ${className}`} title={file.name}>
       {isImage && url ? (
-        <a href={url} target="_blank" rel="noreferrer">
+        <ImageLink href={url} image alt={file.name}>
           <img src={url} alt={file.name} className="h-full w-full object-cover" />
-        </a>
+        </ImageLink>
       ) : (
         <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-slate-50 px-2 text-center">
           <HiOutlineDocumentText className="h-7 w-7 text-rose-500" />
