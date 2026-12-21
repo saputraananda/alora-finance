@@ -4,7 +4,7 @@ import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { employeeNames, assetUrl } from "./nota.controller.js";
 
 // ════════════════════════════════════════════════════════════════════════════
-// FRONT OFFICE CASHIER — riwayat transaksi POS untuk tim Finance (BACA SAJA).
+// Frontliner Kasir — riwayat transaksi POS untuk tim Finance (BACA SAJA).
 // Isinya sama seperti menu Riwayat di my-waschen: Transaksi · Refund · Void.
 // ════════════════════════════════════════════════════════════════════════════
 
@@ -13,7 +13,8 @@ const list = (v) => (v == null || v === "" ? [] : String(v).split(",").map((x) =
 const nums = (v) => list(v).map(Number).filter((n) => Number.isFinite(n) && n > 0);
 
 // Metode bayar di filter = awalan nama metode di POS (mis. "Transfer" mencakup "Transfer Bank (BCA ...)")
-const METHOD_PREFIX = { TUNAI: "Tunai", TRANSFER: "Transfer", QRIS: "QRIS", EDC: "EDC", DEPOSIT: "Potong Saldo" };
+// Sama dengan 8 pilihan di Pengaturan › Metode Pembayaran (EDC dan QRIS dipisah per bank)
+const METHOD_PREFIX = { TUNAI: "Tunai", TRANSFER: "Transfer", EDC_BCA: "EDC BCA", EDC_BSI: "EDC BSI", EDC_BRI: "EDC BRI", QRIS_BCA: "QRIS Statis BCA", QRIS_BSI: "QRIS Statis BSI", DEPOSIT: "Potong Saldo" };
 const methodClass = (m = "") => {
   const s = String(m).trim().toLowerCase();
   if (s.startsWith("tunai")) return "TUNAI";

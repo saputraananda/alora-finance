@@ -26,6 +26,7 @@ import PettyCash from './pages/petty-cash';
 import DashboardInventory from './pages/inventory/DashboardInventory';
 import ManajemenInventory from './pages/inventory/ManajemenInventory';
 import StoreRequest from './pages/inventory/StoreRequest';
+import StockOpname from './pages/inventory/StockOpname';
 import AntarPerusahaan from './pages/antar-perusahaan';
 
 // Halaman Alora Finance. Path RELATIF terhadap "/finance-ho/*": dirender oleh FinanceLayout sebagai tab
@@ -47,6 +48,7 @@ const FINANCE_ROUTES = [
   { path: 'petty-cash', element: <PettyCash /> },
   { path: 'inventory/dashboard', element: <DashboardInventory /> },
   { path: 'inventory/manajemen', element: <ManajemenInventory /> },
+  { path: 'inventory/stock-opname', element: <StockOpname /> },
   { path: 'inventory/store-request', element: <StoreRequest /> },
   { path: 'aset-tetap', element: <AsetTetap /> },
   { path: 'rekonsiliasi', element: <Rekonsiliasi /> },

@@ -4,6 +4,7 @@ import { resolveRange } from "./dashboard.controller.js";
 import { computeAging } from "../../utils/aging.js";
 import { parseUnit } from "../../utils/unit.js";
 import { loadStartDates, beforeStart } from "../../utils/outletStart.js";
+import { onlineBaseSql } from "../../utils/payMethod.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // DASHBOARD — REKONSILIASI, PERLU TINDAKAN, AGING, REKON & KAS
@@ -147,7 +148,7 @@ export async function getDashboardOverview(req, res) {
       // QRIS/EDC yang sudah dicocokkan ke mutasi bank (ref_key "cabang|tanggal|metode")
       pool
         .query(
-          `SELECT DISTINCT i.outlet_id, SUBSTRING_INDEX(i.ref_key, '|', -1) AS method, SUBSTRING_INDEX(SUBSTRING_INDEX(i.ref_key, '|', 2), '|', -1) AS d
+          `SELECT DISTINCT i.outlet_id, ${onlineBaseSql("SUBSTRING_INDEX(i.ref_key, '|', -1)")} AS method, SUBSTRING_INDEX(SUBSTRING_INDEX(i.ref_key, '|', 2), '|', -1) AS d
            FROM tr_recon_match_item i JOIN tr_recon_match m ON m.id = i.match_id AND m.undone_at IS NULL
            WHERE i.side = 'INTERNAL' AND i.ref_type = 'POS_ONLINE'
              AND SUBSTRING_INDEX(SUBSTRING_INDEX(i.ref_key, '|', 2), '|', -1) BETWEEN ? AND ?`,

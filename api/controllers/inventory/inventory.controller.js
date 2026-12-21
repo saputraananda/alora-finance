@@ -2,11 +2,11 @@ import { pool as alfiPool, myWaschenPool, mainPool, getUserNames } from '../../d
 
 // ════════════════════════════════════════════════════════════════════════════
 // INVENTORY
-// Stok, katalog item, outlet, dan log pergerakan dibaca dari POS my-waschen (HANYA DIBACA).
-// Pengecualian (izin user 2026-12-08): Pemakaian Harian menulis ke POS tr_stock_opname, tr_inventory_stock (qty_current), tr_inventory_log.
-// Selain itu yang ditulis HANYA di DB alfi:
-//   • tr_inventory_opname — hasil hitung fisik (Aktual) Stock Opname. Stok di POS TIDAK berubah.
-//   • tr_store_request   — permintaan barang (item, jumlah, Target Tiba) yang di-ACC / ditolak Finance.
+// Stok, katalog item, outlet, dan log pergerakan dibaca dari POS my-waschen.
+// Menulis ke POS (izin user): Pemakaian Harian (2026-12-08); Stock Opname menyamakan stok dengan Aktual dan
+// Terima kiriman Gudang Sentral menambah stok cabang (2026-12-21) — tr_inventory_stock, tr_inventory_log, tr_stock_opname.
+// Di DB alfi: tr_inventory_opname (hasil opname), tr_central_stock(+_log) (Gudang Sentral),
+//   tr_central_transfer(+_item) (Kirim ke Cabang), tr_store_request.
 // ════════════════════════════════════════════════════════════════════════════
 
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
@@ -162,52 +162,106 @@ export async function dashboard(req, res) {
   }
 }
 
-// GET /inventory/stock?outlet_id=&search=&low_only=1&owner= — daftar stok seperti Manajemen Inventory di SuperApp (HANYA DIBACA dari POS).
-// Seharusnya = pemakaian menurut BOM layanan yang selesai; Aktual = pemakaian harian yang diinput tim; Selisih = Seharusnya − Aktual.
+// ── Manajemen Inventory (tahap6) ─────────────────────────────────────────────
+// Kolom: Item, Satuan, Stok awal, In, Out, Stok akhir, Min, Harga, Status. Periode = sejak Stok Awal periode (period_start).
+// Model stok POS/SuperApp: Sisa = qty_opening − Σ pemakaian harian sejak period_start. Barang masuk/keluar manual
+// (Restock SuperApp, Faktur, Kiriman Gudang Sentral, Stock Opname) menggeser qty_opening dan tercatat In/Out di tr_inventory_log.
+//   In        = Σ log In sejak period_start (tanpa "Dikembalikan" POS: reference_type 'opname', itu koreksi pemakaian)
+//   Out       = Σ pemakaian harian (tr_stock_opname) + Σ log Out manual sejak period_start
+//   Stok awal = qty_opening − In + Out manual        → Stok awal + In − Out = Stok akhir (qty_current)
+// Harga = harga satuan faktur pembelian terakhir untuk item itu (alfi).
+export const CENTRAL = 'central';
+const isCentral = (v) => String(v || '') === CENTRAL;
+
+async function lastPrices({ itemIds = [], names = [] }) {
+  const byId = {}; const byName = {};
+  const ids = [...new Set(itemIds.map(Number).filter(Boolean))];
+  if (ids.length) {
+    const [r] = await alfiPool.query(
+      `SELECT vi.item_id, vi.price FROM tr_purchase_voucher_item vi JOIN tr_purchase_voucher v ON v.id = vi.voucher_id
+       WHERE vi.item_id IN (?) ORDER BY v.pay_date DESC, vi.id DESC`, [ids]);
+    r.forEach((x) => { if (byId[x.item_id] === undefined) byId[x.item_id] = n(x.price); });
+  }
+  const nm = [...new Set(names.map((s) => String(s || '').toLowerCase()).filter(Boolean))];
+  if (nm.length) {
+    const [r] = await alfiPool.query(
+      `SELECT LOWER(vi.item_name) AS k, vi.price FROM tr_purchase_voucher_item vi JOIN tr_purchase_voucher v ON v.id = vi.voucher_id
+       WHERE vi.item_id IS NULL AND LOWER(vi.item_name) IN (?) ORDER BY v.pay_date DESC, vi.id DESC`, [nm]);
+    r.forEach((x) => { if (byName[x.k] === undefined) byName[x.k] = n(x.price); });
+  }
+  return { byId, byName };
+}
+
+async function listCentralStock(req, res) {
+  const search = clean(req.query.search, 60);
+  const params = [];
+  let where = '1=1';
+  if (search) { where = '(cs.item_name LIKE ? OR cs.unit LIKE ?)'; params.push(`%${search}%`, `%${search}%`); }
+  const [rows] = await alfiPool.query(
+    `SELECT cs.id, cs.item_id, cs.item_name, cs.unit, cs.qty,
+            COALESCE(SUM(CASE WHEN l.movement = 'In' THEN l.qty END), 0) AS qin,
+            COALESCE(SUM(CASE WHEN l.movement = 'Out' THEN l.qty END), 0) AS qout
+     FROM tr_central_stock cs LEFT JOIN tr_central_stock_log l ON l.stock_id = cs.id
+     WHERE ${where} GROUP BY cs.id ORDER BY cs.item_name`, params);
+  const pr = await lastPrices({ itemIds: rows.map((r) => r.item_id), names: rows.filter((r) => !r.item_id).map((r) => r.item_name) });
+  const data = rows.map((r) => {
+    const end = q3(r.qty);
+    return {
+      id: r.id, central_id: r.id, item_id: r.item_id, item_name: r.item_name, item_unit: r.unit || '', owner_role: '',
+      qty_start: q3(end - n(r.qin) + n(r.qout)), qty_in: q3(r.qin), qty_out: q3(r.qout), qty_end: end, min_stock: null,
+      price: r.item_id ? pr.byId[r.item_id] ?? null : pr.byName[String(r.item_name).toLowerCase()] ?? null,
+      period_start: null, is_low: false,
+    };
+  });
+  res.json({ central: true, data, summary: { totalItems: data.length, lowStockCount: 0, totalQty: q3(data.reduce((a, r) => a + r.qty_end, 0)) } });
+}
+
+// GET /inventory/stock?outlet_id=<id|central>&search=&low_only=1&owner=
 export async function listStock(req, res) {
   try {
+    if (isCentral(req.query.outlet_id)) return await listCentralStock(req, res);
     const outletId = n(req.query.outlet_id);
-    if (!outletId) return res.status(400).json({ message: 'Pilih outlet' });
+    if (!outletId) return res.status(400).json({ message: 'Pilih gudang' });
     const search = clean(req.query.search, 60);
     const owner = clean(req.query.owner, 40);
     const lowOnly = String(req.query.low_only || '') === '1';
     const where = ['s.outlet_id = ?', 's.is_active = 1'];
-    const params = [outletId, outletId];
+    const params = [outletId, outletId, outletId];
     if (search) { where.push('(i.code LIKE ? OR i.name LIKE ? OR u.symbol LIKE ? OR u.name LIKE ?)'); const l = `%${search}%`; params.push(l, l, l, l); }
     if (owner) { where.push("FIND_IN_SET(?, REPLACE(COALESCE(i.owner_role, ''), ', ', ',')) > 0"); params.push(owner); }
     if (lowOnly) where.push('s.min_stock > 0 AND s.qty_current <= s.min_stock');
     const [rows] = await myWaschenPool.query(
       `SELECT s.id, s.item_id, s.qty_opening, s.qty_current, s.min_stock, s.period_start,
               i.code AS item_code, i.name AS item_name, u.symbol AS item_unit, i.owner_role,
-              (SELECT COALESCE(SUM(o2.qty_used), 0) FROM tr_stock_opname o2
-                WHERE o2.outlet_id = s.outlet_id AND o2.item_id = s.item_id AND (s.period_start IS NULL OR o2.usage_date >= s.period_start)) AS qty_actual,
-              COALESCE(ex.qty_expected, 0) AS qty_expected,
+              COALESCE(us.used, 0) AS used, COALESCE(lg.qin, 0) AS qin, COALESCE(lg.qout, 0) AS qout,
               CASE WHEN s.min_stock > 0 AND s.qty_current <= s.min_stock THEN 1 ELSE 0 END AS is_low
        FROM tr_inventory_stock s
        JOIN mst_inventory_item i ON i.id = s.item_id
        LEFT JOIN mst_unit u ON u.id = i.unit_id
        LEFT JOIN (
-         SELECT s2.id AS stock_id, SUM(td.qty * si.qty_per_service) AS qty_expected
-         FROM tr_inventory_stock s2
-         JOIN mst_service_inventory si ON si.item_id = s2.item_id AND si.is_active = 1
-         JOIN tr_transaction t ON t.outlet_id = s2.outlet_id
-         JOIN tr_transaction_detail td ON td.transaction_id = t.id AND td.service_id = si.service_id
-         WHERE s2.outlet_id = ? AND s2.is_active = 1
-           AND td.item_work_status IN ('Selesai', 'Siap Diambil', 'Siap Diantar')
-           AND (s2.period_start IS NULL OR DATE(COALESCE(td.item_completed_at, t.order_date)) >= s2.period_start)
-         GROUP BY s2.id
-       ) ex ON ex.stock_id = s.id
+         SELECT o.item_id, SUM(o.qty_used) AS used FROM tr_stock_opname o
+         JOIN tr_inventory_stock s2 ON s2.outlet_id = o.outlet_id AND s2.item_id = o.item_id
+         WHERE o.outlet_id = ? AND (s2.period_start IS NULL OR o.usage_date >= s2.period_start) GROUP BY o.item_id
+       ) us ON us.item_id = s.item_id
+       LEFT JOIN (
+         SELECT l.item_id, SUM(CASE WHEN l.movement_type = 'In' THEN l.qty ELSE 0 END) AS qin, SUM(CASE WHEN l.movement_type = 'Out' THEN l.qty ELSE 0 END) AS qout
+         FROM tr_inventory_log l
+         JOIN tr_inventory_stock s3 ON s3.outlet_id = l.outlet_id AND s3.item_id = l.item_id
+         WHERE l.outlet_id = ? AND l.movement_type IN ('In', 'Out') AND COALESCE(l.reference_type, '') <> 'opname'
+           AND (s3.period_start IS NULL OR l.created_at >= s3.period_start) GROUP BY l.item_id
+       ) lg ON lg.item_id = s.item_id
        WHERE ${where.join(' AND ')}
        ORDER BY i.name ASC`, params);
     const [[sm]] = await myWaschenPool.query(
       `SELECT COUNT(*) AS total_items, COALESCE(SUM(CASE WHEN s.min_stock > 0 AND s.qty_current <= s.min_stock THEN 1 ELSE 0 END), 0) AS low_stock_count, COALESCE(SUM(s.qty_current), 0) AS total_qty
        FROM tr_inventory_stock s WHERE s.outlet_id = ? AND s.is_active = 1`, [outletId]);
+    const pr = await lastPrices({ itemIds: rows.map((r) => r.item_id) });
     res.json({
       data: rows.map((r) => ({
         id: r.id, item_id: r.item_id, item_code: r.item_code, item_name: r.item_name, item_unit: r.item_unit, owner_role: r.owner_role || '',
-        qty_opening: n(r.qty_opening), period_start: r.period_start ? String(r.period_start).slice(0, 10) : null, min_stock: n(r.min_stock),
-        qty_expected: q3(r.qty_expected), qty_actual: q3(r.qty_actual), qty_remaining: q3(r.qty_current), qty_variance: q3(n(r.qty_expected) - n(r.qty_actual)),
-        is_low: Number(r.is_low) === 1,
+        period_start: r.period_start ? String(r.period_start).slice(0, 10) : null,
+        qty_start: q3(n(r.qty_opening) - n(r.qin) + n(r.qout)), qty_in: q3(r.qin), qty_out: q3(n(r.used) + n(r.qout)), qty_end: q3(r.qty_current),
+        min_stock: n(r.min_stock), price: pr.byId[r.item_id] ?? null, is_low: Number(r.is_low) === 1,
       })),
       summary: { totalItems: n(sm.total_items), lowStockCount: n(sm.low_stock_count), totalQty: q3(sm.total_qty) },
     });
@@ -309,30 +363,46 @@ export async function saveDailyUsage(req, res) {
   }
 }
 
-// GET /inventory/opname?outlet_id=&date=&search= — stok sistem POS + hasil opname alfi pada tanggal itu
+// ── Stock Opname (tahap6) ────────────────────────────────────────────────────
+// Gudang = cabang POS atau Gudang Sentral (alfi). Silvi mengisi Aktual lalu Simpan.
+// Hasil disimpan di alfi tr_inventory_opname (Gudang Sentral: outlet_id 0, item_id = tr_central_stock.id) DAN stok
+// disamakan dengan Aktual (izin user 2026-12-21):
+//   • cabang: seperti "Set sisa" SuperApp → qty_opening = Aktual + Σ pemakaian sejak period_start, qty_current = Aktual,
+//     log In/Out (reference_type 'alfi_opname') di POS;
+//   • Gudang Sentral: tr_central_stock.qty = Aktual, log In/Out (reference_type 'opname') di alfi.
+// Selisih (Aktual ≠ stok sistem) wajib diberi keterangan.
+
+// GET /inventory/opname?outlet_id=<id|central>&date=&search=
 export async function listOpname(req, res) {
   try {
-    const outletId = n(req.query.outlet_id);
+    const central = isCentral(req.query.outlet_id);
+    const outletId = central ? 0 : n(req.query.outlet_id);
     const date = isDate(req.query.date) ? req.query.date : todayWib();
-    if (!outletId) return res.status(400).json({ message: 'Pilih outlet' });
+    if (!central && !outletId) return res.status(400).json({ message: 'Pilih gudang' });
     const search = clean(req.query.search, 60);
-    const where = ['s.outlet_id = ?', 's.is_active = 1'];
-    const params = [outletId];
-    if (search) { where.push('(i.code LIKE ? OR i.name LIKE ?)'); params.push(`%${search}%`, `%${search}%`); }
-    const [rows] = await myWaschenPool.query(
-      `SELECT s.item_id, i.code AS item_code, i.name AS item_name, u.symbol AS unit, s.qty_opening, s.qty_current, s.min_stock, s.period_start,
-              CASE WHEN s.min_stock > 0 AND s.qty_current <= s.min_stock THEN 1 ELSE 0 END AS is_low
-       FROM tr_inventory_stock s JOIN mst_inventory_item i ON i.id = s.item_id LEFT JOIN mst_unit u ON u.id = i.unit_id
-       WHERE ${where.join(' AND ')} ORDER BY i.name`, params);
+    let rows;
+    if (central) {
+      const params = [];
+      let where = '1=1';
+      if (search) { where = 'item_name LIKE ?'; params.push(`%${search}%`); }
+      [rows] = await alfiPool.query(`SELECT id AS item_id, item_name, unit, qty AS qty_current FROM tr_central_stock WHERE ${where} ORDER BY item_name`, params);
+    } else {
+      const where = ['s.outlet_id = ?', 's.is_active = 1'];
+      const params = [outletId];
+      if (search) { where.push('(i.code LIKE ? OR i.name LIKE ?)'); params.push(`%${search}%`, `%${search}%`); }
+      [rows] = await myWaschenPool.query(
+        `SELECT s.item_id, i.name AS item_name, u.symbol AS unit, s.qty_current
+         FROM tr_inventory_stock s JOIN mst_inventory_item i ON i.id = s.item_id LEFT JOIN mst_unit u ON u.id = i.unit_id
+         WHERE ${where.join(' AND ')} ORDER BY i.name`, params);
+    }
     const [saved] = await alfiPool.query('SELECT item_id, qty_system, qty_actual, qty_diff, note, updated_at FROM tr_inventory_opname WHERE outlet_id = ? AND opname_date = ?', [outletId, date]);
     const sv = Object.fromEntries(saved.map((s) => [s.item_id, s]));
     res.json({
-      date,
+      date, central,
       data: rows.map((r) => {
         const s = sv[r.item_id];
         return {
-          item_id: r.item_id, item_code: r.item_code, item_name: r.item_name, unit: r.unit,
-          qty_opening: n(r.qty_opening), period_start: r.period_start, min_stock: n(r.min_stock), qty_system: n(r.qty_current), is_low: Number(r.is_low) === 1,
+          item_id: r.item_id, item_name: r.item_name, unit: r.unit || '', qty_system: q3(r.qty_current),
           saved: s ? { qty_actual: n(s.qty_actual), qty_diff: n(s.qty_diff), qty_system: n(s.qty_system), note: s.note || '', updated_at: s.updated_at } : null,
         };
       }),
@@ -343,47 +413,245 @@ export async function listOpname(req, res) {
   }
 }
 
-// POST /inventory/opname { outlet_id, date, lines:[{item_id, qty_actual, note}] }
-// Selisih (aktual ≠ stok sistem) wajib diberi keterangan. Tersimpan di alfi saja; stok POS tidak diubah.
+// POST /inventory/opname { outlet_id:<id|central>, lines:[{item_id, qty_actual, note}] } — tanggal opname = hari ini (WIB)
 export async function saveOpname(req, res) {
+  const central = isCentral(req.body?.outlet_id);
+  const outletId = central ? 0 : n(req.body?.outlet_id);
+  const date = todayWib();
+  const lines = Array.isArray(req.body?.lines) ? req.body.lines : [];
+  const uid = req.user?.id ?? null;
+  if (!central && !outletId) return res.status(400).json({ message: 'Pilih gudang' });
+  if (!lines.length) return res.status(400).json({ message: 'Isi Aktual minimal 1 item' });
+  for (const l of lines) {
+    if (l.qty_actual === '' || l.qty_actual === null || l.qty_actual === undefined || !(Number(l.qty_actual) >= 0)) return res.status(400).json({ message: 'Aktual harus angka 0 atau lebih' });
+  }
+  const aconn = await alfiPool.getConnection();
+  const pconn = central ? null : await myWaschenPool.getConnection();
   try {
-    const outletId = n(req.body?.outlet_id);
-    const date = isDate(req.body?.date) ? req.body.date : todayWib();
-    const lines = Array.isArray(req.body?.lines) ? req.body.lines : [];
-    if (!outletId) return res.status(400).json({ message: 'Pilih outlet' });
-    if (!lines.length) return res.status(400).json({ message: 'Tidak ada baris yang diubah' });
-
-    const ids = lines.map((l) => n(l.item_id)).filter(Boolean);
-    if (!ids.length) return res.status(400).json({ message: 'Item tidak valid' });
-    const [stock] = await myWaschenPool.query(
-      `SELECT s.item_id, i.name AS item_name, u.symbol AS unit, s.qty_current
-       FROM tr_inventory_stock s JOIN mst_inventory_item i ON i.id = s.item_id LEFT JOIN mst_unit u ON u.id = i.unit_id
-       WHERE s.outlet_id = ? AND s.is_active = 1 AND s.item_id IN (${ids.map(() => '?').join(',')})`, [outletId, ...ids]);
-    const st = Object.fromEntries(stock.map((s) => [s.item_id, s]));
-
-    const prepared = [];
+    await aconn.beginTransaction();
+    if (pconn) await pconn.beginTransaction();
+    let saved = 0;
     for (const l of lines) {
-      const s = st[n(l.item_id)];
-      if (!s) return res.status(400).json({ message: 'Item tidak ditemukan di outlet ini' });
+      const key = n(l.item_id);
       const actual = q3(l.qty_actual);
-      if (!(Number(l.qty_actual) >= 0) || l.qty_actual === '' || l.qty_actual === null) return res.status(400).json({ message: `Aktual ${s.item_name} tidak valid` });
-      const system = q3(s.qty_current);
-      const diff = q3(actual - system);
       const note = clean(l.note, 500);
-      if (diff !== 0 && !note) return res.status(400).json({ message: `Keterangan selisih ${s.item_name} wajib diisi` });
-      prepared.push([outletId, s.item_id, s.item_name, s.unit || null, date, system, actual, diff, note || null, req.user?.id ?? null]);
-    }
-    for (const p of prepared) {
-      await alfiPool.query(
+      let name; let unit; let system;
+      if (central) {
+        const [[cs]] = await aconn.query('SELECT id, item_name, unit, qty FROM tr_central_stock WHERE id = ? FOR UPDATE', [key]);
+        if (!cs) throw Object.assign(new Error('Item Gudang Sentral tidak ditemukan'), { http: 400 });
+        name = cs.item_name; unit = cs.unit; system = q3(cs.qty);
+        const diff = q3(actual - system);
+        if (diff !== 0 && !note) throw Object.assign(new Error(`Keterangan selisih ${name} wajib diisi`), { http: 400 });
+        if (diff !== 0) {
+          await aconn.query('UPDATE tr_central_stock SET qty = ? WHERE id = ?', [actual, cs.id]);
+          await aconn.query(
+            `INSERT INTO tr_central_stock_log (stock_id, movement, qty, qty_before, qty_after, reference_type, notes, created_by) VALUES (?, ?, ?, ?, ?, 'opname', ?, ?)`,
+            [cs.id, diff > 0 ? 'In' : 'Out', Math.abs(diff), system, actual, `Stock opname ${date}: ${note}`.slice(0, 255), uid]);
+        }
+      } else {
+        const [[s]] = await pconn.query(
+          `SELECT s.id, s.qty_opening, s.qty_current, s.period_start, i.name AS item_name, u.symbol AS unit
+           FROM tr_inventory_stock s JOIN mst_inventory_item i ON i.id = s.item_id LEFT JOIN mst_unit u ON u.id = i.unit_id
+           WHERE s.outlet_id = ? AND s.item_id = ? AND s.is_active = 1 LIMIT 1 FOR UPDATE`, [outletId, key]);
+        if (!s) throw Object.assign(new Error('Item tidak ditemukan di gudang ini'), { http: 400 });
+        name = s.item_name; unit = s.unit; system = q3(s.qty_current);
+        const diff = q3(actual - system);
+        if (diff !== 0 && !note) throw Object.assign(new Error(`Keterangan selisih ${name} wajib diisi`), { http: 400 });
+        if (diff !== 0) {
+          const [[u]] = await pconn.query(
+            `SELECT COALESCE(SUM(qty_used), 0) AS used FROM tr_stock_opname WHERE outlet_id = ? AND item_id = ? AND (? IS NULL OR usage_date >= ?)`,
+            [outletId, key, s.period_start, s.period_start]);
+          const opening = n(s.qty_opening);
+          const newOpening = q3(actual + n(u.used));
+          await pconn.query('UPDATE tr_inventory_stock SET qty_opening = ?, qty_current = ?, updated_at = NOW() WHERE id = ?', [newOpening, actual, s.id]);
+          await pconn.query(
+            `INSERT INTO tr_inventory_log (outlet_id, item_id, stock_id, movement_type, qty, qty_before, qty_after, employee_id, reference_type, notes)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'alfi_opname', ?)`,
+            [outletId, key, s.id, newOpening >= opening ? 'In' : 'Out', q3(Math.abs(newOpening - opening)), system, actual, uid, `Stock opname alfi ${date}: ${note}`.slice(0, 250)]);
+        }
+      }
+      await aconn.query(
         `INSERT INTO tr_inventory_opname (outlet_id, item_id, item_name, unit, opname_date, qty_system, qty_actual, qty_diff, note, created_by)
          VALUES (?,?,?,?,?,?,?,?,?,?)
          ON DUPLICATE KEY UPDATE item_name = VALUES(item_name), unit = VALUES(unit), qty_system = VALUES(qty_system), qty_actual = VALUES(qty_actual),
-           qty_diff = VALUES(qty_diff), note = VALUES(note), created_by = VALUES(created_by)`, p);
+           qty_diff = VALUES(qty_diff), note = VALUES(note), created_by = VALUES(created_by)`,
+        [outletId, key, name, unit || null, date, system, actual, q3(actual - system), note || null, uid]);
+      saved += 1;
     }
-    res.json({ message: `Stock opname tersimpan (${prepared.length} item)`, saved: prepared.length });
+    if (pconn) await pconn.commit();
+    await aconn.commit();
+    res.json({ message: `Stock opname tersimpan (${saved} item), stok disamakan dengan Aktual`, saved });
   } catch (e) {
+    if (pconn) await pconn.rollback().catch(() => {});
+    await aconn.rollback().catch(() => {});
+    if (e.http) return res.status(e.http).json({ message: e.message });
     console.error('[inventory.saveOpname]', e);
     res.status(500).json({ message: 'Gagal menyimpan stock opname' });
+  } finally {
+    aconn.release();
+    if (pconn) pconn.release();
+  }
+}
+
+// ── Gudang Sentral: riwayat & Kirim ke Cabang (tahap6) ─────────────────────────
+// Dua langkah: Kirim (stok Gudang Sentral berkurang, status SENT) → Terima di alfi (qty diterima menambah stok cabang
+// di POS seperti Restock SuperApp: qty_opening dan qty_current naik, log In reference_type 'central_transfer').
+
+// GET /inventory/central/:id/logs
+export async function centralLogs(req, res) {
+  try {
+    const [rows] = await alfiPool.query(
+      `SELECT id, movement AS movement_type, qty, qty_before, qty_after, reference_type, notes, created_by, created_at
+       FROM tr_central_stock_log WHERE stock_id = ? ORDER BY id DESC LIMIT 100`, [n(req.params.id)]);
+    const names = await getUserNames(rows.map((r) => r.created_by));
+    res.json({ data: rows.map((r) => ({ ...r, qty: n(r.qty), qty_before: n(r.qty_before), qty_after: n(r.qty_after), employee_name: names.get(Number(r.created_by)) || null })) });
+  } catch (e) {
+    console.error('[inventory.centralLogs]', e);
+    res.status(500).json({ message: 'Gagal memuat riwayat Gudang Sentral' });
+  }
+}
+
+async function nextTransferNo(conn) {
+  const ym = yymm(todayWib());
+  const [[r]] = await conn.query(`SELECT transfer_no FROM tr_central_transfer WHERE transfer_no LIKE ? ORDER BY transfer_no DESC LIMIT 1 FOR UPDATE`, [`KC-${ym}-%`]);
+  const seq = r ? Number(String(r.transfer_no).split('-').pop()) + 1 : 1;
+  return `KC-${ym}-${String(seq).padStart(4, '0')}`;
+}
+
+// POST /inventory/central/transfers { to_outlet_id, via, notes, lines:[{central_id, qty}] }
+export async function createTransfer(req, res) {
+  const toOutlet = n(req.body?.to_outlet_id);
+  const via = clean(req.body?.via, 120);
+  const notes = clean(req.body?.notes, 255);
+  const raw = Array.isArray(req.body?.lines) ? req.body.lines : [];
+  const lines = raw.map((l) => ({ id: n(l.central_id), qty: q3(l.qty) })).filter((l) => l.id);
+  if (!toOutlet) return res.status(400).json({ message: 'Pilih gudang tujuan' });
+  if (!via) return res.status(400).json({ message: 'Isi "Kirim via"' });
+  if (!lines.length) return res.status(400).json({ message: 'Isi minimal 1 item' });
+  if (lines.some((l) => !(l.qty > 0))) return res.status(400).json({ message: 'Qty kirim harus lebih dari 0' });
+  if (new Set(lines.map((l) => l.id)).size !== lines.length) return res.status(400).json({ message: 'Item yang sama dipilih lebih dari sekali' });
+  const conn = await alfiPool.getConnection();
+  try {
+    const [[outlet]] = await myWaschenPool.query('SELECT id, name FROM mst_outlet WHERE id = ?', [toOutlet]);
+    if (!outlet) return res.status(400).json({ message: 'Gudang tujuan tidak ditemukan' });
+    await conn.beginTransaction();
+    const picked = [];
+    for (const l of lines) {
+      const [[cs]] = await conn.query('SELECT id, item_id, item_name, unit, qty FROM tr_central_stock WHERE id = ? FOR UPDATE', [l.id]);
+      if (!cs) throw Object.assign(new Error('Item Gudang Sentral tidak ditemukan'), { http: 400 });
+      if (!cs.item_id) throw Object.assign(new Error(`${cs.item_name} belum terdaftar di katalog inventory POS, jadi belum bisa dikirim ke cabang`), { http: 409 });
+      if (n(cs.qty) < l.qty) throw Object.assign(new Error(`Stok ${cs.item_name} di Gudang Sentral hanya ${q3(cs.qty)}`), { http: 409 });
+      picked.push({ ...cs, send: l.qty });
+    }
+    const [st] = await myWaschenPool.query(
+      `SELECT item_id FROM tr_inventory_stock WHERE outlet_id = ? AND is_active = 1 AND item_id IN (?)`, [toOutlet, picked.map((p) => p.item_id)]);
+    const has = new Set(st.map((s) => s.item_id));
+    const missing = picked.filter((p) => !has.has(p.item_id));
+    if (missing.length) throw Object.assign(new Error(`${missing.map((m) => m.item_name).join(', ')} belum terdaftar di stok ${outlet.name}`), { http: 409 });
+    const no = await nextTransferNo(conn);
+    const [h] = await conn.query(
+      `INSERT INTO tr_central_transfer (transfer_no, to_outlet_id, to_outlet_name, via, notes, status, sent_by) VALUES (?, ?, ?, ?, ?, 'SENT', ?)`,
+      [no, toOutlet, outlet.name, via, notes || null, req.user?.id ?? null]);
+    for (const p of picked) {
+      await conn.query(
+        `INSERT INTO tr_central_transfer_item (transfer_id, central_stock_id, item_id, item_name, unit, qty_sent) VALUES (?, ?, ?, ?, ?, ?)`,
+        [h.insertId, p.id, p.item_id, p.item_name, p.unit, p.send]);
+      const after = q3(n(p.qty) - p.send);
+      await conn.query('UPDATE tr_central_stock SET qty = ? WHERE id = ?', [after, p.id]);
+      await conn.query(
+        `INSERT INTO tr_central_stock_log (stock_id, movement, qty, qty_before, qty_after, reference_type, reference_id, notes, created_by) VALUES (?, 'Out', ?, ?, ?, 'central_transfer', ?, ?, ?)`,
+        [p.id, p.send, q3(p.qty), after, h.insertId, `Kirim ke ${outlet.name} (${no})`, req.user?.id ?? null]);
+    }
+    await conn.commit();
+    res.json({ message: `${no} dikirim ke ${outlet.name}. Stok cabang bertambah setelah ditandai Diterima.`, id: h.insertId, transfer_no: no });
+  } catch (e) {
+    await conn.rollback().catch(() => {});
+    if (e.http) return res.status(e.http).json({ message: e.message });
+    console.error('[inventory.createTransfer]', e);
+    res.status(500).json({ message: 'Gagal mengirim barang' });
+  } finally {
+    conn.release();
+  }
+}
+
+// GET /inventory/central/transfers?status=SENT|RECEIVED
+export async function listTransfers(req, res) {
+  try {
+    const status = ['SENT', 'RECEIVED'].includes(req.query.status) ? req.query.status : null;
+    const [rows] = await alfiPool.query(
+      `SELECT * FROM tr_central_transfer ${status ? 'WHERE status = ?' : ''} ORDER BY (status = 'SENT') DESC, sent_at DESC LIMIT 100`, status ? [status] : []);
+    const ids = rows.map((r) => r.id);
+    const [items] = ids.length ? await alfiPool.query('SELECT * FROM tr_central_transfer_item WHERE transfer_id IN (?) ORDER BY id', [ids]) : [[]];
+    const names = await getUserNames([...rows.map((r) => r.sent_by), ...rows.map((r) => r.received_by)]);
+    const [[cnt]] = await alfiPool.query(`SELECT COALESCE(SUM(status = 'SENT'), 0) AS sent, COALESCE(SUM(status = 'RECEIVED'), 0) AS received FROM tr_central_transfer`);
+    res.json({
+      counts: { SENT: n(cnt.sent), RECEIVED: n(cnt.received) },
+      data: rows.map((r) => ({
+        ...r, sent_by_name: names.get(Number(r.sent_by)) || null, received_by_name: names.get(Number(r.received_by)) || null,
+        items: items.filter((i) => i.transfer_id === r.id).map((i) => ({ ...i, qty_sent: n(i.qty_sent), qty_received: i.qty_received == null ? null : n(i.qty_received) })),
+      })),
+    });
+  } catch (e) {
+    console.error('[inventory.listTransfers]', e);
+    res.status(500).json({ message: 'Gagal memuat pengiriman' });
+  }
+}
+
+// POST /inventory/central/transfers/:id/receive { lines:[{id, qty_received}], note }
+export async function receiveTransfer(req, res) {
+  const id = n(req.params.id);
+  const note = clean(req.body?.note, 255);
+  const input = Object.fromEntries((Array.isArray(req.body?.lines) ? req.body.lines : []).map((l) => [n(l.id), l.qty_received]));
+  const uid = req.user?.id ?? null;
+  const aconn = await alfiPool.getConnection();
+  const pconn = await myWaschenPool.getConnection();
+  try {
+    await aconn.beginTransaction();
+    await pconn.beginTransaction();
+    const [[t]] = await aconn.query('SELECT * FROM tr_central_transfer WHERE id = ? FOR UPDATE', [id]);
+    if (!t) throw Object.assign(new Error('Pengiriman tidak ditemukan'), { http: 404 });
+    if (t.status !== 'SENT') throw Object.assign(new Error(`${t.transfer_no} sudah ditandai Diterima`), { http: 409 });
+    const [items] = await aconn.query('SELECT * FROM tr_central_transfer_item WHERE transfer_id = ?', [id]);
+    let short = false;
+    for (const it of items) {
+      const v = input[it.id];
+      if (v === undefined || v === '' || v === null || !(Number(v) >= 0)) throw Object.assign(new Error(`Isi qty diterima untuk ${it.item_name}`), { http: 400 });
+      if (q3(v) > n(it.qty_sent)) throw Object.assign(new Error(`Qty diterima ${it.item_name} melebihi qty dikirim (${n(it.qty_sent)})`), { http: 400 });
+      if (q3(v) !== n(it.qty_sent)) short = true;
+    }
+    if (short && !note) throw Object.assign(new Error('Ada selisih antara qty dikirim dan diterima. Isi keterangannya.'), { http: 400 });
+    for (const it of items) {
+      const got = q3(input[it.id]);
+      await aconn.query('UPDATE tr_central_transfer_item SET qty_received = ? WHERE id = ?', [got, it.id]);
+      if (!(got > 0)) continue;
+      const [[s]] = await pconn.query(
+        'SELECT id, qty_opening, qty_current, period_start FROM tr_inventory_stock WHERE outlet_id = ? AND item_id = ? AND is_active = 1 LIMIT 1 FOR UPDATE', [t.to_outlet_id, it.item_id]);
+      if (!s) throw Object.assign(new Error(`${it.item_name} belum terdaftar di stok ${t.to_outlet_name}`), { http: 409 });
+      const [[u]] = await pconn.query(
+        `SELECT COALESCE(SUM(qty_used), 0) AS used FROM tr_stock_opname WHERE outlet_id = ? AND item_id = ? AND (? IS NULL OR usage_date >= ?)`,
+        [t.to_outlet_id, it.item_id, s.period_start, s.period_start]);
+      const before = n(s.qty_current);
+      const newOpening = q3(n(s.qty_opening) + got);
+      const after = q3(newOpening - n(u.used));
+      await pconn.query('UPDATE tr_inventory_stock SET qty_opening = ?, qty_current = ?, updated_at = NOW() WHERE id = ?', [newOpening, after, s.id]);
+      await pconn.query(
+        `INSERT INTO tr_inventory_log (outlet_id, item_id, stock_id, movement_type, qty, qty_before, qty_after, employee_id, reference_type, reference_id, notes)
+         VALUES (?, ?, ?, 'In', ?, ?, ?, ?, 'central_transfer', ?, ?)`,
+        [t.to_outlet_id, it.item_id, s.id, got, before, after, uid, id, `Kiriman Gudang Sentral ${t.transfer_no}`]);
+    }
+    await aconn.query(`UPDATE tr_central_transfer SET status = 'RECEIVED', received_by = ?, received_at = NOW(), receive_note = ? WHERE id = ?`, [uid, note || null, id]);
+    await pconn.commit();
+    await aconn.commit();
+    res.json({ message: `${t.transfer_no} diterima. Stok ${t.to_outlet_name} sudah bertambah.` });
+  } catch (e) {
+    await pconn.rollback().catch(() => {});
+    await aconn.rollback().catch(() => {});
+    if (e.http) return res.status(e.http).json({ message: e.message });
+    console.error('[inventory.receiveTransfer]', e);
+    res.status(500).json({ message: 'Gagal menandai diterima' });
+  } finally {
+    aconn.release();
+    pconn.release();
   }
 }
 

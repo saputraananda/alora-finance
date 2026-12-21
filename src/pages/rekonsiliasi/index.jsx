@@ -6,7 +6,7 @@ import Workspace from "./components/Workspace";
 import Riwayat from "./components/Riwayat";
 import HasilRekon from "./components/HasilRekon";
 import { HiOutlineArrowsRightLeft, HiOutlineBuildingLibrary, HiOutlineClipboardDocumentCheck, HiOutlineClock, HiOutlineScale } from "react-icons/hi2";
-import PageHeader, { HeaderSlotContext, SegmentedTabs, TabActiveContext } from "../../components/ui/PageHeader";
+import PageHeader, { HeaderSearchSlotContext, HeaderSlotContext, SegmentedTabs, TabActiveContext } from "../../components/ui/PageHeader";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 // ═════════════════════════════ HALAMAN ══════════════════════════════════
@@ -31,6 +31,7 @@ export default function Rekonsiliasi() {
   }, []);
 
   const [slot, setSlot] = useState(null);
+  const [searchSlot, setSearchSlot] = useState(null);
   // Tab yang pernah dibuka tetap hidup (hanya disembunyikan), jadi filter dan pilihan di dalamnya tidak ter-reset saat pindah tab
   const [opened, setOpened] = useState(() => new Set([tab]));
   useEffect(() => { setOpened((o) => (o.has(tab) ? o : new Set(o).add(tab))); }, [tab]);
@@ -40,10 +41,16 @@ export default function Rekonsiliasi() {
 
   return (
     <HeaderSlotContext.Provider value={slot}>
+      <HeaderSearchSlotContext.Provider value={searchSlot}>
       <div className="space-y-5 p-4 sm:p-6">
-        <PageHeader title={active.title} subtitle={active.desc} subnav={<SegmentedTabs tabs={TABS} value={tab} onChange={setTab} label="Piutang Usaha" />}>
-          <div ref={setSlot} className="contents" />
-        </PageHeader>
+        <PageHeader
+          stacked
+          title={active.title}
+          subtitle={active.desc}
+          subnav={<SegmentedTabs tabs={TABS} value={tab} onChange={setTab} label="Piutang Usaha" />}
+          toolbar={<div ref={setSlot} className="contents" />}
+          search={tab === "riwayat" ? <div ref={setSearchSlot} className="contents" /> : null}
+        />
 
         {[
           ["transaksi", () => <Workspace />],
@@ -56,6 +63,7 @@ export default function Rekonsiliasi() {
           </TabActiveContext.Provider>
         ))}
       </div>
+      </HeaderSearchSlotContext.Provider>
     </HeaderSlotContext.Provider>
   );
 }

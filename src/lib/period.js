@@ -1,6 +1,6 @@
-import { cutoffRangeForKey, cutoffRangeLabel, currentCutoffKey, todayWib } from "./cutoff";
+import { cutoffRangeForKey, cutoffMonthLabel, currentCutoffKey, todayWib } from "./cutoff";
 
-// Periode standar (sama seperti "Jenis periode" di Front Office Cashier): Cutoff · Tahun · Bulan · Tanggal.
+// Periode standar (sama seperti "Jenis periode" di Frontliner Kasir): Cutoff · Tahun · Bulan · Tanggal.
 // Nilai: { mode: "cutoff"|"year"|"month"|"date", cutoff: "2026-11", year: "2026", month: "2026-11", from, to }
 const pad = (n) => String(n).padStart(2, "0");
 const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
@@ -31,7 +31,7 @@ export function periodRange(p) {
 
 const dmy = (s) => s.split("-").reverse().join("/");
 export function periodLabel(p) {
-  if (p.mode === "cutoff") return `Cutoff ${cutoffRangeLabel(p.cutoff)}`;
+  if (p.mode === "cutoff") return `Cutoff ${cutoffMonthLabel(p.cutoff)}`;
   if (p.mode === "year") return `Tahun ${p.year}`;
   if (p.mode === "month") return `${MONTHS[Number(p.month.slice(5, 7)) - 1]} ${p.month.slice(0, 4)}`;
   const r = periodRange(p);

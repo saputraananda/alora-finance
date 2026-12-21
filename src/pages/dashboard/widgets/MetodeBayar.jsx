@@ -1,4 +1,5 @@
 import { useDashData } from "../data";
+import { methodLabel } from "../../../lib/methodLabel";
 import { brandColor } from "../../../lib/theme";
 import { Card, State, jt, rangeLabel, rupiah } from "../ui";
 
@@ -17,7 +18,7 @@ export default function MetodeBayar({ unit }) {
           <>
             <div className="mb-3 flex h-3 overflow-hidden rounded-full bg-slate-100">
               {d.items.filter((i) => i.amount > 0).map((i) => (
-                <div key={i.method} title={`${i.method}: Rp ${rupiah(i.amount)}`} style={{ width: `${(i.amount / d.total) * 100}%`, background: COLORS[i.method] }} />
+                <div key={i.method} title={`${methodLabel(i.method)}: Rp ${rupiah(i.amount)}`} style={{ width: `${(i.amount / d.total) * 100}%`, background: COLORS[i.method] }} />
               ))}
             </div>
             <table className="w-full text-xs">
@@ -27,7 +28,7 @@ export default function MetodeBayar({ unit }) {
                     <td className="py-1.5">
                       <span className="flex items-center gap-2 text-slate-600">
                         <span className="h-2 w-2 rounded-full" style={{ background: COLORS[i.method] }} />
-                        {i.method}
+                        {methodLabel(i.method)}
                       </span>
                     </td>
                     <td className="py-1.5 text-right font-semibold tabular-nums text-slate-700">{jt(i.amount)}</td>

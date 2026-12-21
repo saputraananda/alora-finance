@@ -83,11 +83,6 @@ export default function DateFilter({ f, modes, compact = false }) {
           <select value={f.month} onChange={(e) => f.setMonth(Number(e.target.value))} className={inputCls}>
             {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
           </select>
-          {!compact && (
-            <span className="hidden rounded-full bg-slate-100 px-3 py-1.5 text-[11px] text-slate-400 sm:inline">
-              {fmtLong(range.from)} s/d {fmtLong(range.to)}
-            </span>
-          )}
         </>
       )}
 

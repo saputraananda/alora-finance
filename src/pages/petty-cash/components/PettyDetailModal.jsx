@@ -8,7 +8,7 @@ import AccountSelect from "../../purchasing/components/AccountSelect";
 
 // Nama status disamakan di filter, kolom status, modal, dan tombol aksi (juga dipakai halaman daftar)
 export const STATUS_META = {
-  PENDING: { label: "Pending", cls: "bg-amber-50 text-amber-700 border-amber-200" },
+  PENDING: { label: "Pengajuan", cls: "bg-amber-50 text-amber-700 border-amber-200" },
   DONE: { label: "Disetujui", cls: "bg-success-50 text-success-700 border-success-200" },
   REJECTED: { label: "Ditolak", cls: "bg-rose-50 text-rose-700 border-rose-200" },
 };

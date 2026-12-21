@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { HiOutlineChevronDown, HiOutlineXMark } from "react-icons/hi2";
-import { cutoffMonthLabel, cutoffRangeForKey, cutoffRangeLabel, currentCutoffKey, recentCutoffKeys, todayWib } from "../../../lib/cutoff";
+import { cutoffMonthLabel, cutoffRangeForKey, currentCutoffKey, recentCutoffKeys, todayWib } from "../../../lib/cutoff";
 import { cn } from "../utils/format";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -37,7 +37,7 @@ export function vendorActiveCount(f) {
 
 export function vendorPeriodLabel(f) {
   if (f.mode === "all") return "Semua periode";
-  if (f.mode === "cutoff") return `Cutoff ${cutoffRangeLabel(f.cutoff)}`;
+  if (f.mode === "cutoff") return `Cutoff ${cutoffMonthLabel(f.cutoff)}`;
   if (f.mode === "year") return `Tahun ${f.year}`;
   if (f.mode === "month") return `${MONTHS[Number(f.month.slice(5, 7)) - 1]} ${f.month.slice(0, 4)}`;
   const r = vendorRange(f);
@@ -122,7 +122,7 @@ export default function VendorFilterModal({ value, departments = [], companies =
                 <>
                   <label className="mb-1 block text-[11px] font-semibold text-slate-500">Periode cutoff (26 – 25)</label>
                   <select value={f.cutoff} onChange={(e) => set("cutoff", e.target.value)} className={inputCls}>
-                    {recentCutoffKeys(24).map((k) => <option key={k} value={k}>{cutoffMonthLabel(k)} · {cutoffRangeLabel(k)}</option>)}
+                    {recentCutoffKeys(24).map((k) => <option key={k} value={k}>{cutoffMonthLabel(k)}</option>)}
                   </select>
                 </>
               )}

@@ -57,6 +57,24 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
     }
   };
 
+  // Lepas transaksi Kas Kecil (Cash Central) dari pengajuan ini; hanya di alfi, sebelum dibayar
+  const [confirmRelease, setConfirmRelease] = useState(false);
+  const releasePetty = async () => {
+    setBusy(true);
+    setActionError("");
+    try {
+      const r = await api(`/finance-ho/petty-cash/pr/${id}/release`, { method: "POST" });
+      setNotice(r.message);
+      setConfirmRelease(false);
+      await reload();
+      onChanged?.();
+    } catch (e) {
+      setActionError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const act = async (path, body) => {
     setBusy(true);
     setActionError("");
@@ -196,6 +214,28 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
                       ))}
                     </tbody>
                   </table>
+                </div>
+              )}
+
+              {d.petty_alloc && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs text-indigo-700">
+                  <span>
+                    <b>Kas Kecil Cash Central:</b> {d.petty_alloc.count} transaksi · Rp {rp(d.petty_alloc.total)}
+                    {Math.round(Number(pr.amount) || 0) !== Math.round(d.petty_alloc.total) && (
+                      <span className="ml-1.5 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-700">
+                        selisih Rp {rp(Math.abs(Math.round(Number(pr.amount) || 0) - Math.round(d.petty_alloc.total)))} dari nominal pengajuan
+                      </span>
+                    )}
+                  </span>
+                  {![6, 7].includes(Number(pr.status)) && (confirmRelease ? (
+                    <span className="flex items-center gap-1.5">
+                      <span className="text-[11px]">Lepas semua transaksi?</span>
+                      <button type="button" disabled={busy} onClick={() => setConfirmRelease(false)} className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 disabled:opacity-60">Tidak</button>
+                      <button type="button" disabled={busy} onClick={releasePetty} className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-rose-700 disabled:opacity-60">{busy ? "Memproses..." : "Ya, lepas"}</button>
+                    </span>
+                  ) : (
+                    <button type="button" onClick={() => setConfirmRelease(true)} className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:border-rose-300 hover:text-rose-700">Lepas alokasi</button>
+                  ))}
                 </div>
               )}
 
@@ -357,6 +397,7 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
           allocations={d.allocations}
           attachments={d.attachments}
           campuran={!!d.campuran}
+          pettyAlloc={d.petty_alloc || null}
           onClose={() => { setPaying(false); if (hideMain) onClose(); }}
           onDone={(res) => {
             setPaying(false);

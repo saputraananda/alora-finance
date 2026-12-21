@@ -1,4 +1,6 @@
 import { Fragment, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { CheckList, CheckOne, FilterSection } from "../../../components/ui/FilterSections";
+import { methodLabel } from "../../../lib/methodLabel";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { HiOutlineArrowUpTray, HiOutlineCheckCircle, HiOutlineChevronDown, HiOutlineExclamationTriangle, HiOutlineXMark } from "react-icons/hi2";
@@ -15,7 +17,9 @@ const signed = (n) => (Number(n) > 0 ? `+${rupiah(n)}` : rupiah(n));
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
 const dmy = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : "-");
-const METHODS = [["Tunai", "Tunai"], ["QRIS", "QRIS"], ["EDC", "EDC"], ["Transfer", "Transfer"], ["Jurnal", "Jurnal"], ["DEPOSIT", "Deposit"]];
+// Waschen: EDC dan QRIS dipisah per bank (sama dengan Pengaturan › Metode Pembayaran); Cleanox belum punya pemisahan bank
+const METHODS_WASCHEN = [["Tunai", "Tunai"], ["Transfer", "Transfer bank"], ["EDC BCA", "EDC BCA"], ["EDC BSI", "EDC BSI"], ["EDC BRI", "EDC BRI"], ["QRIS Statis BCA", "QRIS Statis BCA"], ["QRIS Statis BSI", "QRIS Statis BSI"], ["Deposit", "Potong saldo member"], ["Jurnal", "Jurnal"]];
+const METHODS_CLEANOX = [["Tunai", "Tunai"], ["Transfer", "Transfer bank"], ["QRIS", "QRIS Statis"], ["EDC", "EDC"], ["Deposit", "Potong saldo member"], ["Jurnal", "Jurnal"]];
 const METHOD_TONE = { Tunai: "bg-brand-50 text-brand-700", QRIS: "bg-violet-50 text-violet-700", EDC: "bg-amber-50 text-amber-700", Transfer: "bg-sky-50 text-sky-700", Jurnal: "bg-slate-100 text-slate-600", Deposit: "bg-sky-50 text-sky-700", DEPOSIT: "bg-sky-50 text-sky-700" };
 const STATUS_TONE = { Matched: "border-success-200 bg-success-50 text-success-700", Difference: "border-rose-200 bg-rose-50 text-rose-700" };
 const th = "px-3 py-2.5";
@@ -133,28 +137,28 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
       )}
       <HeaderActions>
         <MoreFilters
+          accordion
           count={(outlet ? 1 : 0) + (methods.length ? 1 : 0) + (status ? 1 : 0) + (gl ? 1 : 0) + (periodChanged(period, basePeriod) ? 1 : 0)}
           summary={periodLabel(period)}
           onReset={() => { setOutlet(""); setMethods([]); setStatus(""); setGl(""); setPeriod(basePeriod); setSel(new Set()); }}
         >
+          <FilterSection title="Periode" defaultOpen badge={periodChanged(period, basePeriod) ? "Diterapkan" : null}>
+            <PeriodPicker value={period} onChange={setPeriod} maxDate={iso(new Date())} label="Jenis periode" />
+          </FilterSection>
           {hasOutlets() && (
-          <FieldSelect label="Cabang" value={outlet} onChange={setOutlet}>
-            <option value="">Semua</option>
-            {outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </FieldSelect>
+            <FilterSection title="Cabang" badge={outlet ? 1 : null}>
+              <CheckOne value={outlet} onChange={setOutlet} options={outlets.map((o) => [o.id, o.name])} />
+            </FilterSection>
           )}
-          <FieldMultiSelect label="Metode" options={METHODS} value={methods} onChange={setMethods} />
-          <FieldSelect label="Status" value={status} onChange={setStatus}>
-            <option value="">Semua</option>
-            <option value="Matched">Matched</option>
-            <option value="Difference">Difference</option>
-          </FieldSelect>
-          <FieldSelect label="Buku Besar" value={gl} onChange={(v) => { setGl(v); setSel(new Set()); }}>
-            <option value="BELUM">Belum di GL</option>
-            <option value="SUDAH">Sudah di GL</option>
-            <option value="">Semua</option>
-          </FieldSelect>
-          <PeriodPicker value={period} onChange={setPeriod} maxDate={iso(new Date())} />
+          <FilterSection title="Metode" badge={methods.length || null}>
+            <CheckList options={hasOutlets() ? METHODS_WASCHEN : METHODS_CLEANOX} value={methods} onChange={setMethods} />
+          </FilterSection>
+          <FilterSection title="Status" badge={status ? 1 : null}>
+            <CheckOne value={status} onChange={setStatus} options={[["Matched", "Matched"], ["Difference", "Difference"]]} />
+          </FilterSection>
+          <FilterSection title="Buku Besar" badge={gl ? 1 : null}>
+            <CheckOne value={gl} onChange={(v) => { setGl(v); setSel(new Set()); }} options={[["BELUM", "Belum di GL"], ["SUDAH", "Sudah di GL"]]} />
+          </FilterSection>
         </MoreFilters>
         <PrimaryButton onClick={openTransfer} disabled={busy || !picked.length} icon={HiOutlineArrowUpTray}>
           {busy ? "Memproses..." : picked.length ? `Transfer to GL (${picked.length})` : "Transfer to GL"}
@@ -203,7 +207,7 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
                     <td className="px-4 py-3">{r.state === "READY" && <input type="checkbox" aria-label={`Pilih pencocokan ${r.match_id}`} checked={sel.has(r.match_id)} onChange={() => toggle(r.match_id)} className="h-3.5 w-3.5 accent-success-600" />}</td>
                     <td className="whitespace-nowrap px-3 py-3 tabular-nums text-slate-600">{dmy(r.date)}</td>
                     <td className="px-3 py-3 font-bold text-slate-800">{r.outlet_name}</td>
-                    <td className="px-3 py-3">{r.methods.map((m) => <span key={m} className={cn("mr-1 rounded-md px-2 py-0.5 text-[10px] font-bold", METHOD_TONE[m] || "bg-slate-100 text-slate-600")}>{m}</span>)}</td>
+                    <td className="px-3 py-3">{r.methods.map((m) => <span key={m} className={cn("mr-1 rounded-md px-2 py-0.5 text-[10px] font-bold", METHOD_TONE[m] || METHOD_TONE[/^QRIS/i.test(m) ? "QRIS" : /^EDC/i.test(m) ? "EDC" : m] || "bg-slate-100 text-slate-600")}>{methodLabel(m)}</span>)}</td>
                     <td className="max-w-[220px] px-3 py-3 text-slate-700"><span className="block truncate" title={r.internal.map((i) => i.label).join(", ")}>{r.internal.map((i) => i.label).join(", ")}</span></td>
                     <td className="max-w-[220px] px-3 py-3 text-slate-500"><span className="block truncate" title={r.bank.map((b) => b.description).join(" | ")}>{r.bank.map((b) => b.recon_code || b.description).join(", ")}</span>{r.bank_label && <span className="block text-[10px] text-slate-400">{r.bank_label}</span>}</td>
                     <td className="px-3 py-3 text-right tabular-nums">{rupiah(r.internal_total)}</td>
@@ -224,7 +228,7 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
                           <div className="mb-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900">
                             <p className="font-bold">Belum bisa ditransfer:</p>
                             <ul className="list-disc pl-4">{r.blockers.map((b, i) => <li key={i}>{b}</li>)}</ul>
-                            {r.blockers.some((b) => b.includes("Sinkron POS")) && <Link to="/finance-ho/integrasi-pos" className="mt-1 inline-block font-bold underline">Buka Status Sinkron POS</Link>}
+                            {r.blockers.some((b) => b.includes("Sinkron POS")) && <Link to="/finance-ho/integrasi-pos" state={{ newTab: true }} className="mt-1 inline-block font-bold underline">Buka Status Sinkron POS</Link>}
                             {r.blockers.some((b) => b.includes("dialokasikan")) && <button type="button" onClick={() => onGoto("transaksi")} className="ml-3 mt-1 font-bold underline">Buka Rekonsiliasi transaksi</button>}
                           </div>
                         )}

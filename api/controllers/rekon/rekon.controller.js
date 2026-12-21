@@ -9,6 +9,7 @@ import { loadOutletOverrides } from "../../utils/accountResolver.js";
 import { loadStartDates, beforeStart, startMessage } from "../../utils/outletStart.js";
 import { lockDateMessage } from "../../utils/dayLock.js";
 import { ACTIVE_MATCH } from "./reconWorkspace.controller.js";
+import { onlineBaseSql } from "../../utils/payMethod.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // REKONSILIASI HARIAN — per cabang, per hari, per metode bayar
@@ -88,7 +89,7 @@ async function buildDay(date) {
     // Selisih (POS lebih besar dari bank) yang sudah dijelaskan pada pencocokan DIFF dianggap potongan MDR.
     pool
       .query(
-        `SELECT i.outlet_id, SUBSTRING_INDEX(i.ref_key, '|', -1) AS method, SUM(i.amount) AS matched_pos, SUM(i.counter_amount) AS bank_amount,
+        `SELECT i.outlet_id, ${onlineBaseSql("SUBSTRING_INDEX(i.ref_key, '|', -1)")} AS method, SUM(i.amount) AS matched_pos, SUM(i.counter_amount) AS bank_amount,
                 MAX(m.status = 'DIFF' AND m.explanation IS NOT NULL AND m.explanation <> '') AS explained,
                 MAX(CASE WHEN m.status = 'DIFF' THEN m.alloc_type END) AS alloc_type, MAX(CASE WHEN m.status = 'DIFF' THEN m.alloc_party END) AS alloc_party,
                 MAX(CASE WHEN m.status = 'DIFF' THEN m.alloc_ref_match_id END) AS alloc_ref
@@ -294,7 +295,7 @@ async function buildDay(date) {
       m.can_transfer = status === "OPEN" && !needsPosPost && !m.transferred && m.status !== "KOSONG" && !m.blockers.length && m._lines.length > 0;
     });
     const dayBlockers = [
-      ...(needsPosPost ? ["Jurnal penjualan POS tanggal ini belum terbentuk. Cek di Front Office Cashier › Status Sinkron POS."] : []),
+      ...(needsPosPost ? ["Jurnal penjualan POS tanggal ini belum terbentuk. Cek di Frontliner Kasir › Status Sinkron POS."] : []),
       ...methods.filter((m) => !m.transferred).flatMap((m) => m.blockers.map((b) => (m.blockers.length && active.length > 1 ? `[${m.label}] ${b}` : b))),
     ];
     const pending = methods.filter((m) => !m.transferred).flatMap((m) => m._lines);
@@ -445,7 +446,7 @@ async function approveOne(date, d, method, actorId) {
     await conn.commit();
     return { ok: true, message: `${entries.map((e) => e.label).join(", ")} ditransfer ke General Ledger (${entries.map((e) => e.entry_no).join(", ")}).`, entry_no: entries[0]?.entry_no, id: entries[0]?.id, methods: entries.map((e) => e.label), entries };
   } catch (err) {
-    await conn.rollback().catch(() => {});
+    await conn.rollback().catch(() => { });
     console.error("[approveOne]", err);
     return { ok: false, message: `Gagal mentransfer: ${err.message}` };
   } finally {

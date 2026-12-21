@@ -152,12 +152,21 @@ function Percent({ value, onChange, label }) {
 }
 
 // campuran: pengajuan melibatkan lebih dari satu bisnis yang dibukukan di alfi → porsi diisi dalam persen.
-export default function PayModal({ pr, scope, classifications, allocations, attachments = [], campuran = false, onClose, onDone }) {
+export default function PayModal({ pr, scope, classifications, allocations, attachments = [], campuran = false, pettyAlloc = null, onClose, onDone }) {
   const [accounts, setAccounts] = useState([]);
   // Baris jurnal. Baris Kredit pertama "auto": nominalnya mengikuti total Debit sampai diketik sendiri.
   const [faktur, setFaktur] = useState(null); // draf Faktur Pembelian terlampir
   const [fakturOpen, setFakturOpen] = useState(null); // null | "edit" | "view"
-  const [debits, setDebits] = useState(() => [newRow({ nominal: Number(pr.amount) > 0 ? String(Math.round(pr.amount)) : "" })]);
+  // Hasil alokasi Kas Kecil: Debit langsung Cash Central (beban sudah dijurnal saat transaksi POS disetujui)
+  const [debits, setDebits] = useState(() => {
+    const amount = Math.round(Number(pr.amount) || 0);
+    if (!pettyAlloc?.central_account_id) return [newRow({ nominal: amount > 0 ? String(amount) : "" })];
+    const kk = Math.round(pettyAlloc.total || 0);
+    const central = amount > 0 ? Math.min(amount, kk) : kk;
+    const rows = [newRow({ id: String(pettyAlloc.central_account_id), nominal: String(central) })];
+    if (amount > kk) rows.push(newRow({ nominal: String(amount - kk) })); // kelebihan di luar Kas Kecil: akun beban dipilih Finance
+    return rows;
+  });
   const [credits, setCredits] = useState(() => [newRow({ auto: true })]);
   const [creditTouched, setCreditTouched] = useState(false);
   const [adminAccId, setAdminAccId] = useState("");
@@ -376,6 +385,11 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
                   <button type="button" onClick={() => setFakturOpen("edit")} className="text-brand-700 hover:underline">Edit</button>
                 </span>
               </div>
+            )}
+            {pettyAlloc && (
+              <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] text-indigo-700">
+                <b>Pengajuan ini berisi {pettyAlloc.count} transaksi Kas Kecil Cash Central (Rp {rp(pettyAlloc.total)}).</b> Bagian itu Debit Cash Central dan Kredit Bank, karena bebannya sudah dijurnal saat transaksi POS disetujui. Akun beban hanya untuk kelebihan nominal di atas Rp {rp(pettyAlloc.total)}.
+              </p>
             )}
             <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 shadow-sm">
               <Lines

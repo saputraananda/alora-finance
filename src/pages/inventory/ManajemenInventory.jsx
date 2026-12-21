@@ -1,275 +1,326 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { HiOutlineArchiveBox, HiOutlineBuildingStorefront, HiOutlineChevronDown, HiOutlineClipboardDocumentList, HiOutlineClock, HiOutlineCube, HiOutlineExclamationTriangle, HiOutlineMagnifyingGlass, HiOutlineXMark } from "react-icons/hi2";
+import { HiOutlineArchiveBox, HiOutlineBuildingStorefront, HiOutlineChevronDown, HiOutlineClipboardDocumentList, HiOutlineClock, HiOutlineExclamationTriangle, HiOutlineMagnifyingGlass, HiOutlinePlus, HiOutlineTrash, HiOutlineTruck, HiOutlineXMark } from "react-icons/hi2";
 import { useSearchParams } from "react-router-dom";
 import { api } from "../../lib/api";
-import { useAuth } from "../../context/AuthContext";
-import PageHeader, { FieldSelect, PrimaryButton, RefreshButton } from "../../components/ui/PageHeader";
-import { cn, dmyTime } from "../purchasing/utils/format";
-import { MOVE_CLS, fmtQty, todayStr } from "./utils";
+import PageHeader, { RefreshButton } from "../../components/ui/PageHeader";
+import { cn, dmyTime, rp } from "../purchasing/utils/format";
+import { fmtQty } from "./utils";
+import { CENTRAL, DailyUsageModal, LogModal } from "./InventoryModals";
 
-const th = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wide text-slate-500";
 const OWNER_ROLES = [["Frontliner", "Frontliner"], ["Washing Staff", "Tim Cuci"], ["Ironing Staff", "Tim Setrika"], ["Packing Staff", "Tim Packing"], ["Delivery Staff", "Tim Delivery"]];
 const ownerLabel = (v) => String(v || "").split(",").map((p) => OWNER_ROLES.find(([r]) => r === p.trim())?.[1] || p.trim()).filter(Boolean).join(", ");
-const varCls = (v) => (v > 0 ? "font-semibold text-amber-700" : v < 0 ? "font-semibold text-success-700" : "text-slate-600");
+const inCls = "h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
+const lblCls = "mb-1 block text-[11px] font-bold text-slate-500";
 
-// Modal keterangan: muncul bila Aktual yang disimpan membuat Selisih (Seharusnya − Aktual) tidak nol. Tiap item wajib diberi keterangan.
-// Keterangan disimpan di catatan pemakaian harian POS (tr_stock_opname.notes) dan di riwayat stok.
-function SelisihModal({ rows, notes, setNotes, busy, error, onClose, onSave }) {
-  const missing = rows.some((r) => !String(notes[r.item_id] || "").trim());
+function Modal({ title, subtitle, onClose, busy, children, footer, wide }) {
   return createPortal(
     <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={busy ? undefined : onClose} />
-      <div className="relative flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+      <div className={cn("relative flex max-h-[90vh] w-full flex-col overflow-hidden rounded-3xl bg-white shadow-2xl", wide ? "max-w-3xl" : "max-w-xl")}>
         <div className="flex items-start justify-between border-b border-slate-100 p-5">
-          <div>
-            <h3 className="text-base font-bold text-slate-800">Stok akhir tidak sesuai</h3>
-            <p className="text-xs text-slate-500">{rows.length} item punya selisih antara pemakaian seharusnya dan Aktual. Isi keterangan tiap item.</p>
-          </div>
+          <div><h3 className="text-base font-bold text-slate-800">{title}</h3>{subtitle && <p className="text-xs text-slate-500">{subtitle}</p>}</div>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Tutup"><HiOutlineXMark className="h-5 w-5" /></button>
         </div>
-        <div className="space-y-4 overflow-auto p-5">
-          {rows.map((r) => (
-            <div key={r.item_id} className="rounded-xl border border-slate-200 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-bold text-slate-800">{r.item_name} <span className="font-normal text-slate-400">{r.item_unit}</span></p>
-                <p className="text-xs tabular-nums text-slate-500">Seharusnya {fmtQty(r.qty_expected)} · Aktual {fmtQty(r.next)} · <b className={varCls(r.diff)}>{r.diff > 0 ? "+" : ""}{fmtQty(r.diff)}</b></p>
-              </div>
-              <label className="mt-2 block">
-                <span className="text-[11px] font-bold text-slate-500">Keterangan selisih *</span>
-                <textarea rows={2} value={notes[r.item_id] || ""} onChange={(e) => setNotes((x) => ({ ...x, [r.item_id]: e.target.value }))} placeholder="Mis. barang rusak, salah hitung, belum dicatat pemakaian..."
-                  className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10" />
-              </label>
-            </div>
-          ))}
-          {error && <p className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs text-rose-700">{error}</p>}
-        </div>
-        <div className="flex justify-end gap-2 border-t border-slate-100 p-4">
-          <button type="button" onClick={onClose} disabled={busy} className="h-9 rounded-lg border border-slate-200 px-4 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-          <PrimaryButton onClick={onSave} disabled={busy || missing}>{busy ? "Menyimpan..." : "Simpan Aktual"}</PrimaryButton>
-        </div>
+        <div className="flex-1 overflow-y-auto p-5">{children}</div>
+        <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-5 py-4">{footer}</div>
       </div>
     </div>,
     document.body
   );
 }
 
-// Riwayat pergerakan stok satu item (dibaca dari POS)
-function LogModal({ outletId, row, onClose }) {
-  const [logs, setLogs] = useState(null);
-  const [err, setErr] = useState("");
-  useEffect(() => {
-    api(`/finance-ho/inventory/stock/${row.item_id}/logs?outlet_id=${outletId}`).then((r) => setLogs(r.data || [])).catch((e) => setErr(e.message));
-  }, [outletId, row.item_id]);
-  return createPortal(
-    <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex items-start justify-between border-b border-slate-100 p-5">
-          <div><h3 className="text-base font-bold text-slate-800">Riwayat Stok</h3><p className="text-xs text-slate-500">{row.item_name} · {row.item_unit}</p></div>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Tutup"><HiOutlineXMark className="h-5 w-5" /></button>
-        </div>
-        <div className="overflow-auto">
-          {err ? <p className="p-5 text-xs text-rose-600">{err}</p> : !logs ? <p className="p-10 text-center text-xs text-slate-400">Memuat...</p> : logs.length === 0 ? <p className="p-10 text-center text-xs text-slate-400">Belum ada riwayat.</p> : (
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-100 bg-slate-50"><tr><th className={th}>Waktu</th><th className={th}>Tipe</th><th className={cn(th, "text-right")}>Qty</th><th className={cn(th, "text-right")}>Sebelum</th><th className={cn(th, "text-right")}>Sesudah</th><th className={th}>Petugas</th><th className={th}>Catatan</th></tr></thead>
-              <tbody className="divide-y divide-slate-100">
-                {logs.map((l) => (
-                  <tr key={l.id}>
-                    <td className="whitespace-nowrap px-3 py-2 text-slate-500">{dmyTime(l.created_at)}</td>
-                    <td className="px-3 py-2"><span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-bold", MOVE_CLS[l.movement_type] || "border-slate-200 bg-slate-50 text-slate-600")}>{l.movement_type}</span></td>
-                    <td className="px-3 py-2 text-right tabular-nums">{fmtQty(l.qty)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-slate-500">{fmtQty(l.qty_before)}</td>
-                    <td className="px-3 py-2 text-right font-semibold tabular-nums">{fmtQty(l.qty_after)}</td>
-                    <td className="px-3 py-2 text-slate-600">{l.employee_name || "-"}</td>
-                    <td className="max-w-[200px] px-3 py-2 text-slate-500"><span className="line-clamp-2" title={l.notes}>{l.notes || "-"}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
-    </div>,
-    document.body
-  );
-}
-
-// Input Pemakaian Harian (sama seperti SuperApp). MENULIS ke POS: tr_stock_opname, tr_inventory_stock, tr_inventory_log.
-function DailyUsageModal({ outletId, outletName, onClose, onSaved }) {
-  const { user } = useAuth();
-  const petugas = user?.fullName || user?.name || user?.username || "-";
-  const [date, setDate] = useState(todayStr());
-  const [lines, setLines] = useState([]);
-  const [loading, setLoading] = useState(true);
+// Kirim ke Cabang (Gudang Sentral): item + qty (bisa tambah baris), gudang tujuan, kirim via.
+// Stok Gudang Sentral langsung berkurang; stok cabang di POS baru bertambah saat ditandai Diterima.
+function KirimModal({ outlets, items, onClose, onSaved }) {
+  const sendable = items.filter((i) => i.item_id && i.qty_end > 0);
+  const [lines, setLines] = useState([{ central_id: "", qty: "" }]);
+  const [to, setTo] = useState("");
+  const [via, setVia] = useState("");
+  const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const byId = useMemo(() => Object.fromEntries(items.map((i) => [String(i.central_id), i])), [items]);
+  const setLine = (i, k, v) => setLines((p) => p.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
 
-  useEffect(() => {
-    setLoading(true);
-    api(`/finance-ho/inventory/daily?outlet_id=${outletId}&date=${date}`)
-      .then((r) => setLines((r.data || []).map((x) => ({ ...x, qty: x.filled ? String(x.qty_used) : "" }))))
-      .catch((e) => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [outletId, date]);
-
-  const save = async (e) => {
-    e.preventDefault();
-    const out = lines.filter((l) => l.qty !== "" && Number(l.qty) >= 0).map((l) => ({ item_id: l.item_id, qty_used: Number(l.qty), notes: l.notes || null }));
-    if (!out.length) { setError("Isi minimal 1 item dengan qty pemakaian"); return; }
-    setBusy(true);
+  const submit = async () => {
     setError("");
+    const out = lines.filter((l) => l.central_id).map((l) => ({ central_id: Number(l.central_id), qty: Number(l.qty) }));
+    if (!out.length) return setError("Pilih minimal 1 item");
+    if (out.some((l) => !(l.qty > 0))) return setError("Qty kirim harus lebih dari 0");
+    const over = out.find((l) => l.qty > (byId[l.central_id]?.qty_end || 0));
+    if (over) return setError(`Qty ${byId[over.central_id]?.item_name} melebihi stok Gudang Sentral (${fmtQty(byId[over.central_id]?.qty_end)})`);
+    if (!to) return setError("Pilih gudang tujuan");
+    if (!via.trim()) return setError('Isi "Kirim via"');
+    setBusy(true);
     try {
-      const r = await api("/finance-ho/inventory/daily", { method: "POST", body: JSON.stringify({ outlet_id: Number(outletId), date, lines: out }) });
+      const r = await api("/finance-ho/inventory/central/transfers", { method: "POST", body: JSON.stringify({ to_outlet_id: Number(to), via: via.trim(), notes: notes.trim(), lines: out }) });
       onSaved(r.message);
-    } catch (err) {
-      setError(err.message);
+    } catch (e) {
+      setError(e.message);
     } finally {
       setBusy(false);
     }
   };
 
-  return createPortal(
-    <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4">
-      <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={busy ? undefined : onClose} />
-      <form onSubmit={save} className="relative flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex items-start justify-between border-b border-slate-100 p-5">
-          <div><h3 className="text-base font-bold text-slate-800">Input Pemakaian Harian</h3><p className="text-xs text-slate-500">{outletName}</p></div>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Tutup"><HiOutlineXMark className="h-5 w-5" /></button>
-        </div>
-        <div className="flex flex-wrap items-end gap-3 border-b border-slate-100 px-5 py-3">
-          <label className="text-[10px] font-bold uppercase text-slate-400">Tanggal
-            <input type="date" value={date} max={todayStr()} onChange={(e) => e.target.value && setDate(e.target.value)} className="mt-1 block h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 outline-none focus:border-brand-500" />
-          </label>
-          <div className="min-w-[180px] flex-1 text-[10px] font-bold uppercase text-slate-400">Petugas
-            <p className="mt-1 flex h-9 items-center rounded-lg border border-slate-200 bg-slate-50 px-3 text-sm font-semibold normal-case text-slate-700">{petugas}</p>
-          </div>
-        </div>
-        {error && <p className="px-5 pt-3 text-xs text-rose-600">{error}</p>}
-        <div className="flex-1 overflow-y-auto px-5 py-3">
-          <table className="min-w-full text-xs">
-            <thead className="text-[10px] uppercase text-slate-400"><tr><th className="py-2 text-left font-semibold">Item</th><th className="w-28 py-2 text-right font-semibold">Qty pakai</th></tr></thead>
-            <tbody className="divide-y divide-slate-100">
-              {lines.length === 0 ? (
-                <tr><td colSpan={2} className="py-10 text-center text-slate-400">{loading ? "Memuat..." : "Tidak ada item di outlet ini."}</td></tr>
-              ) : lines.map((l, i) => (
-                <tr key={l.item_id}>
-                  <td className="py-2 pr-3"><p className="font-semibold text-slate-800">{l.item_name}</p><p className="text-[10px] text-slate-400">{l.unit}</p></td>
-                  <td className="py-2"><input type="number" min="0" step="0.01" placeholder="0" value={l.qty} onChange={(e) => setLines((p) => p.map((x, j) => (j === i ? { ...x, qty: e.target.value } : x)))} className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-right text-sm font-semibold text-slate-800 outline-none focus:border-brand-500" /></td>
+  return (
+    <Modal title="Kirim ke Cabang" subtitle="Dari Gudang Sentral" onClose={onClose} busy={busy} wide
+      footer={<>
+        <button type="button" onClick={onClose} disabled={busy} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
+        <button type="button" onClick={submit} disabled={busy} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">{busy ? "Mengirim..." : "Kirim"}</button>
+      </>}>
+      {error && <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
+      {sendable.length === 0 ? (
+        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">Belum ada stok Gudang Sentral yang bisa dikirim. Item harus terdaftar di katalog inventory POS dan stoknya lebih dari 0.</p>
+      ) : (
+        <table className="w-full text-xs">
+          <thead className="text-[10px] uppercase text-slate-400"><tr><th className="pb-2 text-left font-semibold">Item</th><th className="w-32 pb-2 text-right font-semibold">Qty</th><th className="w-10" /></tr></thead>
+          <tbody>
+            {lines.map((l, i) => {
+              const it = byId[l.central_id];
+              const taken = new Set(lines.filter((_, j) => j !== i).map((x) => String(x.central_id)));
+              return (
+                <tr key={i}>
+                  <td className="py-1.5 pr-2">
+                    <select value={l.central_id} onChange={(e) => setLine(i, "central_id", e.target.value)} className={inCls}>
+                      <option value="">Pilih item...</option>
+                      {sendable.filter((s) => !taken.has(String(s.central_id))).map((s) => <option key={s.central_id} value={s.central_id}>{s.item_name} (stok {fmtQty(s.qty_end)} {s.item_unit})</option>)}
+                    </select>
+                  </td>
+                  <td className="py-1.5 pr-2">
+                    <div className="flex items-center gap-1.5">
+                      <input type="number" min="0" step="any" value={l.qty} onChange={(e) => setLine(i, "qty", e.target.value)} placeholder="0" className={cn(inCls, "text-right")} />
+                      <span className="w-10 text-[10px] text-slate-400">{it?.item_unit || ""}</span>
+                    </div>
+                  </td>
+                  <td className="py-1.5 text-right">
+                    {lines.length > 1 && <button type="button" onClick={() => setLines((p) => p.filter((_, j) => j !== i))} className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-500" aria-label="Hapus baris"><HiOutlineTrash className="h-4 w-4" /></button>}
+                  </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="border-t border-slate-100 p-4">
-          <button type="submit" disabled={busy || loading} className="w-full rounded-xl bg-gradient-to-r from-gold-300 via-gold-400 to-gold-600 py-2.5 text-xs font-bold text-gold-ink hover:brightness-105 disabled:opacity-50">{busy ? "Menyimpan..." : "Simpan Pemakaian Harian"}</button>
-        </div>
-      </form>
-    </div>,
-    document.body
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {sendable.length > 0 && (
+        <button type="button" onClick={() => setLines((p) => [...p, { central_id: "", qty: "" }])} className="mt-2 inline-flex items-center gap-1 rounded-lg border border-dashed border-slate-300 px-3 py-1.5 text-[11px] font-bold text-slate-600 hover:border-brand-400 hover:text-brand-700">
+          <HiOutlinePlus className="h-3.5 w-3.5" /> Tambah baris
+        </button>
+      )}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <label><span className={lblCls}>Kirim ke gudang</span>
+          <select value={to} onChange={(e) => setTo(e.target.value)} className={inCls}>
+            <option value="">Pilih gudang cabang...</option>
+            {outlets.map((o) => <option key={o.id} value={o.id}>{o.full_name || o.name}</option>)}
+          </select>
+        </label>
+        <label><span className={lblCls}>Kirim via</span>
+          <input value={via} onChange={(e) => setVia(e.target.value)} maxLength={120} placeholder="mis. Kurir internal, Gojek, nama sopir" className={inCls} />
+        </label>
+        <label className="sm:col-span-2"><span className={lblCls}>Catatan (opsional)</span>
+          <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={255} className={inCls} />
+        </label>
+      </div>
+    </Modal>
   );
 }
 
+// Tandai Diterima: isi qty yang benar-benar diterima cabang. Selisih wajib diberi keterangan.
+function ReceiveModal({ transfer, onClose, onSaved }) {
+  const [qty, setQty] = useState(() => Object.fromEntries(transfer.items.map((i) => [i.id, String(i.qty_sent)])));
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const short = transfer.items.some((i) => qty[i.id] !== "" && Number(qty[i.id]) !== i.qty_sent);
 
-// Manajemen Stock Opname: tampilan seperti Manajemen Inventory di SuperApp. Kolom Aktual (pemakaian) bisa diubah langsung.
-// Perubahan Aktual disimpan sebagai selisihnya pada pemakaian harian HARI INI (menulis ke POS, izin 2026-12-08).
-function StockOpname({ outlets, outletId, setOutletId, tick }) {
-  const [data, setData] = useState({ data: [], summary: { totalItems: 0, lowStockCount: 0, totalQty: 0 } });
+  const submit = async () => {
+    setError("");
+    if (transfer.items.some((i) => qty[i.id] === "" || !(Number(qty[i.id]) >= 0))) return setError("Isi qty diterima untuk semua item (0 bila tidak sampai)");
+    const over = transfer.items.find((i) => Number(qty[i.id]) > i.qty_sent);
+    if (over) return setError(`Qty diterima ${over.item_name} melebihi qty dikirim`);
+    if (short && !note.trim()) return setError("Ada selisih antara qty dikirim dan diterima. Isi keterangannya.");
+    setBusy(true);
+    try {
+      const r = await api(`/finance-ho/inventory/central/transfers/${transfer.id}/receive`, { method: "POST", body: JSON.stringify({ note: note.trim(), lines: transfer.items.map((i) => ({ id: i.id, qty_received: Number(qty[i.id]) })) }) });
+      onSaved(r.message);
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal title={`Terima ${transfer.transfer_no}`} subtitle={`${transfer.to_outlet_name} · via ${transfer.via || "-"}`} onClose={onClose} busy={busy}
+      footer={<>
+        <button type="button" onClick={onClose} disabled={busy} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
+        <button type="button" onClick={submit} disabled={busy} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">{busy ? "Menyimpan..." : "Tandai Diterima"}</button>
+      </>}>
+      {error && <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
+      <table className="w-full text-xs">
+        <thead className="text-[10px] uppercase text-slate-400"><tr><th className="pb-2 text-left font-semibold">Item</th><th className="pb-2 text-right font-semibold">Dikirim</th><th className="w-32 pb-2 text-right font-semibold">Diterima</th></tr></thead>
+        <tbody className="divide-y divide-slate-100">
+          {transfer.items.map((i) => (
+            <tr key={i.id}>
+              <td className="py-2 pr-2 font-semibold text-slate-800">{i.item_name}<span className="ml-1 text-[10px] font-normal text-slate-400">{i.unit}</span></td>
+              <td className="py-2 pr-2 text-right tabular-nums text-slate-500">{fmtQty(i.qty_sent)}</td>
+              <td className="py-2"><input type="number" min="0" step="any" value={qty[i.id]} onChange={(e) => setQty((p) => ({ ...p, [i.id]: e.target.value }))} className={cn(inCls, "text-right")} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {short && (
+        <label className="mt-3 block"><span className={lblCls}>Keterangan selisih</span>
+          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={255} placeholder="mis. 2 pcs rusak di jalan" className={inCls} />
+        </label>
+      )}
+      <p className="mt-3 text-[11px] text-slate-500">Stok {transfer.to_outlet_name} di POS bertambah sebesar qty diterima. Selisih tidak dikembalikan ke Gudang Sentral.</p>
+    </Modal>
+  );
+}
+
+// Daftar pengiriman Gudang Sentral → cabang (Dalam pengiriman / Diterima)
+function Transfers({ reload, onReceive }) {
+  const [status, setStatus] = useState("SENT");
+  const [data, setData] = useState({ data: [], counts: {} });
+  const [error, setError] = useState("");
+  useEffect(() => {
+    api(`/finance-ho/inventory/central/transfers?status=${status}`).then(setData).catch((e) => setError(e.message));
+  }, [status, reload]);
+  return (
+    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-4">
+        <h2 className="text-sm font-bold text-slate-800">Pengiriman ke Cabang</h2>
+        <div className="flex gap-1.5">
+          {[["SENT", "Dalam pengiriman"], ["RECEIVED", "Diterima"]].map(([k, l]) => (
+            <button key={k} type="button" onClick={() => setStatus(k)} className={cn("rounded-xl px-3.5 py-1.5 text-xs font-bold transition", status === k ? "bg-brand-600 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-600 hover:border-brand-400")}>
+              {l} ({data.counts?.[k] ?? 0})
+            </button>
+          ))}
+        </div>
+      </div>
+      {error && <p className="p-4 text-xs text-rose-600">{error}</p>}
+      <div className="overflow-x-auto">
+        <table className="min-w-full text-xs">
+          <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
+            <tr><th className="px-4 py-2.5 text-left font-semibold">No.</th><th className="px-4 py-2.5 text-left font-semibold">Dikirim</th><th className="px-4 py-2.5 text-left font-semibold">Tujuan</th><th className="px-4 py-2.5 text-left font-semibold">Via</th><th className="px-4 py-2.5 text-left font-semibold">Item</th><th className="px-4 py-2.5 text-left font-semibold">Status</th><th className="px-4 py-2.5" /></tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {data.data.length === 0 ? (
+              <tr><td colSpan={7} className="px-4 py-8 text-center text-slate-400">{status === "SENT" ? "Tidak ada barang dalam pengiriman." : "Belum ada pengiriman yang diterima."}</td></tr>
+            ) : data.data.map((t) => {
+              const diff = t.items.some((i) => i.qty_received != null && i.qty_received !== i.qty_sent);
+              return (
+                <tr key={t.id} className="align-top">
+                  <td className="px-4 py-2.5 font-mono font-semibold text-slate-700">{t.transfer_no}</td>
+                  <td className="whitespace-nowrap px-4 py-2.5 text-slate-500">{dmyTime(t.sent_at)}{t.sent_by_name && <p className="text-[10px]">{t.sent_by_name}</p>}</td>
+                  <td className="px-4 py-2.5 font-semibold text-slate-700">{t.to_outlet_name}</td>
+                  <td className="px-4 py-2.5 text-slate-600">{t.via || "-"}</td>
+                  <td className="px-4 py-2.5 text-slate-600">
+                    {t.items.map((i) => (
+                      <p key={i.id}>{i.item_name} · {fmtQty(i.qty_sent)} {i.unit}{i.qty_received != null && i.qty_received !== i.qty_sent && <span className="ml-1 font-semibold text-rose-600">(diterima {fmtQty(i.qty_received)})</span>}</p>
+                    ))}
+                    {t.notes && <p className="mt-0.5 text-[10px] text-slate-400">{t.notes}</p>}
+                  </td>
+                  <td className="px-4 py-2.5">
+                    {t.status === "SENT"
+                      ? <span className="whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">Dalam pengiriman</span>
+                      : <div><span className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold", diff ? "border-rose-200 bg-rose-50 text-rose-700" : "border-success-200 bg-success-50 text-success-700")}>{diff ? "Diterima, ada selisih" : "Diterima"}</span>
+                          <p className="mt-1 text-[10px] text-slate-400">{dmyTime(t.received_at)}{t.received_by_name ? ` · ${t.received_by_name}` : ""}</p>
+                          {t.receive_note && <p className="text-[10px] text-slate-500">{t.receive_note}</p>}</div>}
+                  </td>
+                  <td className="px-4 py-2.5 text-right">
+                    {t.status === "SENT" && <button type="button" onClick={() => onReceive(t)} className="whitespace-nowrap rounded-lg bg-brand-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-brand-700">Terima</button>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+// Manajemen Inventory (tahap6): Item, Satuan, Stok awal, In, Out, Stok akhir, Min, Harga, Status — per gudang (cabang atau Gudang Sentral).
+// Out = pemakaian harian yang diinput (+ barang keluar manual). Cabang: tombol Pemakaian Harian; Gudang Sentral: tombol Kirim ke Cabang.
+export default function ManajemenInventory() {
+  const [params] = useSearchParams();
+  const [outlets, setOutlets] = useState([]);
+  const [gudang, setGudang] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [owner, setOwner] = useState("");
   const [lowOnly, setLowOnly] = useState(false);
+  const [data, setData] = useState({ data: [], summary: null });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [reload, setReload] = useState(0);
   const [logRow, setLogRow] = useState(null);
   const [usageOpen, setUsageOpen] = useState(false);
-  const [reload, setReload] = useState(0);
-  const [notice, setNotice] = useState("");
-  const [edits, setEdits] = useState({}); // item_id -> teks Aktual yang diubah
-  const [saving, setSaving] = useState(false);
-  const [selisihOpen, setSelisihOpen] = useState(false);
-  const [notes, setNotes] = useState({});
-  const [modalError, setModalError] = useState("");
+  const [kirimOpen, setKirimOpen] = useState(false);
+  const [receiveT, setReceiveT] = useState(null);
+  const central = gudang === CENTRAL;
 
+  useEffect(() => {
+    document.title = "Manajemen Inventory | Alora Finance";
+    api("/finance-ho/inventory/outlets").then((r) => {
+      setOutlets(r.data || []);
+      const want = params.get("outlet");
+      if (want === CENTRAL) return setGudang(CENTRAL);
+      const pick = (r.data || []).find((o) => String(o.id) === want) || r.data?.[0];
+      if (pick) setGudang(String(pick.id));
+    }).catch(() => {});
+  }, []);
   useEffect(() => { const t = setTimeout(() => setSearch(searchInput.trim()), 400); return () => clearTimeout(t); }, [searchInput]);
   useEffect(() => {
-    if (!outletId) return;
+    if (!gudang) return;
     setLoading(true);
     setError("");
-    const qs = new URLSearchParams({ outlet_id: outletId });
+    const qs = new URLSearchParams({ outlet_id: gudang });
     if (search) qs.set("search", search);
-    if (owner) qs.set("owner", owner);
-    if (lowOnly) qs.set("low_only", "1");
-    api(`/finance-ho/inventory/stock?${qs}`).then((r) => { setData(r); setEdits({}); }).catch((e) => setError(e.message)).finally(() => setLoading(false));
-  }, [outletId, search, owner, lowOnly, tick, reload]);
+    if (!central && owner) qs.set("owner", owner);
+    if (!central && lowOnly) qs.set("low_only", "1");
+    api(`/finance-ho/inventory/stock?${qs}`).then(setData).catch((e) => setError(e.message)).finally(() => setLoading(false));
+  }, [gudang, search, owner, lowOnly, reload]);
 
   const rows = data.data || [];
-  const nAct = (r) => (edits[r.item_id] !== undefined && String(edits[r.item_id]).trim() !== "" && Number(edits[r.item_id]) >= 0 ? Number(edits[r.item_id]) : r.qty_actual);
-  const liveVar = (r) => Math.round((r.qty_expected - nAct(r)) * 1000) / 1000;
-  const liveRemain = (r) => Math.round((r.qty_remaining - (nAct(r) - r.qty_actual)) * 1000) / 1000;
-  const dirty = rows.filter((r) => edits[r.item_id] !== undefined && String(edits[r.item_id]).trim() !== "" && Number(edits[r.item_id]) !== r.qty_actual);
-  const invalid = dirty.some((r) => !(Number(edits[r.item_id]) >= 0));
-
-  // Aktual baru = total pemakaian sejak stok awal. Selisihnya ditambahkan ke pemakaian hari ini.
-  const withDiff = dirty.map((r) => { const next = Number(edits[r.item_id]); return { ...r, next, diff: Math.round((r.qty_expected - next) * 1000) / 1000 }; }).filter((r) => r.diff !== 0);
-  const onSimpan = () => { setModalError(""); if (withDiff.length) setSelisihOpen(true); else save(); };
-
-  const save = async () => {
-    setSaving(true);
-    setError("");
-    setModalError("");
-    try {
-      const today = todayStr();
-      const cur = await api(`/finance-ho/inventory/daily?outlet_id=${outletId}&date=${today}`);
-      const byItem = Object.fromEntries((cur.data || []).map((x) => [x.item_id, x]));
-      const lines = [];
-      for (const r of dirty) {
-        const todayUsed = byItem[r.item_id]?.qty_used || 0;
-        const next = Math.round((todayUsed + (Number(edits[r.item_id]) - r.qty_actual)) * 1000) / 1000;
-        if (next < 0) throw new Error(`Aktual ${r.item_name} tidak bisa diturunkan sampai ${fmtQty(Number(edits[r.item_id]))}: pemakaian hari ini hanya ${fmtQty(todayUsed)} (sisanya sudah dicatat pada hari sebelumnya).`);
-        const why = withDiff.some((w) => w.item_id === r.item_id) ? String(notes[r.item_id] || "").trim() : "";
-        lines.push({ item_id: r.item_id, qty_used: next, notes: why || byItem[r.item_id]?.notes || null });
-      }
-      const res = await api("/finance-ho/inventory/daily", { method: "POST", body: JSON.stringify({ outlet_id: Number(outletId), date: today, lines }) });
-      setNotice(res.message);
-      setSelisihOpen(false);
-      setNotes({});
-      setReload((x) => x + 1);
-    } catch (e) {
-      setError(e.message);
-      setModalError(e.message);
-    } finally {
-      setSaving(false);
-    }
-  };
   const sm = data.summary;
-  const outlet = outlets.find((o) => String(o.id) === String(outletId));
+  const gudangName = central ? "Gudang Sentral" : (outlets.find((o) => String(o.id) === gudang)?.full_name || outlets.find((o) => String(o.id) === gudang)?.name || "");
+  const done = (m) => { setNotice(m); setReload((x) => x + 1); };
   const sel = "rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-brand-500";
 
   return (
-    <>
-      {logRow && <LogModal outletId={outletId} row={logRow} onClose={() => setLogRow(null)} />}
-      {selisihOpen && <SelisihModal rows={withDiff} notes={notes} setNotes={setNotes} busy={saving} error={modalError} onClose={() => setSelisihOpen(false)} onSave={save} />}
-      {usageOpen && <DailyUsageModal outletId={outletId} outletName={outlet?.name || ""} onClose={() => setUsageOpen(false)} onSaved={(m) => { setUsageOpen(false); setNotice(m); setReload((x) => x + 1); }} />}
+    <div className="space-y-4 p-4 sm:p-6">
+      <PageHeader title="Manajemen Inventory" subtitle="Stok per gudang sejak stok awal periode · Out = pemakaian harian">
+        <RefreshButton onClick={() => setReload((x) => x + 1)} spinning={loading} />
+      </PageHeader>
+
+      {logRow && <LogModal outletId={gudang} row={logRow} onClose={() => setLogRow(null)} />}
+      {usageOpen && <DailyUsageModal outletId={gudang} outletName={gudangName} onClose={() => setUsageOpen(false)} onSaved={(m) => { setUsageOpen(false); done(m); }} />}
+      {kirimOpen && <KirimModal outlets={outlets} items={rows} onClose={() => setKirimOpen(false)} onSaved={(m) => { setKirimOpen(false); done(m); }} />}
+      {receiveT && <ReceiveModal transfer={receiveT} onClose={() => setReceiveT(null)} onSaved={(m) => { setReceiveT(null); done(m); }} />}
       {notice && (
         <p className="flex items-center justify-between rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-semibold text-brand-700">{notice}
           <button type="button" onClick={() => setNotice("")} className="text-brand-500 hover:text-brand-700">Tutup</button></p>
       )}
-      {error && !selisihOpen && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
+      {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Outlet</p><p className="mt-1 truncate text-sm font-bold text-slate-800">{outlet?.name || "—"}</p></div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Item</p><p className="mt-1 text-xl font-bold text-slate-800">{sm.totalItems}</p></div>
-        <div className="rounded-2xl border border-rose-100 bg-rose-50/60 p-4 shadow-sm"><p className="text-[10px] font-bold uppercase tracking-wider text-rose-600/80">Di bawah Min</p><p className="mt-1 text-xl font-bold text-rose-800">{sm.lowStockCount}</p></div>
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Qty</p><p className="mt-1 text-xl font-bold text-slate-800">{fmtQty(sm.totalQty)}</p></div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gudang</p><p className="mt-1 truncate text-sm font-bold text-slate-800">{gudangName || "-"}</p></div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Item</p><p className="mt-1 text-xl font-bold text-slate-800">{sm?.totalItems ?? "-"}</p></div>
+        <div className="rounded-2xl border border-rose-100 bg-rose-50/60 p-4 shadow-sm"><p className="text-[10px] font-bold uppercase tracking-wider text-rose-600/80">Di bawah Min</p><p className="mt-1 text-xl font-bold text-rose-700">{central ? "-" : sm?.lowStockCount ?? "-"}</p></div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Qty</p><p className="mt-1 text-xl font-bold text-slate-800">{sm ? fmtQty(sm.totalQty) : "-"}</p></div>
       </div>
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 p-4">
           <div className="relative min-w-[180px]">
             <HiOutlineBuildingStorefront className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <select value={outletId} onChange={(e) => setOutletId(e.target.value)} className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-9 text-sm font-semibold text-slate-700 outline-none focus:border-brand-500">
+            <select value={gudang} onChange={(e) => setGudang(e.target.value)} className="w-full cursor-pointer appearance-none rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-9 text-sm font-semibold text-slate-700 outline-none focus:border-brand-500">
               {outlets.map((o) => <option key={o.id} value={o.id}>{o.full_name || o.name} ({o.outlet_code})</option>)}
+              <option value={CENTRAL}>Gudang Sentral</option>
             </select>
             <HiOutlineChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           </div>
@@ -277,20 +328,26 @@ function StockOpname({ outlets, outletId, setOutletId, tick }) {
             <HiOutlineMagnifyingGlass className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input value={searchInput} onChange={(e) => setSearchInput(e.target.value)} placeholder="Cari item..." className="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-sm outline-none focus:border-brand-500" />
           </div>
-          <select value={owner} onChange={(e) => setOwner(e.target.value)} className={sel}>
-            <option value="">Semua tim</option>
-            {OWNER_ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          {owner && <button type="button" onClick={() => setOwner("")} className="rounded-xl border border-brand-300 bg-brand-50 px-3 py-2.5 text-xs font-bold text-brand-700">Tampilkan Semua Item</button>}
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600">
-            <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} className="rounded border-slate-300 accent-brand-600" /> Stok rendah saja
-          </label>
-          <button type="button" onClick={onSimpan} disabled={saving || !dirty.length || invalid} className="ml-auto inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-gold-300 via-gold-400 to-gold-600 px-3.5 py-2.5 text-xs font-bold text-gold-ink shadow-sm hover:brightness-105 disabled:opacity-50">
-            {saving ? "Menyimpan..." : `Simpan Aktual${dirty.length ? ` (${dirty.length})` : ""}`}
-          </button>
-          <button type="button" onClick={() => setUsageOpen(true)} disabled={!outletId || !rows.length} className="inline-flex items-center gap-1.5 rounded-xl border border-brand-300 bg-white px-3.5 py-2.5 text-xs font-bold text-brand-700 hover:bg-brand-50 disabled:opacity-50">
-            <HiOutlineClipboardDocumentList className="h-4 w-4" /> Pemakaian Harian
-          </button>
+          {!central && (
+            <>
+              <select value={owner} onChange={(e) => setOwner(e.target.value)} className={sel}>
+                <option value="">Semua tim</option>
+                {OWNER_ROLES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600">
+                <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} className="rounded border-slate-300 accent-brand-600" /> Stok rendah saja
+              </label>
+            </>
+          )}
+          {central ? (
+            <button type="button" onClick={() => setKirimOpen(true)} className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-brand-300 bg-white px-3.5 py-2.5 text-xs font-bold text-brand-700 hover:bg-brand-50">
+              <HiOutlineTruck className="h-4 w-4" /> Kirim ke Cabang
+            </button>
+          ) : (
+            <button type="button" onClick={() => setUsageOpen(true)} disabled={!gudang || !rows.length} className="ml-auto inline-flex items-center gap-1.5 rounded-xl border border-brand-300 bg-white px-3.5 py-2.5 text-xs font-bold text-brand-700 hover:bg-brand-50 disabled:opacity-50">
+              <HiOutlineClipboardDocumentList className="h-4 w-4" /> Pemakaian Harian
+            </button>
+          )}
         </div>
 
         <div className="overflow-x-auto">
@@ -299,12 +356,12 @@ function StockOpname({ outlets, outletId, setOutletId, tick }) {
               <tr>
                 <th className="px-4 py-3 text-left font-semibold">Item</th>
                 <th className="px-4 py-3 text-left font-semibold">Satuan</th>
-                <th className="px-4 py-3 text-center font-semibold" title="Stok awal periode">Stok Awal</th>
+                <th className="px-4 py-3 text-center font-semibold" title="Stok di awal periode (sejak Stok Awal diisi)">Stok Awal</th>
+                <th className="px-4 py-3 text-center font-semibold" title="Barang masuk: faktur pembelian, kiriman Gudang Sentral, restock, opname (+)">In</th>
+                <th className="px-4 py-3 text-center font-semibold" title={central ? "Kirim ke cabang, opname (−)" : "Pemakaian harian yang diinput + barang keluar manual"}>Out</th>
+                <th className="px-4 py-3 text-center font-semibold">Stok Akhir</th>
                 <th className="px-4 py-3 text-center font-semibold">Min</th>
-                <th className="px-4 py-3 text-center font-semibold" title="Dari transaksi selesai × BOM">Seharusnya</th>
-                <th className="px-4 py-3 text-center font-semibold" title="Input harian tim produksi">Aktual</th>
-                <th className="px-4 py-3 text-center font-semibold">Sisa</th>
-                <th className="px-4 py-3 text-center font-semibold">Selisih</th>
+                <th className="px-4 py-3 text-right font-semibold" title="Harga satuan faktur pembelian terakhir">Harga</th>
                 <th className="px-4 py-3 text-left font-semibold">Status</th>
                 <th className="px-4 py-3 text-center font-semibold">Aksi</th>
               </tr>
@@ -313,77 +370,38 @@ function StockOpname({ outlets, outletId, setOutletId, tick }) {
               {rows.length === 0 ? (
                 <tr><td colSpan={10} className="px-4 py-16 text-center text-slate-400">
                   <HiOutlineArchiveBox className="mx-auto mb-2 h-8 w-8 opacity-40" />
-                  <p className="text-sm font-semibold">{loading ? "Memuat..." : "Belum ada item di outlet ini"}</p>
+                  <p className="text-sm font-semibold">{loading ? "Memuat..." : central ? "Belum ada stok di Gudang Sentral (stok masuk dari Faktur Pembelian ke Gudang Sentral)" : "Belum ada item di gudang ini"}</p>
                 </td></tr>
-              ) : rows.map((r) => (
-                <tr key={r.id} className="hover:bg-brand-50/60">
-                  <td className="px-4 py-3"><p className="font-semibold text-slate-800">{r.item_name}</p>{r.owner_role ? <p className="text-[10px] font-medium text-slate-400">{ownerLabel(r.owner_role)}</p> : null}</td>
-                  <td className="px-4 py-3 text-slate-600">{r.item_unit}</td>
-                  <td className="px-4 py-3 text-center font-semibold text-slate-800">{fmtQty(r.qty_opening)}{r.period_start ? <p className="text-[10px] font-normal text-slate-400">sejak {r.period_start}</p> : null}</td>
-                  <td className="px-4 py-3 text-center text-slate-600">{fmtQty(r.min_stock)}</td>
-                  <td className="px-4 py-3 text-center text-slate-600">{fmtQty(r.qty_expected)}</td>
-                  <td className="px-4 py-3 text-center">
-                    <input type="number" min="0" step="any" inputMode="decimal" value={edits[r.item_id] !== undefined ? edits[r.item_id] : r.qty_actual} onChange={(e) => setEdits((x) => ({ ...x, [r.item_id]: e.target.value }))}
-                      className={cn("h-8 w-24 rounded-lg border bg-white px-2 text-center text-xs font-semibold tabular-nums outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10", edits[r.item_id] !== undefined && Number(edits[r.item_id]) !== r.qty_actual ? "border-amber-300 bg-amber-50/60" : "border-slate-200")} />
-                  </td>
-                  <td className="px-4 py-3 text-center font-bold text-slate-800">{fmtQty(liveRemain(r))}</td>
-                  <td className={cn("px-4 py-3 text-center", varCls(liveVar(r)))}>{liveVar(r) > 0 ? "+" : ""}{fmtQty(liveVar(r))}</td>
-                  <td className="px-4 py-3">
-                    {r.is_low
-                      ? <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700"><HiOutlineExclamationTriangle className="h-3 w-3" />Low</span>
-                      : <span className="inline-flex rounded-full border border-success-200 bg-success-50 px-2 py-0.5 text-[10px] font-bold text-success-700">OK</span>}
-                  </td>
-                  <td className="px-4 py-3"><div className="flex justify-center"><button type="button" title="Riwayat stok" onClick={() => setLogRow(r)} className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100"><HiOutlineClock className="h-4 w-4" /></button></div></td>
-                </tr>
-              ))}
+              ) : rows.map((r) => {
+                const gap = Math.round((r.qty_end - (r.qty_start + r.qty_in - r.qty_out)) * 1000) / 1000;
+                return (
+                  <tr key={r.id} className="hover:bg-brand-50/60">
+                    <td className="px-4 py-3"><p className="font-semibold text-slate-800">{r.item_name}</p>{r.owner_role ? <p className="text-[10px] font-medium text-slate-400">{ownerLabel(r.owner_role)}</p> : null}</td>
+                    <td className="px-4 py-3 text-slate-600">{r.item_unit || "-"}</td>
+                    <td className="px-4 py-3 text-center text-slate-700">{fmtQty(r.qty_start)}{r.period_start ? <p className="text-[10px] font-normal text-slate-400">sejak {r.period_start}</p> : null}</td>
+                    <td className="px-4 py-3 text-center text-success-700">{r.qty_in ? `+${fmtQty(r.qty_in)}` : "0"}</td>
+                    <td className="px-4 py-3 text-center text-rose-600">{r.qty_out ? `−${fmtQty(r.qty_out)}` : "0"}</td>
+                    <td className="px-4 py-3 text-center font-bold text-slate-800">
+                      {fmtQty(r.qty_end)}
+                      {gap !== 0 && <p className="text-[10px] font-medium text-amber-600" title="Stok akhir di POS diubah lewat Set Sisa (hitung fisik) tanpa mengubah stok awal, jadi Stok awal + In − Out tidak sama persis">set sisa {gap > 0 ? "+" : ""}{fmtQty(gap)}</p>}
+                    </td>
+                    <td className="px-4 py-3 text-center text-slate-600">{r.min_stock == null ? "-" : fmtQty(r.min_stock)}</td>
+                    <td className="whitespace-nowrap px-4 py-3 text-right text-slate-700">{r.price == null ? "-" : `Rp ${rp(r.price)}`}</td>
+                    <td className="px-4 py-3">
+                      {central ? <span className="text-slate-300">-</span> : r.is_low
+                        ? <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700"><HiOutlineExclamationTriangle className="h-3 w-3" />Low</span>
+                        : <span className="inline-flex rounded-full border border-success-200 bg-success-50 px-2 py-0.5 text-[10px] font-bold text-success-700">OK</span>}
+                    </td>
+                    <td className="px-4 py-3"><div className="flex justify-center"><button type="button" title="Riwayat stok" onClick={() => setLogRow(r)} className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100"><HiOutlineClock className="h-4 w-4" /></button></div></td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
       </section>
-    </>
-  );
-}
 
-
-export default function ManajemenInventory() {
-  const [params] = useSearchParams();
-  const [mode, setMode] = useState("opname");
-  const [outlets, setOutlets] = useState([]);
-  const [outletId, setOutletId] = useState("");
-  const [tick, setTick] = useState(0);
-
-  useEffect(() => {
-    document.title = "Manajemen Inventory | Alora Finance";
-    api("/finance-ho/inventory/outlets").then((r) => {
-      setOutlets(r.data || []);
-      const want = params.get("outlet");
-      const pick = (r.data || []).find((o) => String(o.id) === want) || r.data?.[0];
-      if (pick) setOutletId(String(pick.id));
-    }).catch(() => {});
-  }, []);
-
-  return (
-    <div className="space-y-4 p-4 sm:p-6">
-      <PageHeader
-        title="Manajemen Inventory"
-        subtitle={mode === "opname" ? "Stok awal · pemakaian harian · selisih vs BOM layanan selesai" : "Stok per outlet."}
-      >
-        <FieldSelect label="Tampilan" value={mode} onChange={setMode}>
-          <option value="stock">Inventory Stock</option>
-          <option value="opname">Manajemen Stock Opname</option>
-        </FieldSelect>
-        {mode === "opname" && <RefreshButton onClick={() => setTick((t) => t + 1)} />}
-      </PageHeader>
-
-      {mode === "stock" ? (
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-slate-200 bg-white py-20 text-center shadow-sm">
-          <HiOutlineCube className="h-10 w-10 text-slate-300" />
-          <p className="text-sm font-semibold text-slate-600">Inventory Stock belum tersedia</p>
-          <p className="text-xs text-slate-400">Akan dibuat pada tahap berikutnya.</p>
-        </div>
-      ) : (
-        <StockOpname outlets={outlets} outletId={outletId} setOutletId={setOutletId} tick={tick} />
-      )}
+      {central && <Transfers reload={reload} onReceive={setReceiveT} />}
     </div>
   );
 }

@@ -3,10 +3,10 @@ import { loadMe } from './pengajuanAccess.js';
 
 // ═════════════════════════════════════════════════════════════════════════════
 // FAKTUR PEMBELIAN — logika bersama (dari tab Faktur dan dari Bayar pengajuan)
-//   · rincian barang (Inventory POS / item baru), gudang tujuan (0 = Gudang Pusat, selain itu cabang POS)
+//   · rincian barang (Inventory POS / item baru), gudang tujuan (0 = Gudang Sentral, selain itu cabang POS)
 //   · akun biaya per item → dijumlah per akun menjadi baris Debit di Bayar pengajuan
 //   · stok bertambah: gudang cabang → POS tr_inventory_stock + tr_inventory_log 'In' (izin user 2026-12-18);
-//     Gudang Pusat → tr_central_stock (alfi; belum ada di POS)
+//     Gudang Sentral → tr_central_stock (alfi; belum ada di POS)
 //   · faktur TIDAK membuat jurnal sendiri
 // ═════════════════════════════════════════════════════════════════════════════
 
@@ -66,7 +66,7 @@ export async function normalizeFaktur(b, { fromPr = false, prId = null } = {}) {
     if (dup) return { error: `No. pesanan ${refNo} untuk vendor ini sudah dipakai di faktur ${dup.voucher_no}.`, status: 409 };
   }
 
-  const gudang = new Map([[0, 'Gudang Pusat']]);
+  const gudang = new Map([[0, 'Gudang Sentral']]);
   const [outs] = await myWaschenPool.query(`SELECT id, name FROM mst_outlet`);
   outs.forEach((o) => gudang.set(Number(o.id), o.name));
 
@@ -95,7 +95,7 @@ export async function normalizeFaktur(b, { fromPr = false, prId = null } = {}) {
     const unit = pos ? pos.unit || null : clean(l.unit, 30) || null;
     const outletId = Number(l.outlet_id);
     if (!gudang.has(outletId)) return { error: `${name}: pilih gudang tujuan.` };
-    if (!itemId && outletId !== 0) return { error: `${name}: item baru (belum ada di Inventory POS) hanya bisa dikirim ke Gudang Pusat.` };
+    if (!itemId && outletId !== 0) return { error: `${name}: item baru (belum ada di Inventory POS) hanya bisa dikirim ke Gudang Sentral.` };
     const qty = num(l.qty);
     const price = Math.round((Number(l.price) || 0) * 100) / 100;
     if (!qty) return { error: `${name}: qty wajib lebih dari 0.` };
@@ -154,7 +154,9 @@ export async function saveFaktur(data, { prId = null, prCode = null, diffReason 
         if (!s) throw Object.assign(new Error(`${x.name}: belum terdaftar di stok ${x.outletName}.`), { http: 409 });
         const before = Number(s.qty_current) || 0;
         const after = q3(before + x.qty);
-        await pconn.query(`UPDATE tr_inventory_stock SET qty_current = ?, updated_at = NOW() WHERE id = ?`, [after, s.id]);
+        // qty_opening ikut naik (seperti Restock SuperApp): POS menghitung ulang Sisa = qty_opening − Σ pemakaian harian,
+        // jadi tambahan yang hanya ke qty_current akan hilang di input pemakaian berikutnya.
+        await pconn.query(`UPDATE tr_inventory_stock SET qty_opening = qty_opening + ?, qty_current = ?, updated_at = NOW() WHERE id = ?`, [x.qty, after, s.id]);
         await pconn.query(
           `INSERT INTO tr_inventory_log (outlet_id, item_id, stock_id, movement_type, qty, qty_before, qty_after, employee_id, reference_type, reference_id, notes)
            VALUES (?, ?, ?, 'In', ?, ?, ?, ?, 'purchase_voucher', ?, ?)`,

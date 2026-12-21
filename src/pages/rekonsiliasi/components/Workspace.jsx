@@ -1,4 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CheckList, CheckOne, FilterSection } from "../../../components/ui/FilterSections";
+import { methodLabel } from "../../../lib/methodLabel";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { HiOutlineArrowUpTray, HiOutlineBanknotes, HiOutlineCheckCircle, HiOutlineChevronDown, HiOutlineChevronRight, HiOutlineClock, HiOutlineDocumentText, HiOutlineExclamationTriangle, HiOutlineMagnifyingGlass, HiOutlinePhoto, HiOutlineScale, HiOutlineSparkles, HiOutlineXMark } from "react-icons/hi2";
@@ -85,7 +87,7 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
   const gap = Math.abs(totals.diff);
   const canAlloc = dir === "CR" && !equal;
   const onlineOnly = internal.length > 0 && internal.every((i) => i.ref_type === "POS_ONLINE");
-  const mdrText = `Potongan MDR ${[...new Set(internal.map((i) => i.method))].join("/")}`;
+  const mdrText = `Potongan MDR ${[...new Set(internal.map((i) => methodLabel(i.method)))].join("/")}`;
   const picked = openPiutang.find((p) => p.match_id === Number(alloc.ref));
   const allocOk = !canAlloc || (alloc.type && (alloc.type !== "PIUTANG" || alloc.party.trim()) && (alloc.type !== "PELUNASAN" || (picked && gap <= picked.remaining + TOL)));
   const piutangLabel = onlineOnly ? "pelanggan / pihak terkait" : "kasir / pelanggan";
@@ -99,7 +101,7 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
               Konfirmasi Matching & Alokasi
               {!equal && <span className={cn("rounded-full px-2.5 py-0.5 text-[10px] font-bold", short ? "bg-rose-50 text-rose-600" : "bg-brand-50 text-brand-700")}>{short ? "Selisih −" : "Selisih +"}</span>}
             </h3>
-            <p className="mt-0.5 text-[11px] text-slate-400">Kategori payment dan penyelesaian selisih ditentukan di sini. Belum disimpan sebelum dikonfirmasi.</p>
+            <p className="mt-0.5 text-[11px] text-slate-400">Metode pembayaran dan penyelesaian selisih ditentukan di sini. Belum disimpan sebelum dikonfirmasi.</p>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100" aria-label="Tutup"><HiOutlineXMark className="h-5 w-5" /></button>
         </div>
@@ -115,8 +117,8 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
                 {bank.map((b) => (
                   <li key={b.id}>
                     <div className="flex justify-between gap-2"><span className="truncate font-mono text-[11px]">{b.recon_code || `#${b.id}`}</span><span className="tabular-nums font-semibold">Rp {rp(b.remaining)}</span></div>
-                    <select value={picks[b.id] || ""} onChange={(e) => setPicks((p) => ({ ...p, [b.id]: e.target.value }))} className={cn(inputCls, "mt-1 w-full")} aria-label={`Kategori Payment ${b.recon_code || b.id}`}>
-                      <option value="">{catsLoading ? "Memuat kategori..." : "Pilih Kategori Payment *"}</option>
+                    <select value={picks[b.id] || ""} onChange={(e) => setPicks((p) => ({ ...p, [b.id]: e.target.value }))} className={cn(inputCls, "mt-1 w-full")} aria-label={`Metode Pembayaran ${b.recon_code || b.id}`}>
+                      <option value="">{catsLoading ? "Memuat metode..." : "Pilih Metode Pembayaran *"}</option>
                       {categories.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
                     </select>
                   </li>
@@ -137,8 +139,8 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
 
           {!catsLoading && categories.length === 0 && (
             <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] font-semibold text-amber-900">
-              Belum ada Kategori Payment untuk {dir === "CR" ? "uang masuk" : "uang keluar"}. Tambahkan dulu di{" "}
-              <Link to="/finance-ho/pengaturan/kategori-payment" className="underline">Pengaturan › Kategori payment</Link>, lalu kembali ke sini.
+              Belum ada Metode Pembayaran untuk {dir === "CR" ? "uang masuk" : "uang keluar"}. Tambahkan dulu di{" "}
+              <Link to="/finance-ho/pengaturan/metode-pembayaran" state={{ newTab: true }} className="underline">Pengaturan › Metode Pembayaran</Link>, lalu kembali ke sini.
             </p>
           )}
 
@@ -268,11 +270,11 @@ function Detail({ target, onClose, onChanged }) {
           <div className="flex items-center justify-between"><span className="font-mono text-sm font-bold text-slate-800">{target.side === "L" ? x.ref : x.recon_code || `#${x.id}`}</span><Badge s={x.status} resolved={x.resolved} alloc={x.alloc_type} /></div>
           {target.side === "L" ? (
             <div>
-              {kv("Tanggal", dm(x.date) + "/" + (x.date || "").slice(0, 4))}{x.cx_notes > 0 && kv("Cleanox / Karpet", `${x.cx_notes} nota · Rp ${rp(x.cx_amount)} (total pembayaran nota yang memuat item tersebut)`)}{kv("Cabang", x.outlet_name)}{kv("Keterangan", x.desc)}{kv("Metode", x.method)}
+              {kv("Tanggal", dm(x.date) + "/" + (x.date || "").slice(0, 4))}{x.cx_notes > 0 && kv("Cleanox / Karpet", `${x.cx_notes} nota · Rp ${rp(x.cx_amount)} (total pembayaran nota yang memuat item tersebut)`)}{kv("Cabang", x.outlet_name)}{kv("Keterangan", x.desc)}{kv("Metode", methodLabel(x.method))}
               {kv("Nominal", `Rp ${rp(x.amount)}`)}{x.used > 0 && kv("Sudah dicocokkan", `Rp ${rp(x.used)} (sisa Rp ${rp(x.remaining)})`)}{kv("Sumber data", x.source)}
               {x.children?.length > 0 && kv("Tahap sebelumnya", x.children.map((c, i) => <span key={i} className="block">{c}</span>))}
               {x.pos_diff ? kv("Selisih dengan POS", `Rp ${rp(x.pos_diff)}`) : null}
-              {x.category && kv("Kategori Payment", x.category)}
+              {x.category && kv("Metode Pembayaran", x.category)}
               {(x.pairs || []).length > 0 && kv("Pasangan di bank", x.pairs.map((p, i) => <span key={i} className="block">{p.bank_label} · {p.recon_code || `#${p.statement_id}`} · {dm(p.date)} · Rp {rp(p.amount)}</span>))}
             </div>
           ) : (
@@ -280,7 +282,7 @@ function Detail({ target, onClose, onChanged }) {
               {kv("Tanggal", dm(x.date) + "/" + (x.date || "").slice(0, 4))}{kv("Rekon Code (sistem)", <span className="font-mono">{x.recon_code || "-"}</span>)}
               {kv("Keterangan", <span className="whitespace-pre-line">{x.description_full || x.description}</span>)}{kv("Kode transaksi bank", x.bank_code || "-")}
               {kv("Debit", x.debit ? `Rp ${rp(x.debit)}` : "-")}{kv("Kredit", x.credit ? `Rp ${rp(x.credit)}` : "-")}{x.balance != null && kv("Saldo", `Rp ${rp(x.balance)}`)}
-              {kv("Kategori Payment", x.payment_category || <span className="font-normal text-slate-400">belum dialokasikan</span>)}
+              {kv("Metode Pembayaran", x.payment_category || <span className="font-normal text-slate-400">belum dialokasikan</span>)}
               {x.source_payment_category && kv("Kategori Payment (Excel, metadata sumber)", x.source_payment_category)}
               {x.source_recon_code && kv("Rekon Code (Excel, metadata sumber)", x.source_recon_code)}
               {x.excel_row && kv("Sumber", `Baris Excel ${x.excel_row}${x.import_file_id ? ` · file #${x.import_file_id}` : ""}`)}
@@ -317,7 +319,7 @@ function Detail({ target, onClose, onChanged }) {
                     )}
                     <button type="button" onClick={() => setNota(p.transaction_id)} className="min-w-0 flex-1 text-left">
                       <p className="truncate font-mono text-[11px] font-bold text-brand-700 hover:underline">{p.order_no}</p>
-                      <p className="truncate text-[11px] text-slate-500">{p.time} · {p.method}{p.customer ? ` · ${p.customer}` : ""}{p.label && <span className="ml-1.5 rounded bg-fuchsia-100 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-700">{p.label}</span>}</p>
+                      <p className="truncate text-[11px] text-slate-500">{p.time} · {methodLabel(p.method)}{p.customer ? ` · ${p.customer}` : ""}{p.label && <span className="ml-1.5 rounded bg-fuchsia-100 px-1.5 py-0.5 text-[10px] font-bold text-fuchsia-700">{p.label}</span>}</p>
                     </button>
                     <span className="shrink-0 font-semibold tabular-nums text-slate-700">Rp {rp(p.amount)}</span>
                   </li>
@@ -573,26 +575,28 @@ export default function Workspace() {
     <div className="space-y-4">
       <HeaderActions>
         <MoreFilters
+          accordion
           count={(outlet ? 1 : 0) + (bankId !== "ALL" ? 1 : 0) + (methods.length ? 1 : 0) + (statusF !== "belum" ? 1 : 0) + (periodChanged(period, defaultPeriod({ mode: "date", from: yesterdayWib(), to: yesterdayWib() })) ? 1 : 0)}
           summary={periodLabel(period)}
           onReset={() => { setOutlet(""); setBankId("ALL"); clear(); setMethods([]); setStatusF("belum"); setAllocF(""); setPeriod(defaultPeriod({ mode: "date", from: yesterdayWib(), to: yesterdayWib() })); }}
         >
+          <FilterSection title="Periode" defaultOpen badge={periodChanged(period, defaultPeriod({ mode: "date", from: yesterdayWib(), to: yesterdayWib() })) ? "Diterapkan" : null}>
+            <PeriodPicker value={period} onChange={setPeriod} maxDate={todayWib()} label="Jenis periode" />
+          </FilterSection>
           {hasOutlets() && (
-          <FieldSelect label="Cabang" value={outlet} onChange={setOutlet}>
-            <option value="">Semua</option>
-            {(data?.outlets || []).map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </FieldSelect>
+            <FilterSection title="Cabang" badge={outlet ? 1 : null}>
+              <CheckOne value={outlet} onChange={setOutlet} options={(data?.outlets || []).map((o) => [o.id, o.name])} />
+            </FilterSection>
           )}
-          <FieldSelect label="Rekening" value={bankId} onChange={(v) => { setBankId(v); clear(); }} selectClassName="max-w-[260px]">
-            <option value="ALL">Semua rekening</option>
-            {(data?.banks || []).map((b) => <option key={b.id} value={b.id}>{b.bank_name} {b.account_no}{b.holder ? ` · ${b.holder}` : ""}</option>)}
-          </FieldSelect>
-          <FieldMultiSelect label="Metode" value={methods} onChange={setMethods} options={[["Tunai", "Tunai"], ["Transfer", "Transfer"], ["QRIS", "QRIS"], ["EDC", "EDC"]]} />
-          <FieldSelect label="Status" value={statusF} onChange={setStatusF}>
-            <option value="belum">Belum selesai</option><option value="all">Semua</option><option value="Matched">Matched</option>
-            {Object.entries(STATUS).filter(([k]) => !["Matched"].includes(k)).map(([k, v]) => <option key={k} value={k}>{v[0].replace(/^\S+ /, "")}</option>)}
-          </FieldSelect>
-          <PeriodPicker value={period} onChange={setPeriod} maxDate={todayWib()} />
+          <FilterSection title="Rekening" badge={bankId !== "ALL" ? 1 : null}>
+            <CheckOne value={bankId} emptyValue="ALL" onChange={(v) => { setBankId(v); clear(); }} options={[...(data?.banks || []).map((b) => [b.id, `${b.bank_name} ${b.account_no}${b.holder ? ` · ${b.holder}` : ""}`])]} />
+          </FilterSection>
+          <FilterSection title="Metode" badge={methods.length || null}>
+            <CheckList options={hasOutlets() ? [["Tunai", "Tunai"], ["Transfer", "Transfer bank"], ["EDC BCA", "EDC BCA"], ["EDC BSI", "EDC BSI"], ["EDC BRI", "EDC BRI"], ["QRIS Statis BCA", "QRIS Statis BCA"], ["QRIS Statis BSI", "QRIS Statis BSI"]] : [["Tunai", "Tunai"], ["Transfer", "Transfer bank"], ["QRIS", "QRIS Statis"], ["EDC", "EDC"]]} value={methods} onChange={setMethods} />
+          </FilterSection>
+          <FilterSection title="Status" badge={statusF !== "belum" ? 1 : null}>
+            <CheckOne value={statusF} emptyValue="belum" onChange={setStatusF} options={[["belum", "Belum selesai"], ["all", "Semua"], ["Matched", "Matched"], ...Object.entries(STATUS).filter(([k]) => !["Matched"].includes(k)).map(([k, v]) => [k, v[0].replace(/^\S+ /, "")])]} />
+          </FilterSection>
         </MoreFilters>
         <button type="button" onClick={() => setShowImport(true)} className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700"><HiOutlineArrowUpTray className="h-4 w-4" /> Import Excel/CSV</button>
         <PrimaryButton onClick={autoMatch}>✦ Auto match</PrimaryButton>
@@ -614,7 +618,7 @@ export default function Workspace() {
       {error && <p className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-700"><HiOutlineExclamationTriangle className="h-4 w-4" /> {error} <button type="button" onClick={load} className="ml-auto underline">Coba lagi</button></p>}
       {noBanks && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-          Belum ada rekening bank aktif. Tambahkan di <Link to="/finance-ho/pengaturan/rekening-bank" className="font-bold underline">Pengaturan › Rekening bank</Link>, lalu impor rekening koran.
+          Belum ada rekening bank aktif. Tambahkan di <Link to="/finance-ho/pengaturan/rekening-bank" state={{ newTab: true }} className="font-bold underline">Pengaturan › Rekening bank</Link>, lalu impor rekening koran.
         </p>
       )}
 
@@ -717,7 +721,7 @@ export default function Workspace() {
                           ))}
                           {c && <span className="ml-1 mt-0.5 inline-block rounded bg-success-100 px-1.5 py-0.5 text-[10px] font-bold text-success-800">✦ {c}% cocok</span>}
                         </td>
-                        <td className="px-2 py-2.5 align-top">{x.method}</td>
+                        <td className="px-2 py-2.5 align-top">{methodLabel(x.method)}</td>
                         <td className="px-2 py-2.5 text-right align-top font-semibold tabular-nums">{x.dir === "IN" ? rp(x.amount) : ""}</td>
                         <td className="px-2 py-2.5 text-right align-top font-semibold tabular-nums">{x.dir === "OUT" ? rp(x.amount) : ""}</td>
                         <td className="px-2 py-2.5 align-top"><Badge s={x.status} resolved={x.resolved} alloc={x.alloc_type} />{x.used > 0 && x.remaining > TOL && <div className="mt-1 text-[10px] font-semibold text-sky-700">sisa Rp {rp(x.remaining)}</div>}</td>
@@ -751,7 +755,7 @@ export default function Workspace() {
           />
           <div className="max-h-[440px] overflow-auto">
             <table className="w-full text-left text-xs">
-              <thead className="sticky top-0 z-10 bg-slate-50"><tr><th className="w-8 px-3 py-2.5" /><th className={thCls}>Tanggal</th><th className={thCls}>Keterangan</th><th className={cn(thCls, "text-right")}>Debit</th><th className={cn(thCls, "text-right")}>Kredit</th><th className={cn(thCls, "text-right")}>Saldo</th><th className={thCls}>Kategori Payment</th><th className={thCls}>Status</th></tr></thead>
+              <thead className="sticky top-0 z-10 bg-slate-50"><tr><th className="w-8 px-3 py-2.5" /><th className={thCls}>Tanggal</th><th className={thCls}>Keterangan</th><th className={cn(thCls, "text-right")}>Debit</th><th className={cn(thCls, "text-right")}>Kredit</th><th className={cn(thCls, "text-right")}>Saldo</th><th className={thCls}>Metode Pembayaran</th><th className={thCls}>Status</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {loading && !data ? <Skeleton cols={8} /> : R.length === 0 ? (
                   <tr><td colSpan={8} className="px-4 py-14 text-center">
@@ -817,7 +821,7 @@ export default function Workspace() {
           </div>
         </div>
         <p className="mt-1.5 text-[11px] text-slate-400">
-          {!selR.size && !selL.size ? "Pilih satu baris bank: kandidat pasangannya di kiri langsung tersorot beserta persentase kecocokan. Penerimaan: Debit internal ↔ Kredit bank." : !sameDir ? "Mutasi masuk (kredit) dan keluar (debit) tidak boleh dicocokkan sekaligus." : !ready ? "Pilih pasangan di panel seberang." : equal ? "Total sama. Kategori Payment dipilih di dialog konfirmasi." : "Total berbeda. Pilih cara menyelesaikan selisih."}
+          {!selR.size && !selL.size ? "Pilih satu baris bank: kandidat pasangannya di kiri langsung tersorot beserta persentase kecocokan. Penerimaan: Debit internal ↔ Kredit bank." : !sameDir ? "Mutasi masuk (kredit) dan keluar (debit) tidak boleh dicocokkan sekaligus." : !ready ? "Pilih pasangan di panel seberang." : equal ? "Total sama. Metode Pembayaran dipilih di dialog konfirmasi." : "Total berbeda. Pilih cara menyelesaikan selisih."}
         </p>
       </div>
       </>}

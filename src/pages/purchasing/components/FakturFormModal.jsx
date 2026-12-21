@@ -76,7 +76,7 @@ export default function FakturFormModal({ mode = "standalone", pr = null, initia
   const [refNo, setRefNo] = useState(initial?.refNo || "");
   const [fDate, setFDate] = useState(initial?.fDate || today());
   const [no, setNo] = useState("");
-  const [gudang, setGudang] = useState([{ id: 0, name: "Gudang Pusat" }]);
+  const [gudang, setGudang] = useState([{ id: 0, name: "Gudang Sentral" }]);
   const [rows, setRows] = useState(initial?.rows || [newRow()]);
   const [termin, setTermin] = useState("");
   const [bank, setBank] = useState("");

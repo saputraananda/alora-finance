@@ -19,7 +19,7 @@ import {
 import { api, apiFileUrl, authHeaders } from "../../lib/api";
 import ImportAsetDialog from "./ImportAsetDialog";
 import { canImportAssets, hasOutlets } from "../../lib/business";
-import { currentCutoffKey, cutoffMonthLabel, cutoffRangeLabel, recentCutoffKeys, todayWib } from "../../lib/cutoff";
+import { currentCutoffKey, cutoffMonthLabel, recentCutoffKeys, todayWib } from "../../lib/cutoff";
 import PageHeader, { FieldSelect, PrimaryButton, RefreshButton, SearchBox } from "../../components/ui/PageHeader";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
@@ -314,7 +314,7 @@ function Depreciation() {
       {open && (
         <div className="space-y-3 border-t border-slate-100 p-4 text-xs text-slate-600">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <FieldSelect label="Periode" value={month} onChange={setMonth} title={cutoffRangeLabel(month)}>
+            <FieldSelect label="Periode" value={month} onChange={setMonth}>
               {recentCutoffKeys(18).map((k) => <option key={k} value={k}>{cutoffMonthLabel(k)}</option>)}
             </FieldSelect>
             <p className="text-[11px] text-slate-400">Jurnal: Dr Beban Penyusutan · Cr Akumulasi Penyusutan, cabang mengikuti lokasi aset.</p>

@@ -1,5 +1,5 @@
 import { HiOutlineCalendarDays } from "react-icons/hi2";
-import { cutoffMonthLabel, cutoffRangeForKey, cutoffRangeLabel, recentCutoffKeys } from "../../lib/cutoff";
+import { cutoffMonthLabel, cutoffRangeForKey, recentCutoffKeys } from "../../lib/cutoff";
 
 // Filter periode standar (StrukturCode §12): bulan cutoff 26→25, atau tanggal kustom.
 // value: { custom: boolean, month: "YYYY-MM", from: "YYYY-MM-DD", to: "YYYY-MM-DD" }
@@ -40,12 +40,11 @@ export default function PeriodFilter({ value, onChange, label = "Periode" }) {
       <span>{label}:</span>
       {!value.custom ? (
         <>
-          <select value={value.month} onChange={(e) => set({ month: e.target.value })} className={cls} title={cutoffRangeLabel(value.month)}>
+          <select value={value.month} onChange={(e) => set({ month: e.target.value })} className={cls}>
             {recentCutoffKeys(18).map((k) => (
               <option key={k} value={k}>{cutoffMonthLabel(k)}</option>
             ))}
           </select>
-          <span className="hidden text-[11px] font-medium text-slate-400 sm:inline">{cutoffRangeLabel(value.month)}</span>
         </>
       ) : (
         <>

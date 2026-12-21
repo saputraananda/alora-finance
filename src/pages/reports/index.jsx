@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { HiOutlineDocumentChartBar, HiOutlinePrinter, HiOutlineTableCells } from "react-icons/hi2";
 import { api } from "../../lib/api";
-import { currentCutoffKey, cutoffMonthLabel, cutoffRangeLabel } from "../../lib/cutoff";
+import { currentCutoffKey, cutoffMonthLabel } from "../../lib/cutoff";
 import PeriodFilter, { periodText } from "../../components/ui/PeriodFilter";
 import PageHeader, { FieldSelect, PrimaryButton, RefreshButton } from "../../components/ui/PageHeader";
 import PrintReport, { PRINT_TITLE } from "./PrintReport";
@@ -290,8 +290,8 @@ function CashFlow({ d, compare, glLink }) {
     return (
       <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
         Belum ada akun kas atau bank. Atur akun kas cabang dan rekening bank di{" "}
-        <Link to="/finance-ho/pengaturan/rekening-bank" className="font-bold underline">Pengaturan</Link>, atau pilih kelompok "Kas &amp; bank" pada akun di{" "}
-        <Link to="/finance-ho/coa" className="font-bold underline">Master COA</Link>.
+        <Link to="/finance-ho/pengaturan/rekening-bank" state={{ newTab: true }} className="font-bold underline">Pengaturan</Link>, atau pilih kelompok "Kas &amp; bank" pada akun di{" "}
+        <Link to="/finance-ho/coa" state={{ newTab: true }} className="font-bold underline">Master COA</Link>.
       </div>
     );
   }
@@ -388,7 +388,7 @@ function CashFlow({ d, compare, glLink }) {
           </span>
         ))}
         . Piutang QRIS/EDC baru dihitung saat uangnya masuk ke rekening. Ubah kelompok akun di{" "}
-        <Link to="/finance-ho/coa" className="font-bold text-brand-700 hover:underline">Master COA</Link>.
+        <Link to="/finance-ho/coa" state={{ newTab: true }} className="font-bold text-brand-700 hover:underline">Master COA</Link>.
       </p>
     </div>
   );
@@ -459,7 +459,7 @@ export default function LaporanKeuangan() {
   const active = REPORTS.find((r) => r.id === type);
   const reports = useMemo(() => REPORTS.filter((r) => !isReportHidden(r.id)).map((r) => (isReportReady(r.id) ? r : { ...r, disabled: true, sub: "Segera hadir" })), []);
   const [exporting, setExporting] = useState(false);
-  const periodLabelText = type === "balance-sheet" || type === "aging" || type === "ap-aging" ? `per ${dmy(ready ? data.as_of : null)}` : period.custom ? periodText(period) : `${cutoffMonthLabel(month)} (${cutoffRangeLabel(month)})`;
+  const periodLabelText = type === "balance-sheet" || type === "aging" || type === "ap-aging" ? `per ${dmy(ready ? data.as_of : null)}` : period.custom ? periodText(period) : cutoffMonthLabel(month);
   const outletName = !hasOutlets() ? BUSINESS_NAME[getBusiness()] || "Semua cabang" : outlet === "PUSAT" ? "Pusat" : outlets.find((o) => String(o.id) === outlet)?.name || "Semua cabang";
 
   // PDF: dokumen cetak terpisah (PrintReport), lalu dialog cetak browser
@@ -546,7 +546,7 @@ export default function LaporanKeuangan() {
             <div>
               <h2 className="text-sm font-extrabold text-slate-800">{active.label}</h2>
               <p className="text-[11px] text-slate-400">
-                {outletName} · {type === "balance-sheet" || type === "aging" || type === "ap-aging" ? `per ${dmy(ready ? data.as_of : null)}` : period.custom ? periodText(period) : `${cutoffMonthLabel(month)} (${cutoffRangeLabel(month)})`}
+                {outletName} · {type === "balance-sheet" || type === "aging" || type === "ap-aging" ? `per ${dmy(ready ? data.as_of : null)}` : period.custom ? periodText(period) : cutoffMonthLabel(month)}
               </p>
             </div>
             <div className="no-print flex items-center gap-2">

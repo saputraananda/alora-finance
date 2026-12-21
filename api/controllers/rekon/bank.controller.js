@@ -1,12 +1,8 @@
-import crypto from "crypto";
-import multer from "multer";
-import ExcelJS from "exceljs";
-import { pool, safeQuery, getOutlets } from "../../db/pool.js";
+import { pool, getOutlets } from "../../db/pool.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
-import { cancelMatchesOfStatements } from "./reconWorkspace.controller.js";
+import { cancelMatchesOfStatements, ACTIVE_MATCH } from "./reconWorkspace.controller.js";
 import { dayLockMessage } from "../../utils/dayLock.js";
 import { cutoffRange, currentCutoffMonth } from "../dashboard/dashboard.controller.js";
-import { parseCsv, parseDate } from "../../utils/statementParse.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // REKONSILIASI > BANK (Referensi hal. 14)
@@ -129,6 +125,24 @@ export async function getBankRecon(req, res) {
         console.warn("[getBankRecon] metadata impor tidak tersedia:", e.message);
       }
     }
+    // Hasil Rekonsiliasi transaksi (mutasi ↔ nota/transaksi), hanya dibaca untuk label status
+    const reconBy = new Map();
+    if (ids.length) {
+      const [ru] = await pool.query(
+        `SELECT CAST(i.ref_key AS UNSIGNED) AS sid, SUM(i.amount) AS used, MAX(m.status = 'DIFF') AS diff, MAX(m.status = 'DIFF' AND m.explanation IS NOT NULL AND m.explanation <> '') AS explained
+         FROM tr_recon_match_item i JOIN tr_recon_match m ON m.id = i.match_id AND ${ACTIVE_MATCH}
+         WHERE i.side = 'BANK' AND i.ref_key IN (?) GROUP BY i.ref_key`,
+        [ids.map(String)]
+      );
+      ru.forEach((r) => reconBy.set(Number(r.sid), r));
+    }
+    const reconOf = (s) => {
+      const u = reconBy.get(s.id);
+      if (!u || Number(u.used) <= 0) return null;
+      const full = Number(u.used) >= Math.abs(Number(s.amount)) - 1;
+      if (full && Number(u.diff) === 1 && Number(u.explained) !== 1) return "DIFF";
+      return full ? "FULL" : "PARTIAL";
+    };
     const rows = stmts.map((s) => {
       const ms = mBy.get(s.id) || [];
       const mt = metaBy.get(s.id);
@@ -150,6 +164,7 @@ export async function getBankRecon(req, res) {
         matched: ms.length > 0,
         match_mode: s.match_mode,
         matches: ms,
+        recon: reconOf(s), // FULL | PARTIAL | DIFF | null (status di tab Rekonsiliasi transaksi)
       };
     });
 
@@ -189,6 +204,7 @@ export async function getBankRecon(req, res) {
         total: rows.length,
         matched: rows.filter((r) => r.matched).length,
         unmatched: rows.filter((r) => !r.matched).length,
+        recon_only: rows.filter((r) => !r.matched && r.recon === "FULL").length,
       },
     });
   } catch (err) {
@@ -197,117 +213,7 @@ export async function getBankRecon(req, res) {
   }
 }
 
-// ── Impor mutasi rekening koran ─────────────────────────────────────────
-const memUpload = multer({
-  storage: multer.memoryStorage(),
-  limits: { fileSize: 8 * 1024 * 1024 },
-  fileFilter: (_r, file, cb) => {
-    const ok = /\.(csv|xlsx)$/i.test(file.originalname);
-    cb(ok ? null : new Error("File rekening koran harus berformat CSV atau XLSX."), ok);
-  },
-});
-export const bankFileMiddleware = (req, res, next) =>
-  memUpload.single("file")(req, res, (err) => (err ? res.status(422).json({ message: err.message }) : next()));
-
-const ALIASES = {
-  date: ["tanggal", "tgl", "date", "tanggal_transaksi", "posting_date"],
-  desc: ["keterangan", "deskripsi", "description", "uraian", "remark", "berita"],
-  amount: ["jumlah", "nominal", "amount", "mutasi"],
-  debit: ["debit", "db", "keluar", "penarikan"],
-  credit: ["kredit", "credit", "cr", "masuk", "setoran"],
-  balance: ["saldo", "balance", "saldo_akhir"],
-};
-const normH = (h) => String(h ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-
-async function parseXlsx(buffer) {
-  const wb = new ExcelJS.Workbook();
-  await wb.xlsx.load(buffer);
-  const ws = wb.worksheets[0];
-  if (!ws) return [];
-  const rows = [];
-  ws.eachRow({ includeEmpty: false }, (r) => {
-    const vals = [];
-    r.eachCell({ includeEmpty: true }, (c, col) => {
-      let v = c.value;
-      if (v && typeof v === "object" && !(v instanceof Date)) v = v.result ?? v.text ?? (v.richText ? v.richText.map((t) => t.text).join("") : "");
-      vals[col - 1] = v;
-    });
-    rows.push(vals);
-  });
-  return rows;
-}
-
-function parseMoney(v) {
-  if (typeof v === "number") return toFixed2(v);
-  const s = String(v ?? "").trim();
-  if (!s) return null;
-  const neg = /^\(.*\)$/.test(s) || s.startsWith("-") || /\bDB\b/i.test(s);
-  const cleaned = s.replace(/[^\d.,]/g, "");
-  if (!cleaned) return null;
-  const normalized = cleaned.includes(",") ? cleaned.replace(/\./g, "").replace(",", ".") : cleaned.replace(/\./g, "");
-  const n = parseFloat(normalized);
-  return Number.isNaN(n) ? null : toFixed2(neg ? -n : n);
-}
-
-export async function importBankStatement(req, res) {
-  try {
-    const bankId = Number(req.body?.bank_account_id);
-    if (!bankId) return res.status(422).json({ message: "Pilih rekening bank." });
-    if (!req.file) return res.status(422).json({ message: "Pilih file rekening koran (CSV atau XLSX)." });
-    const bank = await loadBank(bankId);
-    if (!bank) return res.status(404).json({ message: "Rekening tidak ditemukan." });
-
-    const table = /\.xlsx$/i.test(req.file.originalname) ? await parseXlsx(req.file.buffer) : parseCsv(req.file.buffer.toString("utf8"));
-    if (table.length < 2) return res.status(422).json({ message: "File kosong atau tidak ada baris data." });
-    const idx = {};
-    table[0].forEach((h, i) => {
-      const n = normH(h);
-      for (const [k, list] of Object.entries(ALIASES)) if (idx[k] === undefined && list.includes(n)) idx[k] = i;
-    });
-    if (idx.date === undefined || idx.desc === undefined || (idx.amount === undefined && idx.debit === undefined && idx.credit === undefined)) {
-      return res.status(422).json({ message: "Kolom wajib: tanggal, keterangan, dan jumlah (atau debit/kredit). Unduh template untuk contoh." });
-    }
-
-    let inserted = 0;
-    let duplicate = 0;
-    const errors = [];
-    for (let r = 1; r < table.length; r++) {
-      const row = table[r];
-      const get = (k) => (idx[k] === undefined ? undefined : row[idx[k]]);
-      const d = parseDate(get("date"));
-      const desc = String(get("desc") ?? "").trim().slice(0, 255);
-      let amount = null;
-      if (idx.amount !== undefined) amount = parseMoney(get("amount"));
-      else {
-        // Konvensi rekening koran: Debit = uang keluar, Kredit = uang masuk
-        const db = parseMoney(get("debit")) || 0;
-        const cr = parseMoney(get("credit")) || 0;
-        amount = toFixed2(Math.abs(cr) - Math.abs(db));
-      }
-      const balance = idx.balance === undefined ? null : parseMoney(get("balance"));
-      if (!d || !desc || amount === null || amount === 0) {
-        errors.push(`Baris ${r + 1}: ${!d ? "tanggal tidak valid" : !desc ? "keterangan kosong" : "jumlah kosong/0"}.`);
-        continue;
-      }
-      const hash = crypto.createHash("sha1").update(`${bankId}|${d}|${desc}|${amount}|${balance ?? ""}`).digest("hex");
-      const [ins] = await pool.query(
-        `INSERT IGNORE INTO tr_bank_statement (bank_account_id, trx_date, description, amount, balance, row_hash, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [bankId, d, desc, amount, balance, hash, req.user?.id || null]
-      );
-      if (ins.affectedRows) inserted++;
-      else duplicate++;
-    }
-    return res.status(errors.length && !inserted ? 422 : 201).json({
-      message: `${inserted} mutasi diimpor${duplicate ? `, ${duplicate} duplikat dilewati` : ""}${errors.length ? `, ${errors.length} baris bermasalah` : ""}.`,
-      inserted,
-      duplicate,
-      errors: errors.slice(0, 20),
-    });
-  } catch (err) {
-    console.error("[importBankStatement]", err);
-    return res.status(500).json({ message: "Gagal mengimpor rekening koran", error: err.message });
-  }
-}
+// Impor mutasi rekening koran hanya lewat Import Mutasi (bankImport.controller.js).
 
 // ── POST /rekon/bank/auto-match {bank_account_id, year, month} ──────────
 // Mutasi dicocokkan ke satu baris jurnal dengan nominal & arah sama, tanggal jurnal H-3 s/d H+1.
@@ -503,13 +409,4 @@ export async function deleteStatements(req, res) {
   } catch (err) {
     return res.status(500).json({ message: "Gagal menghapus mutasi", error: err.message });
   }
-}
-
-export function bankTemplate(_req, res) {
-  const csv =
-    "﻿" +
-    ["tanggal;keterangan;debit;kredit;saldo", "2026-11-02;Setoran tunai Cabang A;;2980000;412395000", "2026-11-02;Transfer penyedia QRIS;;4369200;416764200", "2026-11-03;Biaya administrasi;15000;;416749200"].join("\r\n");
-  res.setHeader("Content-Type", "text/csv; charset=utf-8");
-  res.setHeader("Content-Disposition", 'attachment; filename="template-rekening-koran.csv"');
-  return res.send(csv);
 }

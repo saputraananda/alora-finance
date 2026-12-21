@@ -10,12 +10,11 @@ import {
   HiOutlineTrash,
   HiOutlineXMark,
 } from "react-icons/hi2";
-import { api, authHeaders } from "../../../lib/api";
-import { cutoffRangeLabel } from "../../../lib/cutoff";
-import { defaultPeriod, periodChanged, periodLabel } from "../../../lib/period";
+import { api } from "../../../lib/api";
+import { cutoffMonthLabel, cutoffRangeLabel, recentCutoffKeys } from "../../../lib/cutoff";
+import { defaultPeriod } from "../../../lib/period";
 import ConfirmModal from "../../../components/ui/ConfirmModal";
-import PeriodPicker from "../../../components/ui/PeriodPicker";
-import { FieldSelect, HeaderActions, MoreFilters, RefreshButton } from "../../../components/ui/PageHeader";
+import { FieldSelect, HeaderActions, RefreshButton } from "../../../components/ui/PageHeader";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
@@ -24,17 +23,6 @@ const dm = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : "-");
 const inputCls =
   "rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
 const th = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400";
-
-async function upload(path, file, fields) {
-  const fd = new FormData();
-  fd.append("file", file);
-  Object.entries(fields || {}).forEach(([k, v]) => fd.append(k, v));
-  const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
-  const res = await fetch(`${base}/api${path}`, { method: "POST", headers: authHeaders(), body: fd });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok && !data.inserted) throw Object.assign(new Error(data.message || "Gagal mengunggah."), { data });
-  return data;
-}
 
 // Pilih baris jurnal untuk dicocokkan manual ke satu mutasi (boleh lebih dari satu baris)
 function MatchModal({ stmt, candidates, onClose, onSaved }) {
@@ -118,6 +106,7 @@ export default function BankRekon() {
   const [matchFor, setMatchFor] = useState(null);
   const [toDelete, setToDelete] = useState(null);
   const [sel, setSel] = useState(() => new Set()); // mutasi yang dicentang untuk dihapus sekaligus
+  const [recF, setRecF] = useState("all"); // all | belum | sudah (sudah = cocok jurnal atau direkon penuh di transaksi)
   const [bulkAsk, setBulkAsk] = useState(false);
   const [balanceInput, setBalanceInput] = useState("");
 
@@ -158,7 +147,13 @@ export default function BankRekon() {
   };
 
   // Hanya mutasi yang belum dicocokkan (tombol hapus per baris) yang bisa dicentang
-  const selectable = useMemo(() => (data?.rows || []).filter((r) => !r.matched), [data]);
+  const viewRows = useMemo(() => (data?.rows || []).filter((r) => recF === "all" || (recF === "sudah") === (r.matched || r.recon === "FULL")), [data, recF]);
+  const recCount = useMemo(() => {
+    const all = data?.rows || [];
+    const sudah = all.filter((r) => r.matched || r.recon === "FULL").length;
+    return { all: all.length, belum: all.length - sudah, sudah };
+  }, [data]);
+  const selectable = useMemo(() => viewRows.filter((r) => !r.matched && r.recon !== "FULL"), [viewRows]);
   useEffect(() => {
     setSel((cur) => {
       const ids = new Set(selectable.map((r) => r.id));
@@ -170,24 +165,6 @@ export default function BankRekon() {
   const allPicked = selectable.length > 0 && pickedRows.length === selectable.length;
   const toggleRow = (id) => setSel((cur) => { const n = new Set(cur); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const toggleAll = () => setSel(allPicked ? new Set() : new Set(selectable.map((r) => r.id)));
-
-  const downloadTemplate = async () => {
-    const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
-    const res = await fetch(`${base}/api/finance-ho/rekon/bank/template`, { headers: authHeaders() });
-    const url = URL.createObjectURL(await res.blob());
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "template-rekening-koran.csv";
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const defaultBankId = data?.banks?.[0] ? String(data.banks[0].id) : "";
-  const filterCount = (bankId && defaultBankId && bankId !== defaultBankId ? 1 : 0) + (periodChanged(period, defaultPeriod()) ? 1 : 0);
-  const resetFilters = () => {
-    setPeriod(defaultPeriod());
-    if (defaultBankId) setBankId(defaultBankId);
-  };
 
   const s = data?.summary;
   const body = { bank_account_id: Number(bankId), year: ym[0], month: ym[1] };
@@ -206,19 +183,19 @@ export default function BankRekon() {
       )}
 
       <HeaderActions>
-        <MoreFilters count={filterCount} summary={periodLabel(period)} onReset={resetFilters}>
-          <FieldSelect label="Rekening" value={bankId} onChange={setBankId}>
-            {(data?.banks || []).map((b) => <option key={b.id} value={b.id}>{b.outlet_name} · {b.bank_name} {b.account_no}</option>)}
-          </FieldSelect>
-          {/* API Aktivitas Bank hanya menerima bulan cutoff (year/month), jadi hanya jenis Cutoff yang ditawarkan */}
-          <PeriodPicker value={period} onChange={setPeriod} modes={["cutoff"]} />
-        </MoreFilters>
+        {/* API Aktivitas Bank hanya menerima bulan cutoff (year/month) */}
+        <FieldSelect label="Periode" value={month} onChange={(v) => setPeriod({ ...period, mode: "cutoff", cutoff: v })}>
+          {recentCutoffKeys(24).map((k) => <option key={k} value={k}>{cutoffMonthLabel(k)}</option>)}
+        </FieldSelect>
+        <FieldSelect label="Rekening" value={bankId} onChange={setBankId} selectClassName="max-w-[280px]">
+          {(data?.banks || []).map((b) => <option key={b.id} value={String(b.id)}>{`${b.outlet_name} · ${b.bank_name} ${b.account_no}`}</option>)}
+        </FieldSelect>
         <RefreshButton onClick={load} spinning={loading} />
       </HeaderActions>
 
       {data && !data.banks.length && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-          Belum ada rekening bank aktif. Tambahkan di <Link to="/finance-ho/pengaturan/rekening-bank" className="font-bold underline">Pengaturan › Rekening bank</Link>.
+          Belum ada rekening bank aktif. Tambahkan di <Link to="/finance-ho/pengaturan/rekening-bank" state={{ newTab: true }} className="font-bold underline">Pengaturan › Rekening bank</Link>.
         </p>
       )}
 
@@ -226,7 +203,7 @@ export default function BankRekon() {
         <>
           {!data.bank.account && (
             <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
-              Rekening ini belum punya akun COA, jadi saldo sistem dan pencocokan tidak bisa dihitung. Atur di <Link to="/finance-ho/pengaturan/rekening-bank" className="font-bold underline">Pengaturan › Rekening bank</Link>.
+              Rekening ini belum punya akun COA, jadi saldo sistem dan pencocokan tidak bisa dihitung. Atur di <Link to="/finance-ho/pengaturan/rekening-bank" state={{ newTab: true }} className="font-bold underline">Pengaturan › Rekening bank</Link>.
             </p>
           )}
           {data.bank.shared_coa && (
@@ -253,23 +230,26 @@ export default function BankRekon() {
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Selisih</p>
               <p className={cn("mt-1 text-xl font-extrabold", s.diff == null ? "text-slate-400" : Math.abs(s.diff) < 1 ? "text-brand-700" : "text-rose-600")}>{s.diff == null ? "-" : signed(s.diff)}</p>
-              <p className="mt-1 text-[11px] text-slate-400">{s.matched} dari {s.total} mutasi sudah dicocokkan</p>
+              <p className="mt-1 text-[11px] text-slate-400">{s.matched} dari {s.total} mutasi cocok dengan jurnal{s.recon_only ? ` · ${s.recon_only} sudah direkonsiliasi di transaksi` : ""}</p>
             </div>
           </div>
 
-          {/* Aksi */}
-          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-4">
-            <p className="min-w-[220px] flex-1 text-xs text-slate-600">Unggah mutasi rekening koran (CSV / Excel): kolom <span className="font-mono text-[11px]">tanggal, keterangan, debit, kredit, saldo</span> atau <span className="font-mono text-[11px]">jumlah</span> (+ masuk, − keluar).</p>
-            <button type="button" onClick={downloadTemplate} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-brand-400 hover:text-brand-700">Unduh template</button>
-            <button type="button" disabled={busy !== null || !data.bank.account} onClick={() => run("auto", () => api("/finance-ho/rekon/bank/auto-match", { method: "POST", body: JSON.stringify(body) }))} className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-brand-400 hover:text-brand-700 disabled:opacity-40">
-              <HiOutlineSparkles className="h-4 w-4" /> {busy === "auto" ? "Mencocokkan..." : "Cocokkan otomatis"}
-            </button>
-            <label className="cursor-pointer rounded-lg bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700">
-              {busy === "import" ? "Mengimpor..." : "Pilih file"}
-              <input type="file" accept=".csv,.xlsx" className="hidden" disabled={busy !== null} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) run("import", () => upload("/finance-ho/rekon/bank/import", f, { bank_account_id: bankId })); }} />
-            </label>
+          {/* Filter status rekonsiliasi (kiri) + aksi impor/cocokkan (kanan) */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Status rekonsiliasi">
+              {[["all", "Semua"], ["belum", "Belum direkonsiliasi"], ["sudah", "Sudah direkonsiliasi"]].map(([k, l]) => (
+                <button key={k} type="button" aria-pressed={recF === k} onClick={() => { setRecF(k); setSel(new Set()); }}
+                  className={cn("rounded-xl px-3.5 py-1.5 text-xs font-bold transition", recF === k ? "bg-brand-600 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-600 hover:border-brand-400")}>
+                  {l} ({recCount[k]})
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" disabled={busy !== null || !data.bank.account} onClick={() => run("auto", () => api("/finance-ho/rekon/bank/auto-match", { method: "POST", body: JSON.stringify(body) }))} className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-brand-400 hover:text-brand-700 disabled:opacity-40">
+                <HiOutlineSparkles className="h-4 w-4" /> {busy === "auto" ? "Mencocokkan..." : "Cocokkan otomatis"}
+              </button>
+            </div>
           </div>
-
           {/* Daftar mutasi */}
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             {pickedRows.length > 0 && (
@@ -291,12 +271,14 @@ export default function BankRekon() {
                 <tbody className="divide-y divide-slate-100">
                   {loading && !data.rows.length ? (
                     <tr><td colSpan={7} className="py-10 text-center text-slate-400">Memuat...</td></tr>
+                  ) : data.rows.length > 0 && viewRows.length === 0 ? (
+                    <tr><td colSpan={7} className="py-10 text-center text-slate-400">Tidak ada mutasi {recF === "sudah" ? "yang sudah" : "yang belum"} direkonsiliasi.</td></tr>
                   ) : data.rows.length === 0 ? (
                     <tr><td colSpan={7} className="py-10 text-center text-slate-400">Belum ada mutasi diimpor untuk periode ini.</td></tr>
                   ) : (
-                    data.rows.map((r) => (
+                    viewRows.map((r) => (
                       <tr key={r.id} className={cn("hover:bg-slate-50/60", sel.has(r.id) && "bg-rose-50/40")}>
-                        <td className="px-3 py-2.5">{!r.matched && <input type="checkbox" aria-label={`Pilih mutasi ${r.recon_code || r.id}`} checked={sel.has(r.id)} onChange={() => toggleRow(r.id)} className="h-3.5 w-3.5 accent-rose-600" />}</td>
+                        <td className="px-3 py-2.5">{!r.matched && r.recon !== "FULL" && <input type="checkbox" aria-label={`Pilih mutasi ${r.recon_code || r.id}`} checked={sel.has(r.id)} onChange={() => toggleRow(r.id)} className="h-3.5 w-3.5 accent-rose-600" />}</td>
                         <td className="px-3 py-2.5 tabular-nums text-slate-500">{dm(r.date)}</td>
                         <td className="px-3 py-2.5 font-semibold text-slate-800">
                           {r.description}
@@ -311,15 +293,23 @@ export default function BankRekon() {
                         <td className={cn("px-3 py-2.5 text-right font-semibold tabular-nums", r.amount < 0 && "text-rose-600")}>{signed(r.amount)}</td>
                         <td className="px-3 py-2.5 text-[11px] text-slate-600">{r.matches.length ? r.matches.map((m) => m.entry_no).join(", ") : "-"}</td>
                         <td className="px-3 py-2.5">
-                          <span className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold", r.matched ? "border-brand-200 bg-brand-50 text-brand-700" : "border-amber-200 bg-amber-50 text-amber-700")}>
-                            {r.matched ? (r.match_mode === "AUTO" ? "Cocok (otomatis)" : r.match_mode === "JURNAL" ? "Cocok (jurnal baru)" : "Cocok") : "Belum ada"}
-                          </span>
+                          {r.matched || !r.recon ? (
+                            <span className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold", r.matched ? "border-brand-200 bg-brand-50 text-brand-700" : "border-amber-200 bg-amber-50 text-amber-700")}>
+                              {r.matched ? (r.match_mode === "AUTO" ? "Cocok (otomatis)" : r.match_mode === "JURNAL" ? "Cocok (jurnal baru)" : "Cocok") : "Belum ada"}
+                            </span>
+                          ) : (
+                            <span title="Status dari tab Rekonsiliasi transaksi" className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold", r.recon === "FULL" ? "border-success-200 bg-success-50 text-success-700" : r.recon === "DIFF" ? "border-rose-200 bg-rose-50 text-rose-700" : "border-sky-200 bg-sky-50 text-sky-700")}>
+                              {r.recon === "FULL" ? "Sudah direkonsiliasi (transaksi)" : r.recon === "DIFF" ? "Direkonsiliasi, selisih belum dijelaskan" : "Sebagian direkonsiliasi"}
+                            </span>
+                          )}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2.5 text-right">
                           {r.matched ? (
                             <button type="button" onClick={() => run("un" + r.id, () => api("/finance-ho/rekon/bank/unmatch", { method: "POST", body: JSON.stringify({ statement_id: r.id }) }))} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:border-amber-300 hover:text-amber-700">
                               Batalkan
                             </button>
+                          ) : r.recon === "FULL" ? (
+                            <span className="text-[11px] text-slate-400">-</span>
                           ) : (
                             <>
                               <button type="button" disabled={!data.bank.account} onClick={() => setMatchFor(r)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700 disabled:opacity-40">

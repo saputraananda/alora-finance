@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { HiOutlineChevronDown, HiOutlineXMark } from "react-icons/hi2";
-import { cutoffMonthLabel, cutoffRangeForKey, cutoffRangeLabel, currentCutoffKey, recentCutoffKeys, todayWib } from "../../lib/cutoff";
+import { cutoffMonthLabel, cutoffRangeForKey, currentCutoffKey, recentCutoffKeys, todayWib } from "../../lib/cutoff";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const pad = (n) => String(n).padStart(2, "0");
@@ -21,7 +21,7 @@ export const STATUSES = [
   ["selesai_sudah", "Selesai, sudah diambil / diantar"],
 ];
 export const PAYSTATUS = [["Lunas", "Lunas"], ["DP", "DP (sebagian dibayar)"], ["Outstanding", "Belum bayar (Outstanding)"]];
-export const METHODS = [["TUNAI", "Tunai"], ["TRANSFER", "Transfer bank"], ["QRIS", "QRIS"], ["EDC", "EDC / Debit"], ["DEPOSIT", "Potong saldo member"]];
+export const METHODS = [["TUNAI", "Tunai"], ["TRANSFER", "Transfer bank"], ["EDC_BCA", "EDC BCA"], ["EDC_BSI", "EDC BSI"], ["EDC_BRI", "EDC BRI"], ["QRIS_BCA", "QRIS Statis BCA"], ["QRIS_BSI", "QRIS Statis BSI"], ["DEPOSIT", "Potong saldo member"]];
 export const CATEGORIES = ["Kiloan", "Satuan", "Campuran"];
 
 export function defaultFilter() {
@@ -62,7 +62,7 @@ export function rangeOf(f) {
 }
 
 export function periodLabel(f) {
-  if (f.mode === "cutoff") return `Cutoff ${cutoffRangeLabel(f.cutoff)}`;
+  if (f.mode === "cutoff") return `Cutoff ${cutoffMonthLabel(f.cutoff)}`;
   if (f.mode === "year") return `Tahun ${f.year}`;
   if (f.mode === "month") return `${MONTHS[Number(f.month.slice(5, 7)) - 1]} ${f.month.slice(0, 4)}`;
   const r = rangeOf(f);

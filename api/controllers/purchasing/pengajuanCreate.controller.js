@@ -66,7 +66,7 @@ export async function getFormOptions(req, res) {
   }
 }
 
-async function nextPrCode(conn, codeType) {
+export async function nextPrCode(conn, codeType) {
   const d = new Date();
   const prefix = `${codeType}-${String(d.getFullYear()).slice(-2)}${String(d.getMonth() + 1).padStart(2, '0')}`;
   const exactLen = prefix.length + 3;

@@ -337,7 +337,14 @@ export async function getRequest(req, res) {
         }
       }
     }
-    res.json({ data: pr, attachments, logs, classifications, allocations, payments, scope, journals, total_paid: totalPaid, business: me, campuran, affiliate, my_company_ids: journalCompanyIds(me) });
+    // Pengajuan hasil alokasi Kas Kecil (Cash Central): dibayar dengan Debit Cash Central, bukan beban baru
+    const [[pa]] = await alfiPool.query(`SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS t FROM tr_petty_allocation WHERE pr_id = ?`, [id]);
+    let pettyAlloc = null;
+    if (Number(pa?.n) > 0) {
+      const [[cc]] = await alfiPool.query(`SELECT id FROM mst_coa WHERE code = '1-1101' LIMIT 1`);
+      pettyAlloc = { count: Number(pa.n), total: Number(pa.t), central_account_id: cc ? Number(cc.id) : null };
+    }
+    res.json({ data: pr, attachments, logs, classifications, allocations, payments, scope, journals, total_paid: totalPaid, business: me, campuran, affiliate, my_company_ids: journalCompanyIds(me), petty_alloc: pettyAlloc });
   } catch (err) {
     console.error('[purchasing.getRequest]', err);
     res.status(500).json({ success: false, message: 'Gagal memuat detail pengajuan.' });

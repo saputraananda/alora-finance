@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import SaldoAwal from "./components/SaldoAwal";
-import KategoriPayment from "./components/KategoriPayment";
+import MetodePembayaran from "./components/MetodePembayaran";
 import KategoriAset from "./components/KategoriAset";
 import Penomoran from "./components/Penomoran";
 import KunciTanggal from "./components/KunciTanggal";
@@ -24,7 +24,6 @@ import PageHeader, { HeaderSlotContext, PrimaryButton, RefreshButton } from "../
 const cn = (...c) => c.filter(Boolean).join(" ");
 const inputCls =
   "w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10";
-const rupiah = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
 
 function AccountSelect({ value, onChange, accounts, types, placeholder = "— pilih akun —" }) {
   const list = types ? accounts.filter((a) => types.includes(a.type)) : accounts;
@@ -128,10 +127,6 @@ export default function Pengaturan() {
   if (loading) return <div className="p-10 text-center text-xs text-slate-400">Memuat pengaturan...</div>;
   if (!data) return <div className="p-6">{msg && <p className="text-xs text-rose-600">{msg.text}</p>}</div>;
 
-  const bankLabel = (id) => {
-    const b = data.bank_accounts.find((x) => Number(x.id) === Number(id));
-    return b ? `${b.bank_name} ${b.account_no}` : "-";
-  };
   const th = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400";
 
   const CurIcon = cur.icon;
@@ -148,7 +143,7 @@ export default function Pengaturan() {
         {tab === "bank" && (
           <PrimaryButton icon={HiOutlinePlus} onClick={() => setModal({ kind: "bank", form: { outlet_id: "", bank_name: "", account_no: "", holder: "", account_id: null, is_active: 1 } })}>Rekening baru</PrimaryButton>
         )}
-        {["cabang", "metode", "bank", "akun"].includes(tab) && <RefreshButton onClick={refresh} spinning={refreshing} />}
+        {["cabang", "bank", "akun"].includes(tab) && <RefreshButton onClick={refresh} spinning={refreshing} />}
         <div ref={setSlot} className="contents" />
       </PageHeader>
 
@@ -217,40 +212,8 @@ export default function Pengaturan() {
           </div>
       )}
 
-      {/* ───────────── Metode bayar ───────────── */}
-      {tab === "metode" && (
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-100 bg-slate-50">
-                  <tr>
-                    <th className={th}>Metode</th><th className={th}>MDR</th><th className={th}>Cair</th><th className={th}>Rekening tujuan</th><th className={cn(th, "text-right")}>Toleransi</th><th className={th} />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {data.methods.map((m) => (
-                    <tr key={m.code} className="hover:bg-slate-50/60">
-                      <td className="px-3 py-3 font-bold text-slate-800">{m.code === "QRIS" ? "QRIS STATIS" : m.label}</td>
-                      <td className="px-3 py-3 text-slate-600">{m.mdr_percent != null ? `${String(m.mdr_percent).replace(".", ",")}%` : m.mdr_fixed != null ? `Rp ${rupiah(m.mdr_fixed)}` : "-"}</td>
-                      <td className="px-3 py-3 text-slate-600">{m.settle_days != null ? `T+${m.settle_days}` : m.settle_note || "-"}{m.settle_days != null && m.settle_note ? ` · ${m.settle_note}` : ""}</td>
-                      <td className="px-3 py-3 text-slate-600">{m.dest_bank_id ? bankLabel(m.dest_bank_id) : "-"}</td>
-                      <td className="px-3 py-3 text-right tabular-nums text-slate-600">{m.tolerance != null ? rupiah(m.tolerance) : "-"}</td>
-                      <td className="px-3 py-3 text-right">
-                        <button type="button" onClick={() => setModal({ kind: "method", form: { ...m } })} className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:border-brand-400 hover:text-brand-700">
-                          <HiOutlinePencilSquare className="h-4 w-4" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <p className="border-t border-slate-100 bg-slate-50/60 px-4 py-2.5 text-[11px] text-slate-500">
-              Tarif MDR dan toleransi dikosongkan; isi sesuai kontrak dan kebijakan. MDR dipakai untuk memeriksa wajarnya potongan saat selisih QRIS/EDC dijelaskan
-              (Rekonsiliasi), toleransi untuk menandai selisih tunai kecil.
-            </p>
-          </div>
-      )}
+      {/* ───────────── Metode Pembayaran ───────────── */}
+      {tab === "kategori" && <MetodePembayaran />}
 
       {/* ───────────── Rekening bank ───────────── */}
       {tab === "bank" && (
@@ -294,7 +257,6 @@ export default function Pengaturan() {
       )}
 
       {/* ───────────── Pemetaan akun ───────────── */}
-      {tab === "kategori" && <KategoriPayment />}
       {tab === "kategori-aset" && <KategoriAset />}
       {tab === "klasifikasi" && <Klasifikasi embedded />}
       {tab === "penomoran" && <Penomoran />}
@@ -415,40 +377,6 @@ export default function Pengaturan() {
           </div>
           <div>
             <Field label="Mulai pakai alfi (go-live)" hint="Hari sebelum tanggal ini tidak diposting, tidak direkonsiliasi, dan tidak muncul di Perlu tindakan. Kosongkan = semua hari."><input type="date" className={inputCls} value={modal.form.start_date || ""} onChange={(e) => setModal({ ...modal, form: { ...modal.form, start_date: e.target.value } })} /></Field>
-          </div>
-        </Modal>
-      )}
-
-      {modal?.kind === "method" && (
-        <Modal
-          title={modal.form.code === "QRIS" ? "QRIS STATIS" : modal.form.label}
-          subtitle="Kosongkan bila belum ada kontrak / kebijakan."
-          onClose={() => setModal(null)}
-          footer={
-            <>
-              <button type="button" onClick={() => setModal(null)} className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-              <button type="button" disabled={saving} onClick={() => call(() => api(`/finance-ho/settings/method/${modal.form.code}`, { method: "PUT", body: JSON.stringify(modal.form) }))} className="rounded-xl bg-brand-600 px-5 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">{saving ? "Menyimpan..." : "Simpan"}</button>
-            </>
-          }
-        >
-          {(modal.form.code === "QRIS" || modal.form.code === "EDC") && (
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="MDR (%)" hint="Dipakai memeriksa wajarnya potongan MDR (peringatan bila jauh berbeda)"><input type="number" step="0.001" min="0" max="100" className={inputCls} value={modal.form.mdr_percent ?? ""} onChange={(e) => setModal({ ...modal, form: { ...modal.form, mdr_percent: e.target.value } })} placeholder="mis. 0,7" /></Field>
-              <Field label="MDR nominal tetap (Rp)" hint="Alternatif bila kontrak berupa nominal"><input type="number" min="0" className={inputCls} value={modal.form.mdr_fixed ?? ""} onChange={(e) => setModal({ ...modal, form: { ...modal.form, mdr_fixed: e.target.value } })} /></Field>
-            </div>
-          )}
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Cair (T+ hari)"><input type="number" min="0" max="30" className={inputCls} value={modal.form.settle_days ?? ""} onChange={(e) => setModal({ ...modal, form: { ...modal.form, settle_days: e.target.value } })} placeholder="mis. 1" /></Field>
-            <Field label="Catatan cair"><input className={inputCls} value={modal.form.settle_note || ""} onChange={(e) => setModal({ ...modal, form: { ...modal.form, settle_note: e.target.value } })} placeholder="mis. Setor H+1" /></Field>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Rekening tujuan">
-              <select className={inputCls} value={modal.form.dest_bank_id ?? ""} onChange={(e) => setModal({ ...modal, form: { ...modal.form, dest_bank_id: e.target.value ? Number(e.target.value) : null } })}>
-                <option value="">— belum diatur —</option>
-                {data.bank_accounts.map((b) => <option key={b.id} value={b.id}>{b.outlet_name} · {b.bank_name} {b.account_no}</option>)}
-              </select>
-            </Field>
-            <Field label="Toleransi selisih (Rp)" hint="Selisih sampai nilai ini ditandai 'dalam toleransi'"><input type="number" min="0" className={inputCls} value={modal.form.tolerance ?? ""} onChange={(e) => setModal({ ...modal, form: { ...modal.form, tolerance: e.target.value } })} /></Field>
           </div>
         </Modal>
       )}

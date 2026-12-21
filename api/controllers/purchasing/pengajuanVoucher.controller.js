@@ -157,11 +157,11 @@ export async function listInventoryItems(req, res) {
   }
 }
 
-// GET /purchasing/gudang — Gudang Pusat (belum ada di POS) + cabang (mst_outlet POS)
+// GET /purchasing/gudang — Gudang Sentral (belum ada di POS) + cabang (mst_outlet POS)
 export async function listGudang(_req, res) {
   try {
     const [rows] = await myWaschenPool.query(`SELECT id, name FROM mst_outlet WHERE is_active = 1 ORDER BY id`);
-    res.json({ data: [{ id: 0, name: 'Gudang Pusat' }, ...rows.map((r) => ({ id: Number(r.id), name: r.name }))] });
+    res.json({ data: [{ id: 0, name: 'Gudang Sentral' }, ...rows.map((r) => ({ id: Number(r.id), name: r.name }))] });
   } catch (e) {
     console.error('[voucher.gudang]', e);
     res.status(500).json({ success: false, message: 'Gagal memuat daftar gudang.' });

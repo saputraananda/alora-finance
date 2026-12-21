@@ -5,6 +5,7 @@ import { loadOutletOverrides } from "../../utils/accountResolver.js";
 import { lockDateMessage } from "../../utils/dayLock.js";
 import { ACTIVE_MATCH, outletMap } from "./reconWorkspace.controller.js";
 import { usesCleanoxPos, cleanoxTrfRefs, cleanoxUnjournaled } from "./cleanoxRecon.js";
+import { baseMethod } from "../../utils/payMethod.js";
 import { loadDeposits, depositCode } from "./reconDeposit.controller.js";
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -278,7 +279,7 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
     // Jurnal penjualan POS harus sudah ada
     for (const i of internal) {
       if ((i.type === "POS_CASH" || i.type === "POS_ONLINE" || i.type === "POS_TRF") && i.date && i.outlet_id && !posted.has(`${i.outlet_id}|${i.date}`)) {
-        blockers.push(`Jurnal penjualan POS ${oname.get(i.outlet_id) || ""} ${i.date} belum terbentuk. Cek di Front Office Cashier › Status Sinkron POS.`);
+        blockers.push(`Jurnal penjualan POS ${oname.get(i.outlet_id) || ""} ${i.date} belum terbentuk. Cek di Frontliner Kasir › Status Sinkron POS.`);
         break;
       }
     }
@@ -298,7 +299,7 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
           add("KAS_SENTRAL", 0, viaSet, `Setoran kasir ${i.date} diterima di bank`, i.outlet_id);
           add("KAS", 0, toFixed2(i.amount - viaSet), `Kas penjualan tunai ${i.date}`, i.outlet_id);
         } else if (i.type === "POS_ONLINE") {
-          add(i.method === "QRIS" ? "PIUTANG_QRIS" : "PIUTANG_EDC", 0, i.amount, `Pelunasan piutang ${i.method} ${i.date}`, i.outlet_id);
+          add(baseMethod(i.method) === "QRIS" ? "PIUTANG_QRIS" : "PIUTANG_EDC", 0, i.amount, `Pelunasan piutang ${i.method} ${i.date}`, i.outlet_id);
         }
       }
       if (diff > TOL) {
@@ -437,7 +438,7 @@ export async function transferResults(req, res) {
         await conn.commit();
         results.push({ match_id: id, ok: true, entry_no: entryNo, message: `Ditransfer (${entryNo}).` });
       } catch (err) {
-        await conn.rollback().catch(() => {});
+        await conn.rollback().catch(() => { });
         console.error("[transferResults]", err);
         results.push({ match_id: id, ok: false, message: `Gagal: ${err.message}` });
       } finally {

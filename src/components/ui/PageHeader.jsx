@@ -139,7 +139,8 @@ export function FieldDateRange({ label = "Periode", from, to, onChange, min, max
 
 // Filter tambahan (lebih dari 4 di header): tombol "Filter" + panel geser dari kanan. Isinya langsung berlaku; "Terapkan" hanya menutup panel.
 // count = jumlah filter di dalam dialog yang tidak bernilai default; onReset mengembalikan semuanya ke default.
-export function MoreFilters({ count = 0, onReset, title = "Filter", summary, children }) {
+// accordion: isi berupa <FilterSection> yang bisa dilipat (tampilan seperti Filter FO Kasir)
+export function MoreFilters({ count = 0, onReset, title = "Filter", summary, accordion = false, children }) {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return undefined;
@@ -159,7 +160,9 @@ export function MoreFilters({ count = 0, onReset, title = "Filter", summary, chi
               <h3 className="text-base font-extrabold text-slate-800">{title}</h3>
               <button type="button" onClick={() => setOpen(false)} aria-label="Tutup" className="text-slate-400 hover:text-slate-700"><HiOutlineXMark className="h-5 w-5" /></button>
             </div>
-            <div className="flex-1 space-y-4 overflow-y-auto p-5 [&>label]:justify-between [&>div]:justify-between [&_select]:min-w-[180px]">{children}</div>
+            {accordion
+              ? <div className="flex-1 overflow-y-auto">{children}</div>
+              : <div className="flex-1 space-y-4 overflow-y-auto p-5 [&>label]:justify-between [&>div]:justify-between [&_select]:min-w-[180px]">{children}</div>}
             <div className="grid grid-cols-2 gap-3 border-t border-slate-100 p-4">
               <button type="button" onClick={onReset} disabled={!onReset || !count} className="rounded-xl border border-slate-300 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40">Reset</button>
               <button type="button" onClick={() => setOpen(false)} className="rounded-xl bg-brand-600 py-2.5 text-xs font-bold text-white hover:bg-brand-700">Terapkan</button>
@@ -178,6 +181,13 @@ export const HeaderSlotContext = createContext(null);
 // Sub-tab yang tetap hidup di belakang layar (agar filternya tidak hilang) memberi tahu apakah ia sedang aktif;
 // hanya tab aktif yang mengisi kolom kanan header.
 export const TabActiveContext = createContext(true);
+// Kolom cari di kartu kedua header bertumpuk: tab aktif mengisinya lewat <HeaderSearch>.
+export const HeaderSearchSlotContext = createContext(null);
+export function HeaderSearch({ children }) {
+  const slot = useContext(HeaderSearchSlotContext);
+  const active = useContext(TabActiveContext);
+  return slot && active ? createPortal(children, slot) : null;
+}
 export function HeaderActions({ children }) {
   const slot = useContext(HeaderSlotContext);
   const active = useContext(TabActiveContext);

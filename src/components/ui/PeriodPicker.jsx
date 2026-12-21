@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { cutoffMonthLabel, cutoffRangeLabel, recentCutoffKeys, todayWib } from "../../lib/cutoff";
+import { cutoffMonthLabel, recentCutoffKeys, todayWib } from "../../lib/cutoff";
 import { PERIOD_MODES } from "../../lib/period";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
@@ -23,7 +23,7 @@ export default function PeriodPicker({ value, onChange, modes, label = "Periode"
       <div className="mt-2.5">
         {value.mode === "cutoff" && (
           <select value={value.cutoff} onChange={(e) => set("cutoff", e.target.value)} className={inputCls}>
-            {recentCutoffKeys(24).map((k) => <option key={k} value={k}>{cutoffMonthLabel(k)} · {cutoffRangeLabel(k)}</option>)}
+            {recentCutoffKeys(24).map((k) => <option key={k} value={k}>{cutoffMonthLabel(k)}</option>)}
           </select>
         )}
         {value.mode === "year" && (

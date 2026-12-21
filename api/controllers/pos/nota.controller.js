@@ -2,7 +2,7 @@ import { myWaschenPool, mainPool, getOutlets } from "../../db/pool.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
 
 // ════════════════════════════════════════════════════════════════════════════
-// RINCIAN NOTA (read-only dari POS) — dipakai Front Office Cashier, Customer, dan Account Receivable.
+// RINCIAN NOTA (read-only dari POS) — dipakai Frontliner Kasir, Customer, dan Account Receivable.
 // Bukti pembayaran disimpan POS sebagai path (/uploads/...). Alamat lengkapnya = POS_ASSET_BASE_URL + path.
 // ════════════════════════════════════════════════════════════════════════════
 
@@ -21,9 +21,13 @@ export const posNotaUrl = (orderNo) => {
 
 // Pengajuan refund di SuperApp (Riwayat Transaksi › Request Refund): {SUPERAPP_APP_URL}/my-waschen/transactions?tab=refund&order={no nota}.
 // Membuka daftar yang sudah terfilter ke nota itu beserta detail (alasan, status, bukti). Alamat SuperApp dari .env; kosong → null.
+// SUPERAPP_APP_URL boleh alamat dasar (https://central.waschenalora.com) atau alamat halaman lengkap
+// (…/my-waschen/transactions?tab=refund); keduanya menghasilkan link yang sama.
 export const superappRefundUrl = (orderNo) => {
-  const origin = String(process.env.SUPERAPP_APP_URL || "").trim().replace(/\/+$/, "");
-  return origin && orderNo ? `${origin}/my-waschen/transactions?tab=refund&order=${encodeURIComponent(orderNo)}` : null;
+  const raw = String(process.env.SUPERAPP_APP_URL || "").trim();
+  if (!raw || !orderNo) return null;
+  const origin = raw.replace(/\/my-waschen\/.*$/, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
+  return `${origin}/my-waschen/transactions?tab=refund&order=${encodeURIComponent(orderNo)}`;
 };
 
 export const trackingUrl = (orderNo) => {
@@ -92,7 +96,7 @@ export async function getNota(req, res) {
       [t.id]
     );
     const outlets = await getOutlets();
-    const names = await employeeNames([t.cashier_employee_id, t.settled_by_employee_id,...pays.map((p) => p.cashier_employee_id)]);
+    const names = await employeeNames([t.cashier_employee_id, t.settled_by_employee_id, ...pays.map((p) => p.cashier_employee_id)]);
 
     const proofs = [];
     if (t.payment_proof_url) proofs.push({ label: `Pembayaran ${t.payment_method || ""}`.trim(), path: t.payment_proof_url, url: assetUrl(t.payment_proof_url) });

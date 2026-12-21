@@ -382,7 +382,8 @@ export async function markSuccess(req, res) {
         const qty = Number(it.qty_return) || 0;
         if (before < qty) throw Object.assign(new Error(`${it.item_name}: stok di ${it.outlet_name || 'gudang'} kini ${before}, tidak cukup untuk diretur ${qty}.`), { http: 409 });
         const after = q3(before - qty);
-        await pconn.query(`UPDATE tr_inventory_stock SET qty_current = ?, updated_at = NOW() WHERE id = ?`, [after, s.id]);
+        // qty_opening ikut turun (seperti Restock − SuperApp) agar tidak tertimpa hitung ulang Sisa di POS
+        await pconn.query(`UPDATE tr_inventory_stock SET qty_opening = GREATEST(0, qty_opening - ?), qty_current = ?, updated_at = NOW() WHERE id = ?`, [qty, after, s.id]);
         await pconn.query(
           `INSERT INTO tr_inventory_log (outlet_id, item_id, stock_id, movement_type, qty, qty_before, qty_after, employee_id, reference_type, reference_id, notes)
            VALUES (?, ?, ?, 'Out', ?, ?, ?, ?, 'purchase_return', ?, ?)`,

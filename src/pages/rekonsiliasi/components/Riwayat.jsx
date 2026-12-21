@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { CheckList, CheckOne, FilterSection } from "../../../components/ui/FilterSections";
+import { methodLabel } from "../../../lib/methodLabel";
 import { api } from "../../../lib/api";
 import PeriodPicker from "../../../components/ui/PeriodPicker";
 import { defaultPeriod, periodChanged, periodLabel, periodRange } from "../../../lib/period";
-import { FieldSelect, HeaderActions, MoreFilters, SearchBox } from "../../../components/ui/PageHeader";
+import { FieldSelect, HeaderActions, HeaderSearch, MoreFilters, SearchBox } from "../../../components/ui/PageHeader";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const LABEL = { IMPORT: "Import file", MATCH: "Matching", UNMATCH: "Unmatching", STATUS: "Perubahan status", APPROVE: "Approval", EDIT: "Perubahan transaksi" };
@@ -49,22 +51,23 @@ export default function Riwayat() {
 
   return (
     <div className="space-y-4">
+      <HeaderSearch><SearchBox value={q} onChange={setQ} placeholder="Cari referensi, nama file, atau keterangan" className="!w-full sm:!w-full" /></HeaderSearch>
       <HeaderActions>
-        <SearchBox value={q} onChange={setQ} placeholder="Cari referensi, nama file, atau keterangan" className="w-56" />
         <MoreFilters
+          accordion
           count={(outlet ? 1 : 0) + (action ? 1 : 0) + (periodChanged(period, basePeriod) ? 1 : 0)}
           summary={periodLabel(period)}
           onReset={() => { setOutlet(""); setAction(""); setPeriod(basePeriod); }}
         >
-          <FieldSelect label="Cabang" value={outlet} onChange={setOutlet} title="Berlaku untuk baris pencocokan">
-            <option value="">Semua</option>
-            {outlets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </FieldSelect>
-          <FieldSelect label="Aktivitas" value={action} onChange={setAction}>
-            <option value="">Semua</option>
-            {Object.entries(LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </FieldSelect>
-          <PeriodPicker value={period} onChange={setPeriod} maxDate={iso(new Date())} />
+          <FilterSection title="Periode" defaultOpen badge={periodChanged(period, basePeriod) ? "Diterapkan" : null}>
+            <PeriodPicker value={period} onChange={setPeriod} maxDate={iso(new Date())} label="Jenis periode" />
+          </FilterSection>
+          <FilterSection title="Cabang" badge={outlet ? 1 : null}>
+            <CheckOne value={outlet} onChange={setOutlet} options={outlets.map((o) => [o.id, o.name])} />
+          </FilterSection>
+          <FilterSection title="Aktivitas" badge={action ? 1 : null}>
+            <CheckOne value={action} onChange={setAction} options={Object.entries(LABEL)} />
+          </FilterSection>
         </MoreFilters>
       </HeaderActions>
 
@@ -95,7 +98,7 @@ export default function Riwayat() {
                       {r.recon_code ? <span className="font-mono text-[11px] font-semibold text-slate-700">{r.recon_code}</span> : <span className="block truncate text-slate-400" title={r.detail}>{r.detail}</span>}
                     </td>
                     <td className="px-3 py-3">
-                      {r.payment_category ? r.payment_category.split(", ").map((c) => <span key={c} className={cn("mr-1 rounded-md px-2 py-0.5 text-[10px] font-bold", CAT_TONE[c] || "bg-slate-100 text-slate-600")}>{c}</span>) : <span className="text-slate-300">-</span>}
+                      {r.payment_category ? r.payment_category.split(", ").map((c) => <span key={c} className={cn("mr-1 rounded-md px-2 py-0.5 text-[10px] font-bold", CAT_TONE[c] || "bg-slate-100 text-slate-600")}>{methodLabel(c)}</span>) : <span className="text-slate-300">-</span>}
                     </td>
                     <td className="px-3 py-3 text-slate-600">{r.outlet_name || <span className="text-slate-300">-</span>}</td>
                     <td className="whitespace-nowrap px-3 py-3 text-slate-500">{r.user_name || (r.user_id ? `User #${r.user_id}` : "-")}</td>

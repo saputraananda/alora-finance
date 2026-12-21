@@ -2,11 +2,12 @@ import { pool, mainPool, myWaschenPool, getOutlets, usesWaschenPos } from "../..
 import { usesCleanoxPos, cleanoxInternal, cleanoxPaymentsOf, OUTLET_NAME as CLEANOX_NAME } from "./cleanoxRecon.js";
 import { employeeNames } from "../pos/nota.controller.js";
 import { depositRemainingTotal } from "./reconDeposit.controller.js";
+import { onlineMethodSql, onlineMethodWhere, baseMethod } from "../../utils/payMethod.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // REKONSILIASI TRANSAKSI — ruang kerja dua panel
 //   Kiri  : transaksi internal, SATU baris per transaksi (tahap sebelumnya ada di `children`):
-//           POS_CASH (tunai per cabang per hari) · POS_TRF (transfer) · POS_ONLINE (QRIS/EDC per cabang per hari) ·
+//           POS_CASH (tunai per cabang per hari) · POS_TRF (transfer) · POS_ONLINE (QRIS/EDC per cabang per hari per bank) ·
 //           JOURNAL (jurnal penerimaan/pengeluaran).
 //   Kanan : mutasi bank hasil import.
 //   Pencocokan disimpan di tr_recon_match(+item); tidak mengubah jurnal, POS, atau data sumber. Membatalkan = menandai batal.
@@ -32,9 +33,9 @@ export const LOG_WHERE = `l.created_at >= ? AND l.created_at < DATE_ADD(?, INTER
 
 // Nota berlabel Cleanox / Karpet = ada item yang DICENTANG "Cleanox By Waschen" di POS (tr_transaction_detail.is_cleanox),
 // atau nama layanannya memuat "cleanox" / "karpet". Hanya penanda untuk Finance — jurnal pemisahannya dibuat manual.
-const CX_ITEM = `(is_cleanox = 1 OR service_name LIKE '%cleanox%' OR service_name LIKE '%karpet%')`;
-const CX_JOIN = `LEFT JOIN (SELECT transaction_id, MAX(is_cleanox = 1 OR service_name LIKE '%cleanox%') AS has_cleanox, MAX(service_name LIKE '%karpet%') AS has_karpet
-  FROM tr_transaction_detail WHERE ${CX_ITEM} GROUP BY transaction_id) fx ON fx.transaction_id = t.id`;
+// LATERAL: tanda Cleanox/karpet dihitung hanya untuk nota yang ikut terbaca (bukan seluruh tr_transaction_detail).
+const CX_JOIN = `LEFT JOIN LATERAL (SELECT d.transaction_id, MAX(d.is_cleanox = 1 OR d.service_name LIKE '%cleanox%') AS has_cleanox, MAX(d.service_name LIKE '%karpet%') AS has_karpet
+  FROM tr_transaction_detail d WHERE d.transaction_id = t.id AND (d.is_cleanox = 1 OR d.service_name LIKE '%cleanox%' OR d.service_name LIKE '%karpet%') GROUP BY d.transaction_id) fx ON TRUE`;
 const CX_NOTES = `COUNT(DISTINCT CASE WHEN fx.transaction_id IS NOT NULL THEN t.id END)`;
 const CX_AMOUNT = `COALESCE(SUM(CASE WHEN fx.transaction_id IS NOT NULL THEN l.amount ELSE 0 END), 0)`;
 
@@ -73,7 +74,7 @@ async function waschenPosItems({ from, to, outletId, outlets, items }) {
       [from, to, ...op]
     ),
     myWaschenPool.query(
-      `SELECT t.outlet_id, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d, IF(l.payment_method LIKE 'QRIS%','QRIS','EDC') AS method,
+      `SELECT t.outlet_id, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d, ${onlineMethodSql()} AS method,
               SUM(l.amount) AS amount, COUNT(DISTINCT t.id) AS notes, ${CX_NOTES} AS cx_notes, ${CX_AMOUNT} AS cx_amount
        FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id ${CX_JOIN}
        WHERE ${LOG_WHERE} AND (l.payment_method LIKE 'QRIS%' OR l.payment_method LIKE 'EDC%')${oc} GROUP BY t.outlet_id, d, method`,
@@ -98,7 +99,7 @@ async function waschenPosItems({ from, to, outletId, outlets, items }) {
   // QRIS/EDC: satu baris per cabang per hari per metode. Uang bank biasanya lebih kecil (potongan MDR); selisihnya dijelaskan saat mencocokkan.
   onlineRows.forEach((r) => {
     items.push({
-      ref_type: "POS_ONLINE", ref_key: `${r.outlet_id}|${r.d}|${r.method}`, date: r.d, ref: `POS-${r.method}-${ocode(r.outlet_id)}-${yymmdd(r.d)}`, outlet_id: Number(r.outlet_id), outlet_name: oname(r.outlet_id),
+      ref_type: "POS_ONLINE", ref_key: `${r.outlet_id}|${r.d}|${r.method}`, date: r.d, ref: `POS-${r.method.replace(/\s+/g, "-")}-${ocode(r.outlet_id)}-${yymmdd(r.d)}`, outlet_id: Number(r.outlet_id), outlet_name: oname(r.outlet_id),
       desc: `Penjualan ${r.method} ${r.d.slice(8, 10)}/${r.d.slice(5, 7)} · ${r.notes} transaksi (POS, hanya baca)`, method: r.method, dir: "IN", amount: round2(r.amount), source: "POS (hanya baca)", children: [], cx_notes: Number(r.cx_notes) || 0, cx_amount: round2(r.cx_amount),
     });
   });
@@ -169,7 +170,7 @@ function internalStatus(it, u, approvedDays) {
   if (u && u.used >= it.amount - TOL) {
     if (u.gl) return "Reviewed";
     if (u.diff) return "Difference";
-    if ((it.ref_type === "POS_CASH" || it.ref_type === "POS_ONLINE") && approvedDays.has(`${it.outlet_id}|${it.date}|${it.ref_type === "POS_CASH" ? "TUNAI" : it.method}`)) return "Reviewed";
+    if ((it.ref_type === "POS_CASH" || it.ref_type === "POS_ONLINE") && approvedDays.has(`${it.outlet_id}|${it.date}|${it.ref_type === "POS_CASH" ? "TUNAI" : baseMethod(it.method)}`)) return "Reviewed";
     return "Matched";
   }
   if (u && u.used > 0) return "Partial";
@@ -221,7 +222,7 @@ function scoreOne(bankRow, it) {
   score += gap === 0 ? 20 : gap === 1 ? 16 : gap === 2 ? 12 : gap <= 4 ? 8 : gap <= 7 ? 4 : 0;
   if (gap <= 2) reasons.push(gap === 0 ? "tanggal sama" : `selisih ${gap} hari`);
   const text = `${bankRow.description} ${bankRow.description_full || ""} ${bankRow.source_payment_category || ""} ${bankRow.source_recon_code || ""}`.toLowerCase();
-  if (KW[it.method]?.test(text)) {
+  if (KW[baseMethod(it.method)]?.test(text)) {
     score += 12;
     reasons.push(`kata "${it.method}"`);
   }
@@ -288,13 +289,13 @@ function candidatesFor(bankRow, pool_) {
   return out.sort((a, b) => b.score - a.score).slice(0, 4);
 }
 
-// ── Kategori Payment: master yang dikelola Finance (Pengaturan › Kategori Payment) ─
+// ── Metode Pembayaran: master yang dikelola Finance (Pengaturan › Metode Pembayaran) ─
 async function categoriesFor(direction) {
   const [r] = await pool.query(
     `SELECT code, label FROM mst_payment_category WHERE is_active = 1 AND direction IN (?, 'BOTH') ORDER BY sort_no, label`,
     [direction === "CR" ? "IN" : "OUT"]
   );
-  return { source: "Pengaturan › Kategori Payment", items: r };
+  return { source: "Pengaturan › Metode Pembayaran", items: r };
 }
 
 // GET /rekon/workspace/categories?direction=CR|DR
@@ -535,7 +536,7 @@ export async function getInternalDetail(req, res) {
       );
     } else if (type === "POS_CASH" || type === "POS_ONLINE") {
       const [oid, d, m] = String(key).split("|");
-      const methodSql = type === "POS_CASH" ? "l.payment_method LIKE 'Tunai%'" : m === "QRIS" ? "l.payment_method LIKE 'QRIS%'" : "l.payment_method LIKE 'EDC%'";
+      const methodSql = type === "POS_CASH" ? "l.payment_method LIKE 'Tunai%'" : onlineMethodWhere(m);
       [rows] = await myWaschenPool.query(
         `SELECT l.id, t.id AS transaction_id, t.order_no, l.amount, l.payment_method, l.payment_proof_url, t.payment_proof_url AS nota_proof, DATE_FORMAT(l.created_at, '%H:%i') AS jam, c.name AS customer, fx.has_cleanox, fx.has_karpet
          FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id ${CX_JOIN}
@@ -581,10 +582,10 @@ export async function createMatch(req, res) {
 
     // Kategori Payment wajib, dipilih dari master sesuai arah transaksi
     const cats = await categoriesFor(direction);
-    if (!cats.items.length) return res.status(422).json({ message: `Belum ada Kategori Payment untuk transaksi ${direction === "CR" ? "uang masuk" : "uang keluar"}. Tambahkan di Pengaturan › Kategori Payment.` });
+    if (!cats.items.length) return res.status(422).json({ message: `Belum ada Metode Pembayaran untuk transaksi ${direction === "CR" ? "uang masuk" : "uang keluar"}. Tambahkan di Pengaturan › Metode Pembayaran.` });
     const catOf = new Map(cats.items.map((c) => [String(c.code), c.label]));
     for (const b of bankSel) {
-      if (!b.category_code || !catOf.has(String(b.category_code))) return res.status(422).json({ message: "Pilih Kategori Payment untuk setiap mutasi bank." });
+      if (!b.category_code || !catOf.has(String(b.category_code))) return res.status(422).json({ message: "Pilih Metode Pembayaran untuk setiap mutasi bank." });
     }
 
     const usage = await loadUsage(conn);
@@ -713,7 +714,7 @@ async function lockedReason(matchId) {
   for (const it of its) {
     const parts = String(it.ref_key).split("|"); // "cabang|tanggal" (tunai) atau "cabang|tanggal|metode" (QRIS/EDC)
     const day = parts[1] || null;
-    const method = it.ref_type === "POS_CASH" ? "TUNAI" : parts[2];
+    const method = it.ref_type === "POS_CASH" ? "TUNAI" : baseMethod(parts[2]);
     if (!day || !it.outlet_id) continue;
     const [[lk]] = await pool.query(`SELECT 1 AS x FROM tr_recon_daily WHERE outlet_id = ? AND rec_date = ? AND status = 'APPROVED'`, [it.outlet_id, day]).then(([r]) => [r.length ? r : [null]]);
     const [[mk]] = await pool.query(`SELECT 1 AS x FROM tr_recon_daily_method WHERE outlet_id = ? AND rec_date = ? AND method = ?`, [it.outlet_id, day, method]).then(([r]) => [r.length ? r : [null]]).catch(() => [[null]]);
