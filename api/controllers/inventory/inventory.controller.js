@@ -1,4 +1,5 @@
 import { pool as alfiPool, myWaschenPool, mainPool, getUserNames } from '../../db/pool.js';
+import { posStockWriteOn, POS_STOCK_HOLD_MSG } from '../../utils/posStockGuard.js';
 
 // ════════════════════════════════════════════════════════════════════════════
 // INVENTORY
@@ -312,6 +313,7 @@ export async function listDailyUsage(req, res) {
 // MENULIS ke POS (izin user 2026-12-08), persis seperti SuperApp postDailyOpname:
 //   tr_stock_opname (pemakaian per hari), tr_inventory_stock.qty_current, tr_inventory_log (movement 'Usage').
 export async function saveDailyUsage(req, res) {
+  if (!posStockWriteOn()) return res.status(409).json({ message: POS_STOCK_HOLD_MSG });
   const employeeId = n(req.user?.id);
   const outletId = n(req.body?.outlet_id);
   const date = isDate(req.body?.date) ? req.body.date : todayWib();
@@ -421,6 +423,7 @@ export async function saveOpname(req, res) {
   const lines = Array.isArray(req.body?.lines) ? req.body.lines : [];
   const uid = req.user?.id ?? null;
   if (!central && !outletId) return res.status(400).json({ message: 'Pilih gudang' });
+  if (!central && !posStockWriteOn()) return res.status(409).json({ message: POS_STOCK_HOLD_MSG });
   if (!lines.length) return res.status(400).json({ message: 'Isi Aktual minimal 1 item' });
   for (const l of lines) {
     if (l.qty_actual === '' || l.qty_actual === null || l.qty_actual === undefined || !(Number(l.qty_actual) >= 0)) return res.status(400).json({ message: 'Aktual harus angka 0 atau lebih' });
@@ -599,6 +602,7 @@ export async function listTransfers(req, res) {
 
 // POST /inventory/central/transfers/:id/receive { lines:[{id, qty_received}], note }
 export async function receiveTransfer(req, res) {
+  if (!posStockWriteOn()) return res.status(409).json({ message: POS_STOCK_HOLD_MSG });
   const id = n(req.params.id);
   const note = clean(req.body?.note, 255);
   const input = Object.fromEntries((Array.isArray(req.body?.lines) ? req.body.lines : []).map((l) => [n(l.id), l.qty_received]));

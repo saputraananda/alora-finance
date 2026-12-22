@@ -5,6 +5,7 @@ import multer from 'multer';
 import { pool as alfiPool, myWaschenPool } from '../../db/pool.js';
 import { dayLockMessage } from '../../utils/dayLock.js';
 import { loadMe } from '../../utils/pengajuanAccess.js';
+import { posStockWriteOn } from '../../utils/posStockGuard.js';
 
 // ═════════════════════════════════════════════════════════════════════════════
 // PEMBELIAN › RETUR PEMBELIAN (berdasarkan faktur pembelian)
@@ -374,8 +375,8 @@ export async function markSuccess(req, res) {
     try {
       await aconn.beginTransaction();
       await pconn.beginTransaction();
-      // 1) stok gudang POS berkurang
-      for (const it of items) {
+      // 1) stok gudang POS berkurang (dihentikan sementara bila saklar mati)
+      for (const it of posStockWriteOn() ? items : []) {
         const [[s]] = await pconn.query(`SELECT id, qty_current FROM tr_inventory_stock WHERE outlet_id = ? AND item_id = ? AND is_active = 1 LIMIT 1 FOR UPDATE`, [it.outlet_id, it.item_id]);
         if (!s) throw Object.assign(new Error(`${it.item_name}: baris stok di ${it.outlet_name || 'gudang'} tidak ditemukan.`), { http: 409 });
         const before = Number(s.qty_current) || 0;
@@ -409,7 +410,7 @@ export async function markSuccess(req, res) {
       );
       await pconn.commit();
       await aconn.commit();
-      res.json({ success: true, message: `Retur ${r.return_no} berhasil. Stok gudang berkurang${journalId ? ' dan jurnal retur dibuat' : ''}.` });
+      res.json({ success: true, message: `Retur ${r.return_no} berhasil. ${posStockWriteOn() ? 'Stok gudang berkurang' : 'Stok POS belum dikurangi (penulisan stok POS dihentikan sementara)'}${journalId ? ' dan jurnal retur dibuat' : ''}.` });
     } catch (err) {
       await pconn.rollback().catch(() => {});
       await aconn.rollback().catch(() => {});

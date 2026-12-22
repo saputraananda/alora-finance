@@ -1,5 +1,6 @@
 import { pool as alfiPool, myWaschenPool } from '../db/pool.js';
 import { loadMe } from './pengajuanAccess.js';
+import { posStockWriteOn } from './posStockGuard.js';
 
 // ═════════════════════════════════════════════════════════════════════════════
 // FAKTUR PEMBELIAN — logika bersama (dari tab Faktur dan dari Bayar pengajuan)
@@ -130,6 +131,7 @@ export async function saveFaktur(data, { prId = null, prCode = null, diffReason 
     await aconn.beginTransaction();
     await pconn.beginTransaction();
     const no = await nextFakturNo(aconn, data.payDate);
+    let posSkipped = 0;
     const [h] = await aconn.query(
       `INSERT INTO tr_purchase_voucher (voucher_no, pr_id, pr_code, vendor_id, vendor_name, ref_no, bank_account_id, pay_date, termin, amount, note, diff_reason, created_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -149,7 +151,9 @@ export async function saveFaktur(data, { prId = null, prCode = null, diffReason 
         await aconn.query(`INSERT IGNORE INTO tr_item_account (item_id, account_id, updated_by) VALUES (?, ?, ?)`, [x.itemId, x.accountId, actor]);
       }
       // stok bertambah
-      if (x.outletId > 0) {
+      if (x.outletId > 0 && !posStockWriteOn()) {
+        posSkipped += 1; // penulisan stok POS dihentikan sementara; faktur tetap tersimpan di alfi
+      } else if (x.outletId > 0) {
         const [[s]] = await pconn.query(`SELECT id, qty_current FROM tr_inventory_stock WHERE outlet_id = ? AND item_id = ? AND is_active = 1 LIMIT 1 FOR UPDATE`, [x.outletId, x.itemId]);
         if (!s) throw Object.assign(new Error(`${x.name}: belum terdaftar di stok ${x.outletName}.`), { http: 409 });
         const before = Number(s.qty_current) || 0;
@@ -177,7 +181,7 @@ export async function saveFaktur(data, { prId = null, prCode = null, diffReason 
     }
     await pconn.commit();
     await aconn.commit();
-    return { id: h.insertId, voucher_no: no };
+    return { id: h.insertId, voucher_no: no, pos_stock_skipped: posSkipped };
   } catch (err) {
     await pconn.rollback().catch(() => {});
     await aconn.rollback().catch(() => {});

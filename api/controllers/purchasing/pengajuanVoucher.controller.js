@@ -175,7 +175,7 @@ export async function createVoucher(req, res) {
     const r = await normalizeFaktur(req.body || {}, { fromPr: false });
     if (r.error) return res.status(r.status || 400).json({ success: false, message: r.error });
     const out = await saveFaktur(r.data, { req });
-    res.json({ success: true, id: out.id, voucher_no: out.voucher_no, message: `Faktur ${out.voucher_no} tersimpan.` });
+    res.json({ success: true, id: out.id, voucher_no: out.voucher_no, message: `Faktur ${out.voucher_no} tersimpan.${out.pos_stock_skipped ? ' Stok gudang cabang di POS belum ditambah (penulisan stok POS dihentikan sementara).' : ''}` });
   } catch (e) {
     console.error('[voucher.create]', e);
     res.status(e.http || 500).json({ success: false, message: e.http ? e.message : 'Gagal menyimpan faktur pembelian.' });
