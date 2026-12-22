@@ -79,7 +79,9 @@ function Skeleton({ cols }) {
 // Dialog Konfirmasi Matching & Alokasi (dua sisi): kiri transaksi internal, kanan mutasi bank.
 //   Uang bank KURANG (selisih bertanda minus): alokasikan ke Bank Charge atau Piutang.
 //   Uang bank LEBIH (selisih bertanda plus)   : alokasikan ke Deposit atau Pelunasan kekurangan sebelumnya.
-function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, picks, setPicks, expl, setExpl, totals, alloc, setAlloc, openPiutang, kasir, onConfirm, onClose, busy, error }) {
+function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, picks, setPicks, expl, setExpl, totals, alloc, setAlloc, openPiutang, kasir, moveInfo, moves, setMoves, onConfirm, onClose, busy, error }) {
+  // Pindah bank: tiap cabang yang dicentang harus punya akun debit & kredit yang berbeda
+  const moveOk = !(moveInfo?.needed || []).length || moveInfo.needed.every((n) => { const v = moves[n.outlet_id]; return !v?.on || (v.debit && v.credit && v.debit !== v.credit); });
   const dir = bank[0] && bank[0].amount < 0 ? "DR" : "CR";
   const ready = bank.every((b) => picks[b.id]);
   const equal = Math.abs(totals.diff) <= TOL;
@@ -142,6 +144,39 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
               Belum ada Metode Pembayaran untuk {dir === "CR" ? "uang masuk" : "uang keluar"}. Tambahkan dulu di{" "}
               <Link to="/finance-ho/pengaturan/metode-pembayaran" state={{ newTab: true }} className="underline">Pengaturan › Metode Pembayaran</Link>, lalu kembali ke sini.
             </p>
+          )}
+
+          {(moveInfo?.needed || []).length > 0 && (
+            <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-3">
+              <p className="font-bold text-sky-900">Uang masuk ke rekening cabang lain</p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-sky-800">Pendapatan tetap milik cabang nota. Yang dipindah hanya catatan banknya, supaya saldo bank di jurnal sama dengan rekening koran{moveInfo.bank_label ? ` (${moveInfo.bank_label})` : ""}.</p>
+              {moveInfo.needed.map((n) => {
+                const v = moves[n.outlet_id] || {};
+                const amt = internal.filter((i) => i.ref_type === "POS_TRF" && Number(i.outlet_id) === n.outlet_id).reduce((s, i) => s + i.remaining, 0);
+                const set = (patch) => setMoves((m) => ({ ...m, [n.outlet_id]: { ...m[n.outlet_id], ...patch } }));
+                const opts = (moveInfo.accounts || []).map((a) => <option key={a.id} value={String(a.id)}>{a.code} · {a.name}</option>);
+                return (
+                  <div key={n.outlet_id} className="mt-3 rounded-lg border border-sky-100 bg-white p-3">
+                    <label className="flex cursor-pointer items-center gap-2 font-semibold text-slate-700">
+                      <input type="checkbox" checked={Boolean(v.on)} onChange={(e) => set({ on: e.target.checked })} className="h-3.5 w-3.5 accent-brand-600" />
+                      Catat jurnal pindah bank · nota {n.outlet_name} · Rp {rp(amt)}
+                    </label>
+                    {v.on && (
+                      <div className="mt-2 grid gap-2 md:grid-cols-2">
+                        <label className="text-[11px] font-semibold text-slate-600">Debit (bank tempat uang masuk)
+                          <select value={v.debit || ""} onChange={(e) => set({ debit: e.target.value })} className={cn(inputCls, "mt-1 w-full")}>{opts}</select>
+                        </label>
+                        <label className="text-[11px] font-semibold text-slate-600">Kredit (bank yang didebit jurnal POS)
+                          <select value={v.credit || ""} onChange={(e) => set({ credit: e.target.value })} className={cn(inputCls, "mt-1 w-full")}>{opts}</select>
+                        </label>
+                      </div>
+                    )}
+                    {v.on && v.debit && v.debit === v.credit && <p className="mt-1.5 text-[11px] font-semibold text-rose-600">Akun debit dan kredit tidak boleh sama.</p>}
+                    <p className="mt-1.5 text-[10px] text-slate-400">Jurnalnya dibuat di Hasil Rekonsiliasi saat Transfer to GL. Nominal mengikuti nota yang dicocokkan.</p>
+                  </div>
+                );
+              })}
+            </div>
           )}
 
           {equal ? (
@@ -213,7 +248,7 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/50 px-6 py-4">
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-          <button type="button" disabled={!ready || busy || !allocOk} onClick={onConfirm} className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
+          <button type="button" disabled={!ready || busy || !allocOk || !moveOk} onClick={onConfirm} className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">
             {busy ? "Menyimpan..." : "Konfirmasi Pencocokan"}
           </button>
         </div>
@@ -384,6 +419,8 @@ export default function Workspace() {
   const [openPiutang, setOpenPiutang] = useState([]);
   const [kasir, setKasir] = useState([]);
   const [showImport, setShowImport] = useState(false);
+  const [importFile, setImportFile] = useState(null); // file yang baru dipilih; modal import terbuka setelah file dipilih
+  const importInput = useRef(null);
   const leftRef = useRef(null);
   const [statusF, setStatusF] = useState("belum");
   const [allocF, setAllocF] = useState(""); // khusus Difference: BANK_CHARGE | PIUTANG | OTHER
@@ -406,6 +443,8 @@ export default function Workspace() {
   const [categories, setCategories] = useState([]);
   const [catsLoading, setCatsLoading] = useState(false);
   const [picks, setPicks] = useState({});
+  const [moveInfo, setMoveInfo] = useState(null); // usulan pindah bank (nota transfer masuk rekening cabang lain)
+  const [moves, setMoves] = useState({});
   const [expl, setExpl] = useState("");
   const [busy, setBusy] = useState(false);
   const [dlgErr, setDlgErr] = useState("");
@@ -500,6 +539,15 @@ export default function Workspace() {
     setExpl("");
     setAlloc({ type: "", party: "", ref: "" });
     setDlg({ mode });
+    setMoveInfo(null);
+    setMoves({});
+    const trfOutlets = [...new Set(selLRows.filter((i) => i.ref_type === "POS_TRF").map((i) => i.outlet_id).filter(Boolean))];
+    const moveBank = selRRows[0]?.bank_account_id || Number(bankId);
+    if (trfOutlets.length && moveBank && selRRows[0]?.amount > 0) {
+      api(`/finance-ho/rekon/workspace/move-suggestion?bank_account_id=${moveBank}&outlets=${trfOutlets.join(",")}`)
+        .then((r) => { setMoveInfo(r); setMoves(Object.fromEntries((r.needed || []).map((n) => [n.outlet_id, { on: true, debit: String(n.debit.account_id), credit: String(n.credit.account_id) }]))); })
+        .catch(() => setMoveInfo(null));
+    }
     const oid = selLRows[0]?.outlet_id || "";
     api(`/finance-ho/rekon/workspace/open-piutang?outlet=${oid}`).then((r) => setOpenPiutang(r.items || [])).catch(() => setOpenPiutang([]));
     api(`/finance-ho/rekon/workspace/parties?outlet=${oid}`).then((r) => setKasir(r.kasir || [])).catch(() => setKasir([]));
@@ -528,6 +576,7 @@ export default function Workspace() {
           allocation: !equal && dlg.mode === "DIFF" && alloc.type ? { type: alloc.type, party: alloc.party, settles_match_id: alloc.ref ? Number(alloc.ref) : undefined } : undefined,
           bank: selRRows.map((b) => ({ id: b.id, category_code: picks[b.id] })),
           internal: selLRows.map((i) => ({ ref_type: i.ref_type, ref_key: i.ref_key, date: i.date })),
+          move: (moveInfo?.needed || []).filter((n) => moves[n.outlet_id]?.on).map((n) => ({ outlet_id: n.outlet_id, debit_account_id: Number(moves[n.outlet_id].debit), credit_account_id: Number(moves[n.outlet_id].credit) })),
         }),
       });
       setDlg(null);
@@ -598,19 +647,20 @@ export default function Workspace() {
             <CheckOne value={statusF} emptyValue="belum" onChange={setStatusF} options={[["belum", "Belum selesai"], ["all", "Semua"], ["Matched", "Matched"], ...Object.entries(STATUS).filter(([k]) => !["Matched"].includes(k)).map(([k, v]) => [k, v[0].replace(/^\S+ /, "")])]} />
           </FilterSection>
         </MoreFilters>
-        <button type="button" onClick={() => setShowImport(true)} className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700"><HiOutlineArrowUpTray className="h-4 w-4" /> Import Excel/CSV</button>
+        <button type="button" onClick={() => importInput.current?.click()} className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700"><HiOutlineArrowUpTray className="h-4 w-4" /> Import Excel/CSV</button>
         <PrimaryButton onClick={autoMatch}>✦ Auto match</PrimaryButton>
         <RefreshButton onClick={load} spinning={loading} />
       </HeaderActions>
+      <input ref={importInput} type="file" accept=".csv,.xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) { setImportFile(f); setShowImport(true); } }} />
       {showImport && (
         <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={() => setShowImport(false)} />
           <div className="relative flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl border border-slate-100 bg-slate-50 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-100 bg-white px-6 py-4">
-              <div><h3 className="text-base font-bold text-slate-800">Import Excel/CSV</h3><p className="mt-0.5 text-[11px] text-slate-400">Unggah rekening koran (uang yang benar-benar masuk/keluar bank), lalu cocokkan di sini.</p></div>
+              <div><h3 className="text-base font-bold text-slate-800">Import Excel/CSV</h3><p className="mt-0.5 text-[11px] text-slate-400">Periksa isi rekening koran, lalu konfirmasi.</p></div>
               <button type="button" onClick={() => setShowImport(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100" aria-label="Tutup"><HiOutlineXMark className="h-5 w-5" /></button>
             </div>
-            <div className="overflow-y-auto p-6"><ImportMutasi onDone={() => { setShowImport(false); load(); }} /></div>
+            <div className="overflow-y-auto p-6"><ImportMutasi key={importFile?.name + importFile?.size + importFile?.lastModified} initialFile={importFile} onClose={() => setShowImport(false)} onDone={(r) => { setShowImport(false); showToast({ msg: r?.message || "Mutasi diimpor." }); load(); }} /></div>
           </div>
         </div>
       )}
@@ -760,7 +810,7 @@ export default function Workspace() {
                 {loading && !data ? <Skeleton cols={8} /> : R.length === 0 ? (
                   <tr><td colSpan={8} className="px-4 py-14 text-center">
                     <p className="text-xs text-slate-400">{bankRows.length === 0 && !s?.bank_unmatched && statusF !== "all" ? "Belum ada mutasi bank yang perlu dicocokkan." : "Tidak ada mutasi pada filter ini."}</p>
-                    <button type="button" onClick={() => setShowImport(true)} className="mt-3 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700">⬆ Import rekening koran</button>
+                    <button type="button" onClick={() => importInput.current?.click()} className="mt-3 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700">⬆ Import rekening koran</button>
                   </td></tr>
                 ) : R.slice(0, limitR).map((x) => {
                   const best = (sg[x.id] || [])[0];
@@ -829,7 +879,7 @@ export default function Workspace() {
       {dlg && (
         <ConfirmMatch
           internal={selLRows} bank={selRRows} mode={dlg.mode} onMode={(m) => setDlg({ mode: m })} categories={categories} catsLoading={catsLoading}
-          picks={picks} setPicks={setPicks} expl={expl} setExpl={setExpl} totals={totals} alloc={alloc} setAlloc={setAlloc} openPiutang={openPiutang} kasir={kasir} onConfirm={confirmMatch} onClose={() => setDlg(null)} busy={busy} error={dlgErr}
+          picks={picks} setPicks={setPicks} expl={expl} setExpl={setExpl} totals={totals} alloc={alloc} setAlloc={setAlloc} openPiutang={openPiutang} kasir={kasir} moveInfo={moveInfo} moves={moves} setMoves={setMoves} onConfirm={confirmMatch} onClose={() => setDlg(null)} busy={busy} error={dlgErr}
         />
       )}
       {detail && <Detail target={detail} onClose={() => setDetail(null)} onChanged={() => { setDetail(null); load(); }} />}

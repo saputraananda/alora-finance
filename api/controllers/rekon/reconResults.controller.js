@@ -33,7 +33,7 @@ async function loadMatches({ from, to, ids }) {
       OR (EXISTS (SELECT 1 FROM tr_recon_deposit_use du WHERE du.match_id = m.id) AND DATE_FORMAT(m.created_at,'%Y-%m-%d') BETWEEN ? AND ?))`;
   const [ms] = await pool.query(
     `SELECT m.id, m.bank_account_id, m.status, m.difference, m.explanation, m.alloc_type, m.alloc_party, m.alloc_ref_match_id, m.gl_journal_id,
-            gj.entry_no AS gl_entry_no, gj.status AS gl_status, DATE_FORMAT(m.created_at,'%Y-%m-%d') AS created_date
+            m.move_bank_json, gj.entry_no AS gl_entry_no, gj.status AS gl_status, DATE_FORMAT(m.created_at,'%Y-%m-%d') AS created_date
      FROM tr_recon_match m LEFT JOIN tr_journal_entries gj ON gj.id = m.gl_journal_id
      WHERE ${ACTIVE_MATCH} AND ${where} ORDER BY m.id DESC`,
     ids ? [ids] : [from, to, from, to]
@@ -110,6 +110,52 @@ async function loadRefs(matches) {
   return { trf, jl, pay, nota };
 }
 
+// Pilihan "pindah bank" tersimpan sebagai JSON: [{outlet_id, debit_account_id, credit_account_id}]
+function parseMoves(raw) {
+  if (!raw) return [];
+  try {
+    const a = JSON.parse(raw);
+    return (Array.isArray(a) ? a : []).map((x) => ({ outlet_id: Number(x.outlet_id), debit_account_id: Number(x.debit_account_id), credit_account_id: Number(x.credit_account_id) })).filter((x) => x.outlet_id && x.debit_account_id && x.credit_account_id);
+  } catch { return []; }
+}
+
+// GET /rekon/workspace/move-suggestion?bank_account_id=&outlets=1,2
+// Untuk nota transfer yang dipilih: cabang mana yang uangnya masuk rekening BUKAN milik akun bank POS cabang itu,
+// beserta usulan akun debit (bank tempat uang masuk) dan kredit (bank yang didebit jurnal POS). Finance boleh mengganti.
+export async function getMoveSuggestion(req, res) {
+  try {
+    const bankId = Number(req.query.bank_account_id);
+    const outletIds = [...new Set(String(req.query.outlets || "").split(",").map(Number).filter(Boolean))];
+    const empty = { needed: [], accounts: [], bank_label: null };
+    if (usesCleanoxPos() || !bankId || !outletIds.length) return res.json(empty);
+    const [[bank]] = await pool.query(
+      `SELECT b.id, b.bank_name, b.account_no, b.outlet_id, b.account_id, a.code, a.name FROM mst_bank_account b LEFT JOIN mst_coa a ON a.id = b.account_id WHERE b.id = ?`,
+      [bankId]
+    ).then(([r]) => [r.length ? r : [null]]);
+    if (!bank || !bank.account_id) return res.json(empty);
+    const [outlets, accMap, ov] = await Promise.all([getOutlets(), loadAccountMap(), loadOutletOverrides()]);
+    const oname = new Map(outlets.map((o) => [Number(o.id), o.name]));
+    const needed = [];
+    for (const oid of outletIds) {
+      const posBank = ov.forOutlet(oid, accMap).BANK;
+      if (!posBank?.account_id || Number(posBank.account_id) === Number(bank.account_id)) continue; // bank sama: tidak perlu pindah
+      needed.push({
+        outlet_id: oid,
+        outlet_name: oname.get(oid) || `Outlet #${oid}`,
+        debit: { account_id: Number(bank.account_id), code: bank.code, name: bank.name },
+        credit: { account_id: Number(posBank.account_id), code: posBank.code, name: posBank.name },
+      });
+    }
+    const [accounts] = needed.length
+      ? await pool.query(`SELECT id, code, name FROM mst_coa WHERE type = 'ASET' AND is_header = 0 AND is_active = 1 AND code REGEXP '^1-1[123]' ORDER BY code`)
+      : [[]];
+    return res.json({ needed, accounts, bank_label: `${bank.bank_name} ${bank.account_no}`, bank_outlet: bank.outlet_id ? oname.get(Number(bank.outlet_id)) || null : null });
+  } catch (err) {
+    console.error("[getMoveSuggestion]", err);
+    return res.status(500).json({ message: "Gagal memuat usulan pindah bank", error: err.message });
+  }
+}
+
 // Hitung tampilan + jurnal tiap pencocokan
 async function buildResults(matches, { skipBankLock = false } = {}) {
   if (!matches.length) return [];
@@ -117,8 +163,16 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
   const oname = new Map(outlets.map((o) => [Number(o.id), o.name]));
   const cleanox = usesCleanoxPos();
   if (cleanox) oname.set(0, om.get(0)?.name || "Cleanox");
-  const [banks] = await pool.query(`SELECT b.id, b.bank_name, b.account_no, b.account_id, a.code, a.name FROM mst_bank_account b LEFT JOIN mst_coa a ON a.id = b.account_id`);
+  const [banks] = await pool.query(`SELECT b.id, b.bank_name, b.account_no, b.outlet_id, b.account_id, a.code, a.name FROM mst_bank_account b LEFT JOIN mst_coa a ON a.id = b.account_id`);
   const bankOf = new Map(banks.map((b) => [Number(b.id), b]));
+  // Akun pilihan Finance untuk jurnal pindah bank (disimpan di pencocokan saat dialog Cocokkan)
+  const moveIds = new Set();
+  matches.forEach((m) => parseMoves(m.move_bank_json).forEach((x) => { moveIds.add(x.debit_account_id); moveIds.add(x.credit_account_id); }));
+  const coaOf = new Map();
+  if (moveIds.size) {
+    const [cr] = await pool.query(`SELECT id, code, name FROM mst_coa WHERE id IN (?) AND is_active = 1`, [[...moveIds]]);
+    cr.forEach((x) => coaOf.set(Number(x.id), { account_id: Number(x.id), code: x.code, name: x.name }));
+  }
 
   // Hari (cabang|tanggal) yang jurnal penjualan POS-nya sudah ada, dan jurnal Setoran Kasir per hari
   const days = new Set();
@@ -307,6 +361,18 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
         add(role, 0, diff, alloc === "DEPOSIT" ? "Kelebihan disimpan sebagai deposit" : "Pelunasan kekurangan sebelumnya");
       }
       if (viaSource && Math.abs(diff) <= TOL) lines.length = 0; // nota transfer / jurnal tanpa selisih: tidak ada yang dipindahkan
+      // Pindah bank: nota transfer satu cabang yang uangnya masuk rekening cabang lain. Pendapatan tetap milik cabang nota;
+      // yang dipindah hanya posisi banknya (jurnal POS sudah mendebit bank cabang nota).
+      for (const mv of cleanox ? [] : parseMoves(m.move_bank_json)) {
+        const amt = toFixed2(internal.filter((i) => i.type === "POS_TRF" && Number(i.outlet_id) === mv.outlet_id).reduce((s, i) => s + i.amount, 0));
+        if (amt <= TOL) continue;
+        const dr = coaOf.get(mv.debit_account_id);
+        const cr = coaOf.get(mv.credit_account_id);
+        if (!dr || !cr) { blockers.push("Akun jurnal pindah bank tidak ditemukan atau sudah nonaktif."); break; }
+        const memo = `Pindah bank: nota ${oname.get(mv.outlet_id) || "cabang"} masuk ${bacc ? `${bacc.bank_name} ${bacc.account_no}` : "rekening lain"}`;
+        lines.push({ role: "PINDAH_BANK", account: dr, debit: amt, credit: 0, memo, outlet_id: Number(bacc?.outlet_id) || mv.outlet_id });
+        lines.push({ role: "PINDAH_BANK", account: cr, debit: 0, credit: amt, memo, outlet_id: mv.outlet_id });
+      }
     }
     if (!blockers.length && bankDate && !skipBankLock) {
       const lockMsg = await lockDateMessage(bankDate);

@@ -3,6 +3,7 @@ import { usesCleanoxPos, cleanoxInternal, cleanoxPaymentsOf, OUTLET_NAME as CLEA
 import { employeeNames } from "../pos/nota.controller.js";
 import { depositRemainingTotal } from "./reconDeposit.controller.js";
 import { onlineMethodSql, onlineMethodWhere, baseMethod } from "../../utils/payMethod.js";
+import { activeNota } from "../../utils/notaActive.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // REKONSILIASI TRANSAKSI — ruang kerja dua panel
@@ -29,7 +30,7 @@ const addDays = (d, n) => {
 const dayDiff = (a, b) => Math.round((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000);
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ""));
 const yymmdd = (d) => d.slice(2, 4) + d.slice(5, 7) + d.slice(8, 10);
-export const LOG_WHERE = `l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY) AND l.log_type IN ('DP','Lunas','Pelunasan') AND t.is_delete_requested = 0`;
+export const LOG_WHERE = `l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY) AND l.log_type IN ('DP','Lunas','Pelunasan') AND ${activeNota("t")}`;
 
 // Nota berlabel Cleanox / Karpet = ada item yang DICENTANG "Cleanox By Waschen" di POS (tr_transaction_detail.is_cleanox),
 // atau nama layanannya memuat "cleanox" / "karpet". Hanya penanda untuk Finance — jurnal pemisahannya dibuat manual.
@@ -671,10 +672,36 @@ export async function createMatch(req, res) {
       }
     }
 
+    // Pindah bank: nota transfer cabang A masuk rekening cabang B (tahap6 PART 3). Jurnal POS sudah mendebit bank cabang A,
+    // jadi Finance memilih akun debit/kredit untuk jurnal pindah bank; jurnalnya dibuat di Hasil Rekonsiliasi (Transfer to GL).
+    let moveJson = null;
+    const mvIn = Array.isArray(req.body?.move) ? req.body.move : [];
+    if (mvIn.length) {
+      if (direction !== "CR") return res.status(422).json({ message: "Pindah bank hanya untuk uang masuk." });
+      const trfOutlets = new Set(intItems.filter((i) => i.ref_type === "POS_TRF").map((i) => Number(i.outlet_id)));
+      const accIds = [...new Set(mvIn.flatMap((x) => [Number(x.debit_account_id), Number(x.credit_account_id)]))].filter(Boolean);
+      const [okAcc] = accIds.length ? await conn.query(`SELECT id FROM mst_coa WHERE id IN (?) AND type = 'ASET' AND is_header = 0 AND is_active = 1`, [accIds]) : [[]];
+      const okSet = new Set(okAcc.map((r) => Number(r.id)));
+      const seen = new Set();
+      const clean = [];
+      for (const x of mvIn) {
+        const oid = Number(x.outlet_id);
+        const d = Number(x.debit_account_id);
+        const c = Number(x.credit_account_id);
+        if (!trfOutlets.has(oid) || seen.has(oid)) return res.status(422).json({ message: "Pindah bank: cabang tidak sesuai dengan nota transfer yang dipilih." });
+        if (!okSet.has(d) || !okSet.has(c)) return res.status(422).json({ message: "Pindah bank: pilih akun kas/bank yang aktif untuk debit dan kredit." });
+        if (d === c) return res.status(422).json({ message: "Pindah bank: akun debit dan kredit tidak boleh sama." });
+        seen.add(oid);
+        clean.push({ outlet_id: oid, debit_account_id: d, credit_account_id: c });
+      }
+      if (clean.length) moveJson = JSON.stringify(clean);
+    }
+
     await conn.beginTransaction();
     const [mh] = await conn.query(`INSERT INTO tr_recon_match (bank_account_id, status, difference, created_by, alloc_type, alloc_party, alloc_ref_match_id) VALUES (?, ?, ?, ?, ?, ?, ?)`, [
       bankId, status, status === "DIFF" ? round2(totalI - totalB) : 0, uid, allocType, allocParty, allocRef,
     ]);
+    if (moveJson) await conn.query(`UPDATE tr_recon_match SET move_bank_json = ? WHERE id = ?`, [moveJson, mh.insertId]);
     if (explanation) await conn.query(`UPDATE tr_recon_match SET explanation = ?, explained_by = ?, explained_at = NOW() WHERE id = ?`, [explanation, uid, mh.insertId]);
     for (let i = 0; i < intItems.length; i++) {
       if (allocI[i] <= 0) continue;

@@ -12,7 +12,7 @@ import {
   slipMiddleware,
   uploadSlip,
 } from '../../controllers/rekon/rekon.controller.js';
-import { getResults, transferResults } from '../../controllers/rekon/reconResults.controller.js';
+import { getResults, transferResults, getMoveSuggestion } from '../../controllers/rekon/reconResults.controller.js';
 import {
   getBankRecon,
   autoMatch,
@@ -71,6 +71,7 @@ router.get('/rekon/bank', getBankRecon);
 router.get('/rekon/workspace', getWorkspace);
 router.get('/rekon/workspace/categories', getCategories);
 router.post('/rekon/workspace/match', createMatch);
+router.get('/rekon/workspace/move-suggestion', getMoveSuggestion);
 router.post('/rekon/workspace/unmatch', undoMatch);
 router.post('/rekon/workspace/explain', explainMatch);
 router.get('/rekon/workspace/match/:id', getMatch);
