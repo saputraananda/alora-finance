@@ -27,7 +27,7 @@ export default function Rekonsiliasi() {
   const [focusOutlet] = useState(params.get("outlet") ? Number(params.get("outlet")) : null);
 
   useEffect(() => {
-    document.title = "Rekonsiliasi Pendapatan | Alora Finance";
+    document.title = "Alora Finance | Rekonsiliasi Pendapatan";
   }, []);
 
   const [slot, setSlot] = useState(null);

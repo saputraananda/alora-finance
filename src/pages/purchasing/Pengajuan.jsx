@@ -13,7 +13,7 @@ export default function Pengajuan() {
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    document.title = "Pengajuan | Alora Finance";
+    document.title = "Alora Finance | Pengajuan";
     api("/finance-ho/purchasing/me").then(setMe).catch(() => setMe(null));
   }, []);
 

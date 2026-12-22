@@ -40,7 +40,7 @@ export default function Pembayaran() {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    document.title = "Pembayaran Vendor | Alora Finance";
+    document.title = "Alora Finance | Pembayaran Vendor";
     api("/finance-ho/purchasing/departments").then((r) => setDepartments(r.data)).catch(() => { });
     api("/finance-ho/purchasing/companies").then((r) => setCompanies(r.data)).catch(() => { });
   }, []);

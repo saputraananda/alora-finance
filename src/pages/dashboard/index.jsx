@@ -90,7 +90,7 @@ export default function DashboardFinance() {
   const [overId, setOverId] = useState(null);
 
   useEffect(() => {
-    document.title = "Dashboard | Alora Finance";
+    document.title = "Alora Finance | Dashboard";
     api("/finance-ho/dashboard/outlets").then((r) => setOutlets(r.data)).catch(() => { });
     api("/finance-ho/dashboard/layout")
       .then((r) => {

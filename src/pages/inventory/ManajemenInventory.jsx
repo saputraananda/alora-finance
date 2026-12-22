@@ -264,7 +264,7 @@ export default function ManajemenInventory() {
   const central = gudang === CENTRAL;
 
   useEffect(() => {
-    document.title = "Manajemen Inventory | Alora Finance";
+    document.title = "Alora Finance | Manajemen Inventory";
     api("/finance-ho/inventory/outlets").then((r) => {
       setOutlets(r.data || []);
       const want = params.get("outlet");

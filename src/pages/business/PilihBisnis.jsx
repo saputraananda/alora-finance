@@ -20,7 +20,7 @@ export default function PilihBisnis() {
   const navigate = useNavigate();
   const { logout } = useAuth();
 
-  useEffect(() => { document.title = "Pilih Bisnis | Alora Finance"; }, []);
+  useEffect(() => { document.title = "Alora Finance | Pilih Bisnis"; }, []);
 
   const pick = (o) => {
     setBusiness(o.id);

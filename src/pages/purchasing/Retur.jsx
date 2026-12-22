@@ -457,7 +457,7 @@ export default function Retur() {
   const [successRow, setSuccessRow] = useState(null);
   const [refundRow, setRefundRow] = useState(null);
 
-  useEffect(() => { document.title = "Retur Pembelian | Alora Finance"; }, []);
+  useEffect(() => { document.title = "Alora Finance | Retur Pembelian"; }, []);
   useEffect(() => { const t = setTimeout(() => setSearch(searchInput.trim()), 400); return () => clearTimeout(t); }, [searchInput]);
 
   const load = useCallback(async () => {

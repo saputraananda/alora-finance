@@ -202,7 +202,7 @@ export default function StoreRequest() {
   const [decide, setDecide] = useState(null);
 
   useEffect(() => {
-    document.title = "Store Request | Alora Finance";
+    document.title = "Alora Finance | Store Request";
     api("/finance-ho/inventory/outlets").then((r) => setOutlets(r.data || [])).catch(() => {});
   }, []);
   useEffect(() => {

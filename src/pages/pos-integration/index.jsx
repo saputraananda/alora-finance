@@ -165,7 +165,7 @@ function FrontOfficeCashier() {
   const [decision, setDecision] = useState(null); // { row, mode: "approve" | "reject" }
   const [deciding, setDeciding] = useState(false);
 
-  useEffect(() => { document.title = "Frontliner Kasir | Alora Finance"; }, []);
+  useEffect(() => { document.title = "Alora Finance | Frontliner Kasir"; }, []);
   useEffect(() => {
     const t = setTimeout(() => { setQ(search); setPage(1); }, 350);
     return () => clearTimeout(t);

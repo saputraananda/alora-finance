@@ -85,7 +85,7 @@ export default function PettyCash() {
   const seq = useRef(0);
 
   useEffect(() => {
-    document.title = "Kas Kecil | Alora Finance";
+    document.title = "Alora Finance | Kas Kecil";
   }, []);
 
   useEffect(() => {

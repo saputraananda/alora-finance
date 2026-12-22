@@ -26,7 +26,7 @@ export default function Kredit() {
   const [openId, setOpenId] = useState(null);
 
   useEffect(() => {
-    document.title = "Kredit & Cicilan | Alora Finance";
+    document.title = "Alora Finance | Kredit & Cicilan";
   }, []);
 
   const load = useCallback(async () => {

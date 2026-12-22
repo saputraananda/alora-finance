@@ -32,7 +32,7 @@ const TABS = [{ id: "non-member", label: "Non-Member" }, { id: "member", label: 
 export default function DepositMember() {
   const [tab, setTab] = useState("non-member");
   useEffect(() => {
-    document.title = "Riwayat Deposit | Alora Finance";
+    document.title = "Alora Finance | Riwayat Deposit";
   }, []);
   // Jenis deposit dipilih lewat dropdown, supaya tab menu Pelanggan (Daftar Customer | Riwayat Deposit) tetap tampil
   const subnav = (

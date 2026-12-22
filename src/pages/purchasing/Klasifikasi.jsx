@@ -16,7 +16,7 @@ export default function Klasifikasi({ embedded = false }) {
   const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
-    if (!embedded) document.title = "Klasifikasi | Alora Finance";
+    if (!embedded) document.title = "Alora Finance | Klasifikasi";
   }, [embedded]);
 
   const load = useCallback(async () => {

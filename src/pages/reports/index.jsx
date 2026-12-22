@@ -412,7 +412,7 @@ export default function LaporanKeuangan() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    document.title = "Laporan Keuangan | Alora Finance";
+    document.title = "Alora Finance | Laporan Keuangan";
     api("/finance-ho/journals/meta").then((r) => setOutlets(r.outlets || [])).catch(() => {});
   }, []);
 

@@ -278,7 +278,7 @@ export default function TransaksiCleanox() {
   const [error, setError] = useState("");
   const [open, setOpen] = useState(null);
 
-  useEffect(() => { document.title = "Transaksi Pendapatan | Alora Finance"; }, []);
+  useEffect(() => { document.title = "Alora Finance | Transaksi Pendapatan"; }, []);
   useEffect(() => {
     const t = setTimeout(() => { setQ(search); setPage(1); }, 350);
     return () => clearTimeout(t);

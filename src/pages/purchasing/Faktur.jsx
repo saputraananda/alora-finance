@@ -105,7 +105,7 @@ export default function Faktur() {
   const [suratId, setSuratId] = useState(null);
   const [notice, setNotice] = useState("");
 
-  useEffect(() => { document.title = "Faktur Pembelian | Alora Finance"; }, []);
+  useEffect(() => { document.title = "Alora Finance | Faktur Pembelian"; }, []);
   useEffect(() => { const t = setTimeout(() => setSearch(searchInput.trim()), 400); return () => clearTimeout(t); }, [searchInput]);
 
   const load = useCallback(async () => {

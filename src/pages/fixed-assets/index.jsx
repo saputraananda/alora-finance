@@ -356,7 +356,7 @@ export default function AsetTetap() {
   const [detailId, setDetailId] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
 
-  useEffect(() => { document.title = "Aset Tetap | Alora Finance"; }, []);
+  useEffect(() => { document.title = "Alora Finance | Aset Tetap"; }, []);
   useEffect(() => { try { localStorage.setItem("alfi_asset_view", view); } catch { /* abaikan */ } }, [view]);
   useEffect(() => {
     const t = setTimeout(() => { setQ(search); setPage(1); }, 350);

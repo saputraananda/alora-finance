@@ -97,7 +97,7 @@ export default function StockOpname() {
   const [logRow, setLogRow] = useState(null);
 
   useEffect(() => {
-    document.title = "Stock Opname | Alora Finance";
+    document.title = "Alora Finance | Stock Opname";
     api("/finance-ho/inventory/outlets").then((r) => { setOutlets(r.data || []); if (r.data?.[0]) setGudang(String(r.data[0].id)); }).catch(() => {});
   }, []);
   useEffect(() => { const t = setTimeout(() => setSearch(searchInput.trim()), 400); return () => clearTimeout(t); }, [searchInput]);

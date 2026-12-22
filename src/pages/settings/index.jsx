@@ -89,7 +89,7 @@ export default function Pengaturan() {
   const [slot, setSlot] = useState(null);
 
   useEffect(() => {
-    document.title = "Pengaturan | Alora Finance";
+    document.title = "Alora Finance | Pengaturan";
   }, []);
   useEffect(() => {
     setMsg(null);

@@ -745,7 +745,7 @@ export default function Workspace() {
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 z-10 bg-slate-50"><tr><th className="w-8 px-3 py-2.5" /><th className={thCls}>Tanggal</th><th className={thCls}>Referensi / Keterangan</th><th className={thCls}>Metode</th><th className={cn(thCls, "text-right")}>Debit</th><th className={cn(thCls, "text-right")}>Kredit</th><th className={thCls}>Status</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
-                {loading && !data ? <Skeleton cols={7} /> : L.length === 0 ? (
+                {loading ? <Skeleton cols={7} /> : L.length === 0 ? (
                   <tr><td colSpan={7} className="px-4 py-14 text-center text-xs text-slate-400">{noBanks ? "Belum ada data." : "Tidak ada transaksi pada filter ini."}</td></tr>
                 ) : L.slice(0, limitL).map((x) => {
                   const k = keyOf(x);
@@ -807,7 +807,7 @@ export default function Workspace() {
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 z-10 bg-slate-50"><tr><th className="w-8 px-3 py-2.5" /><th className={thCls}>Tanggal</th><th className={thCls}>Keterangan</th><th className={cn(thCls, "text-right")}>Debit</th><th className={cn(thCls, "text-right")}>Kredit</th><th className={cn(thCls, "text-right")}>Saldo</th><th className={thCls}>Metode Pembayaran</th><th className={thCls}>Status</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
-                {loading && !data ? <Skeleton cols={8} /> : R.length === 0 ? (
+                {loading ? <Skeleton cols={8} /> : R.length === 0 ? (
                   <tr><td colSpan={8} className="px-4 py-14 text-center">
                     <p className="text-xs text-slate-400">{bankRows.length === 0 && !s?.bank_unmatched && statusF !== "all" ? "Belum ada mutasi bank yang perlu dicocokkan." : "Tidak ada mutasi pada filter ini."}</p>
                     <button type="button" onClick={() => importInput.current?.click()} className="mt-3 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700">⬆ Import rekening koran</button>

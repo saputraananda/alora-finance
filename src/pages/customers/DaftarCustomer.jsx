@@ -31,7 +31,7 @@ export default function DaftarCustomer() {
   const [error, setError] = useState("");
   const [custId, setCustId] = useState(null);
 
-  useEffect(() => { document.title = "Daftar Customer | Alora Finance"; }, []);
+  useEffect(() => { document.title = "Alora Finance | Daftar Customer"; }, []);
   useEffect(() => {
     const t = setTimeout(() => { setQ(search); setPage(1); }, 350);
     return () => clearTimeout(t);

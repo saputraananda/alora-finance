@@ -248,7 +248,7 @@ export default function AntarPerusahaan() {
   const [error, setError] = useState("");
   const [journalId, setJournalId] = useState(null);
 
-  useEffect(() => { document.title = "Antar Perusahaan | Alora Finance"; }, []);
+  useEffect(() => { document.title = "Alora Finance | Antar Perusahaan"; }, []);
 
   const load = useCallback(async () => {
     setLoading(true);

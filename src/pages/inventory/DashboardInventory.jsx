@@ -164,7 +164,7 @@ export default function DashboardInventory() {
   const [detail, setDetail] = useState(null);
   const [exporting, setExporting] = useState(false);
 
-  useEffect(() => { document.title = "Dashboard Inventory | Alora Finance"; }, []);
+  useEffect(() => { document.title = "Alora Finance | Dashboard Inventory"; }, []);
   useEffect(() => {
     const t = setTimeout(() => setSearch(searchInput.trim()), 400);
     return () => clearTimeout(t);

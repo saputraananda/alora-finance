@@ -95,7 +95,7 @@ export default function Home({ embedded = false }) {
   });
 
   useEffect(() => {
-    document.title = 'Menu | Alora Finance';
+    document.title = 'Alora Finance | Menu';
     const t = setInterval(() => setSloganIndex((i) => (i + 1) % SLOGANS.length), 4500);
     return () => clearInterval(t);
   }, []);
