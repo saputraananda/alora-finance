@@ -20,7 +20,7 @@ export const STATUSES = [
   ["selesai_belum", "Selesai, belum diambil / diantar"],
   ["selesai_sudah", "Selesai, sudah diambil / diantar"],
 ];
-export const PAYSTATUS = [["Lunas", "Lunas"], ["DP", "DP (sebagian dibayar)"], ["Outstanding", "Belum bayar (Outstanding)"]];
+export const PAYSTATUS = [["Lunas", "Lunas"], ["DP", "DP (sebagian dibayar)"], ["Outstanding", "Belum bayar (Outstanding)"], ["SisaDP", "Sisa DP (sisa tagihan nota DP)"]];
 export const METHODS = [["TUNAI", "Tunai"], ["TRANSFER", "Transfer bank"], ["EDC_BCA", "EDC BCA"], ["EDC_BSI", "EDC BSI"], ["EDC_BRI", "EDC BRI"], ["QRIS_BCA", "QRIS Statis BCA"], ["QRIS_BSI", "QRIS Statis BSI"], ["DEPOSIT", "Potong saldo member"]];
 export const CATEGORIES = ["Kiloan", "Satuan", "Campuran"];
 

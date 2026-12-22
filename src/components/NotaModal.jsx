@@ -118,6 +118,7 @@ export default function NotaModal({ transactionId, orderNo, onClose }) {
           ) : (
             <div className="space-y-4">
               {n.is_void && <p className="flex items-center gap-1.5 rounded-xl bg-rose-50 p-3 font-bold text-rose-700"><HiOutlineExclamationTriangle className="h-4 w-4" /> Nota ini diajukan hapus (void) di POS.</p>}
+              {n.refund_nota && <p className="flex items-center gap-1.5 rounded-xl bg-amber-50 p-3 font-bold text-amber-700"><HiOutlineExclamationTriangle className="h-4 w-4" /> Refund Nota: nota ini diajukan hapus di POS dengan pengajuan refund, jadi di alfi tetap dihitung aktif. Pengembalian dananya dicatat lewat jurnal refund.</p>}
 
               <div className="grid grid-cols-1 gap-3 lg:grid-cols-12">
                 <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-3 lg:col-span-8">

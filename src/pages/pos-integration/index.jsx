@@ -149,6 +149,7 @@ export default function PosIntegration() {
 function FrontOfficeCashier() {
   const [view, setView] = useState("transaksi");
   const [filter, setFilter] = useState(defaultFilter);
+  const sisaDp = filter.paystatus.includes("SisaDP"); // kolom Sisa DP = sisa tagihan nota DP
   const [filterOpen, setFilterOpen] = useState(false);
   const [meta, setMeta] = useState(null);
   const [search, setSearch] = useState("");
@@ -307,10 +308,10 @@ function FrontOfficeCashier() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-100 bg-slate-50">
-                <tr><th className={th}>Tanggal</th><th className={th}>No. nota</th><th className={th}>Customer</th><th className={th}>Cabang</th><th className={th}>Pembuat nota</th><th className={cn(th, "text-center")}>Pengerjaan</th><th className={cn(th, "text-right")}>Tagihan</th><th className={cn(th, "text-center")}>Status bayar</th><th className={th}>Metode</th></tr>
+                <tr><th className={th}>Tanggal</th><th className={th}>No. nota</th><th className={th}>Customer</th><th className={th}>Cabang</th><th className={th}>Pembuat nota</th><th className={cn(th, "text-center")}>Pengerjaan</th><th className={cn(th, "text-right")}>Tagihan</th>{sisaDp && <th className={cn(th, "text-right")}>Sisa DP</th>}<th className={cn(th, "text-center")}>Status bayar</th><th className={th}>Metode</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {!data || data.rows.length === 0 ? <Empty cols={9} loading={loading} text="Tidak ada transaksi pada filter ini." /> : data.rows.map((r) => (
+                {!data || data.rows.length === 0 ? <Empty cols={sisaDp ? 10 : 9} loading={loading} text="Tidak ada transaksi pada filter ini." /> : data.rows.map((r) => (
                   <tr key={r.id} onClick={() => setNota(r.id)} className="cursor-pointer hover:bg-brand-50/40">
                     <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-slate-500">{dt(r.order_date)}</td>
                     <td className="px-3 py-2.5 font-mono font-bold text-brand-700">{r.order_no}</td>
@@ -319,7 +320,8 @@ function FrontOfficeCashier() {
                     <td className="px-3 py-2.5 text-slate-600">{r.cashier || "-"}</td>
                     <td className="px-3 py-2.5 text-center"><span className={cn("rounded-full border px-2.5 py-0.5 text-[10px] font-bold", workTone(r.work_status))}>{Math.round(r.work_status)}%</span></td>
                     <td className="px-3 py-2.5 text-right font-bold tabular-nums text-slate-800">{rp(r.grand_total)}</td>
-                    <td className="px-3 py-2.5 text-center"><span className={cn("rounded-full border px-2.5 py-0.5 text-[10px] font-bold", PAY_TONE[r.payment_status] || "bg-slate-100 text-slate-600 border-slate-200")}>{r.payment_status}</span></td>
+                    {sisaDp && <td className="px-3 py-2.5 text-right font-bold tabular-nums text-sky-700">{r.payment_status === "DP" ? rp(Math.max(0, r.grand_total - r.paid_amount)) : "-"}{r.payment_status === "DP" && <p className="text-[10px] font-normal text-slate-400">DP {rp(r.paid_amount)}</p>}</td>}
+                    <td className="px-3 py-2.5 text-center"><span className={cn("rounded-full border px-2.5 py-0.5 text-[10px] font-bold", PAY_TONE[r.payment_status] || "bg-slate-100 text-slate-600 border-slate-200")}>{r.payment_status}</span>{r.refund_nota && <span className="mt-1 block text-[10px] font-bold text-amber-600">Refund Nota</span>}</td>
                     <td className="max-w-[180px] truncate px-3 py-2.5 text-slate-500" title={r.methods || ""}>{r.methods || "-"}</td>
                   </tr>
                 ))}

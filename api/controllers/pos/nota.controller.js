@@ -98,6 +98,12 @@ export async function getNota(req, res) {
     const outlets = await getOutlets();
     const names = await employeeNames([t.cashier_employee_id, t.settled_by_employee_id, ...pays.map((p) => p.cashier_employee_id)]);
 
+    // Refund Nota: diajukan hapus tapi punya pengajuan refund yang tidak ditolak → tetap aktif di alfi
+    const [[rfa]] = Number(t.is_delete_requested) === 1
+      ? await myWaschenPool.query("SELECT COUNT(*) AS n FROM tr_transaction_refund WHERE transaction_id = ? AND status <> 'Rejected'", [t.id])
+      : [[{ n: 0 }]];
+    const refundNota = Number(rfa.n) > 0;
+
     const proofs = [];
     if (t.payment_proof_url) proofs.push({ label: `Pembayaran ${t.payment_method || ""}`.trim(), path: t.payment_proof_url, url: assetUrl(t.payment_proof_url) });
     pays.forEach((p) => {
@@ -138,7 +144,8 @@ export async function getNota(req, res) {
         payment_method: t.payment_method,
         work_status: t.work_status,
         special_notes: t.special_notes,
-        is_void: Number(t.is_delete_requested) === 1,
+        is_void: Number(t.is_delete_requested) === 1 && !refundNota,
+        refund_nota: refundNota,
       },
       items: items.map((i) => ({
         ...i,

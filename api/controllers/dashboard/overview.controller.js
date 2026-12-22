@@ -5,6 +5,7 @@ import { computeAging } from "../../utils/aging.js";
 import { parseUnit } from "../../utils/unit.js";
 import { loadStartDates, beforeStart } from "../../utils/outletStart.js";
 import { onlineBaseSql } from "../../utils/payMethod.js";
+import { activeNota } from "../../utils/notaActive.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // DASHBOARD — REKONSILIASI, PERLU TINDAKAN, AGING, REKON & KAS
@@ -101,7 +102,7 @@ export async function getDashboardOverview(req, res) {
       myWaschenPool.query(
         `SELECT t.outlet_id, DATE_FORMAT(t.order_date,'%Y-%m-%d') AS d, COUNT(*) AS n
          FROM tr_transaction t
-         WHERE t.order_date >= ? AND t.order_date < DATE_ADD(?, INTERVAL 1 DAY) AND t.is_delete_requested = 0${oc}
+         WHERE t.order_date >= ? AND t.order_date < DATE_ADD(?, INTERVAL 1 DAY) AND ${activeNota("t")}${oc}
          GROUP BY t.outlet_id, d`,
         [winStart, winEnd, ...oparam]
       ),
@@ -112,7 +113,7 @@ export async function getDashboardOverview(req, res) {
                 SUM(CASE WHEN l.payment_method LIKE 'EDC%' THEN l.amount ELSE 0 END) AS edc
          FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
          WHERE l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY)
-           AND l.log_type IN ('DP','Lunas','Pelunasan') AND t.is_delete_requested = 0${oc}
+           AND l.log_type IN ('DP','Lunas','Pelunasan') AND ${activeNota("t")}${oc}
          GROUP BY t.outlet_id, d`,
         [winStart, winEnd, ...oparam]
       ),
@@ -184,7 +185,7 @@ export async function getDashboardOverview(req, res) {
     const [[vol]] = await myWaschenPool.query(
       `SELECT COALESCE(SUM(t.total_weight_kg), 0) AS kg, COALESCE(SUM(t.total_pcs), 0) AS pcs, COUNT(*) AS notes
        FROM tr_transaction t
-       WHERE t.order_date >= ? AND t.order_date < DATE_ADD(?, INTERVAL 1 DAY) AND t.is_delete_requested = 0${oc}`,
+       WHERE t.order_date >= ? AND t.order_date < DATE_ADD(?, INTERVAL 1 DAY) AND ${activeNota("t")}${oc}`,
       [start, end < today ? end : today, ...oparam]
     );
     const elapsedDays = Math.max(1, dayDiff(end < today ? end : today, start) + 1);

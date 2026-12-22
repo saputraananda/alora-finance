@@ -10,6 +10,7 @@ import { loadStartDates, beforeStart, startMessage } from "../../utils/outletSta
 import { lockDateMessage } from "../../utils/dayLock.js";
 import { ACTIVE_MATCH } from "./reconWorkspace.controller.js";
 import { onlineBaseSql } from "../../utils/payMethod.js";
+import { activeNota } from "../../utils/notaActive.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // REKONSILIASI HARIAN — per cabang, per hari, per metode bayar
@@ -522,7 +523,7 @@ export async function getDeposits(req, res) {
        FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
        WHERE l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY)
          AND l.log_type IN ('DP','Lunas','Pelunasan') AND l.payment_method LIKE 'Tunai%'
-         AND t.is_delete_requested = 0${cond}
+         AND ${activeNota("t")}${cond}
        GROUP BY t.outlet_id, d`,
       params
     );

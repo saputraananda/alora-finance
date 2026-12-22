@@ -4,6 +4,7 @@ import { lockedOutlets, dayLockMessage, lockDateMessage } from "../../utils/dayL
 import { loadOutletOverrides } from "../../utils/accountResolver.js";
 import crypto from "crypto";
 import { loadStartDates, beforeStart, startMessage } from "../../utils/outletStart.js";
+import { activeNota, voidNota } from "../../utils/notaActive.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // INTEGRASI POS (my-waschen → Jurnal alfi)
@@ -76,7 +77,7 @@ export async function computeDay(date) {
             COALESCE(SUM(total_weight_kg), 0) AS kg
      FROM tr_transaction
      WHERE order_date >= ? AND order_date < DATE_ADD(?, INTERVAL 1 DAY)
-       AND is_delete_requested = 0
+       AND ${activeNota("")}
      GROUP BY outlet_id`,
     [date, date]
   );
@@ -88,7 +89,7 @@ export async function computeDay(date) {
      JOIN tr_transaction t ON t.id = d.transaction_id
      LEFT JOIN mst_service sv ON sv.id = d.service_id
      LEFT JOIN mst_service_category sc ON sc.id = sv.category_id
-     WHERE t.order_date >= ? AND t.order_date < DATE_ADD(?, INTERVAL 1 DAY) AND t.is_delete_requested = 0
+     WHERE t.order_date >= ? AND t.order_date < DATE_ADD(?, INTERVAL 1 DAY) AND ${activeNota("t")}
      GROUP BY t.outlet_id, sv.category_id, sc.name`,
     [date, date]
   );
@@ -116,7 +117,7 @@ export async function computeDay(date) {
      JOIN tr_transaction t ON t.id = l.transaction_id
      WHERE l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY)
        AND l.log_type IN ('DP', 'Lunas', 'Pelunasan')
-       AND t.is_delete_requested = 0
+       AND ${activeNota("t")}
      GROUP BY t.outlet_id, l.payment_method`,
     [date, date]
   );
@@ -125,7 +126,7 @@ export async function computeDay(date) {
   const [dupRows] = await myWaschenPool.query(
     `SELECT outlet_id, order_no, COUNT(*) AS n
      FROM tr_transaction
-     WHERE order_date >= ? AND order_date < DATE_ADD(?, INTERVAL 1 DAY) AND is_delete_requested = 0
+     WHERE order_date >= ? AND order_date < DATE_ADD(?, INTERVAL 1 DAY) AND ${activeNota("")}
      GROUP BY outlet_id, order_no HAVING COUNT(*) > 1`,
     [date, date]
   );
@@ -133,7 +134,7 @@ export async function computeDay(date) {
     `SELECT t.outlet_id, t.order_no, l.amount
      FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
      WHERE l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY)
-       AND l.log_type IN ('DP', 'Lunas', 'Pelunasan') AND t.is_delete_requested = 0
+       AND l.log_type IN ('DP', 'Lunas', 'Pelunasan') AND ${activeNota("t")}
        AND (l.payment_method IS NULL OR TRIM(l.payment_method) = '')
      LIMIT 100`,
     [date, date]
@@ -559,7 +560,7 @@ export async function getRefreshList(req, res) {
     if (!batches.length) return res.json({ rows: [] });
     const [sales] = await myWaschenPool.query(
       `SELECT outlet_id, DATE_FORMAT(order_date, '%Y-%m-%d') AS d, SUM(grand_total) AS amount
-       FROM tr_transaction WHERE order_date >= ? AND order_date < DATE_ADD(?, INTERVAL 1 DAY) AND is_delete_requested = 0
+       FROM tr_transaction WHERE order_date >= ? AND order_date < DATE_ADD(?, INTERVAL 1 DAY) AND ${activeNota("")}
        GROUP BY outlet_id, d`,
       [from, to]
     );
@@ -567,7 +568,7 @@ export async function getRefreshList(req, res) {
       `SELECT t.outlet_id, DATE_FORMAT(l.created_at, '%Y-%m-%d') AS d, l.payment_method, SUM(l.amount) AS amount
        FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
        WHERE l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY)
-         AND l.log_type IN ('DP', 'Lunas', 'Pelunasan') AND t.is_delete_requested = 0
+         AND l.log_type IN ('DP', 'Lunas', 'Pelunasan') AND ${activeNota("t")}
        GROUP BY t.outlet_id, d, l.payment_method`,
       [from, to]
     );
@@ -603,7 +604,7 @@ async function deletedNotes(date, outletId, journalId) {
   const journalAt = je?.created_at ? new Date(je.created_at) : null;
   const [rows] = await myWaschenPool.query(
     `SELECT order_no, grand_total, delete_reason, delete_approval_status, delete_requested_at
-     FROM tr_transaction WHERE outlet_id = ? AND order_date >= ? AND order_date < DATE_ADD(?, INTERVAL 1 DAY) AND is_delete_requested = 1
+     FROM tr_transaction WHERE outlet_id = ? AND order_date >= ? AND order_date < DATE_ADD(?, INTERVAL 1 DAY) AND ${voidNota("")}
      ORDER BY delete_requested_at, id`,
     [outletId, date, date]
   );
@@ -757,7 +758,7 @@ export async function getPosDetail(req, res) {
               (SELECT GROUP_CONCAT(DISTINCT d.service_name ORDER BY d.id SEPARATOR ', ')
                  FROM tr_transaction_detail d WHERE d.transaction_id = t.id) AS layanan
        FROM tr_transaction t LEFT JOIN mst_customer c ON c.id = t.customer_id
-       WHERE t.outlet_id = ? AND t.order_date >= ? AND t.order_date < DATE_ADD(?, INTERVAL 1 DAY) AND t.is_delete_requested = 0
+       WHERE t.outlet_id = ? AND t.order_date >= ? AND t.order_date < DATE_ADD(?, INTERVAL 1 DAY) AND ${activeNota("t")}
        ORDER BY t.order_date, t.id LIMIT 2000`,
       [oid, date, date]
     );
@@ -765,7 +766,7 @@ export async function getPosDetail(req, res) {
       `SELECT DATE_FORMAT(l.created_at, '%H:%i') AS jam, t.order_no, l.log_type, l.payment_method, l.amount
        FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
        WHERE t.outlet_id = ? AND l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY)
-         AND l.log_type IN ('DP', 'Lunas', 'Pelunasan') AND t.is_delete_requested = 0
+         AND l.log_type IN ('DP', 'Lunas', 'Pelunasan') AND ${activeNota("t")}
        ORDER BY l.created_at, l.id LIMIT 2000`,
       [oid, date, date]
     );
@@ -779,7 +780,7 @@ export async function getPosDetail(req, res) {
     const [voids] = await myWaschenPool.query(
       `SELECT t.order_no, DATE_FORMAT(t.order_date, '%H:%i') AS jam, t.grand_total, t.delete_reason, t.delete_approval_status
        FROM tr_transaction t
-       WHERE t.outlet_id = ? AND t.order_date >= ? AND t.order_date < DATE_ADD(?, INTERVAL 1 DAY) AND t.is_delete_requested = 1
+       WHERE t.outlet_id = ? AND t.order_date >= ? AND t.order_date < DATE_ADD(?, INTERVAL 1 DAY) AND ${voidNota("t")}
        ORDER BY t.order_date LIMIT 500`,
       [oid, date, date]
     );

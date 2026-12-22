@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import { pool, myWaschenPool } from "../../db/pool.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { employeeNames, assetUrl } from "./nota.controller.js";
+import { activeNota, refundNotaCol } from "../../utils/notaActive.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // Frontliner Kasir — riwayat transaksi POS untuk tim Finance (BACA SAJA).
@@ -36,7 +37,7 @@ const STATUS_SQL = {
 
 function buildWhere(q, { voids = false } = {}) {
   // Void: pengajuan aktif/disetujui + yang ditolak (ditolak → is_delete_requested kembali 0, status 2)
-  const where = [voids ? "(t.is_delete_requested = 1 OR t.delete_approval_status = 2)" : "t.is_delete_requested = 0"];
+  const where = [voids ? "(t.is_delete_requested = 1 OR t.delete_approval_status = 2)" : activeNota("t")]; // Refund Nota tetap aktif
   const p = [];
   const col = q.basis === "paid" ? "t.paid_at" : "t.order_date";
   if (isDate(q.from)) { where.push(`${col} >= ?`); p.push(q.from); }
@@ -53,7 +54,8 @@ function buildWhere(q, { voids = false } = {}) {
   const st = list(q.status).map((s) => STATUS_SQL[s]).filter(Boolean);
   if (st.length) where.push(`(${st.join(" OR ")})`);
   // Status bayar nota saat ini (Outstanding = belum dibayar sama sekali)
-  const ps = list(q.paystatus).filter((x) => ["Lunas", "DP", "Outstanding"].includes(x));
+  // "SisaDP" = nota DP yang masih punya sisa tagihan (sama dengan DP; bedanya tampilan menonjolkan nominal sisanya)
+  const ps = [...new Set(list(q.paystatus).map((x) => (x === "SisaDP" ? "DP" : x)).filter((x) => ["Lunas", "DP", "Outstanding"].includes(x)))];
   if (ps.length) { where.push("t.payment_status IN (?)"); p.push(ps); }
   const pay = list(q.pay).filter((x) => ["Lunas", "DP", "Pelunasan"].includes(x));
   if (pay.length) { where.push("EXISTS (SELECT 1 FROM tr_payment_log l WHERE l.transaction_id = t.id AND l.log_type IN (?))"); p.push(pay); }
@@ -117,7 +119,7 @@ export async function getTransactions(req, res) {
     const [rows] = await myWaschenPool.query(
       `SELECT t.id, t.order_no, t.order_date, t.outlet_id, t.cashier_employee_id, t.order_category, t.work_status, t.picked_up_at,
               t.grand_total, t.paid_amount, t.payment_status, t.payment_method, DATEDIFF(?, DATE(t.order_date)) AS age,
-              c.name AS customer_name, c.phone AS customer_phone,
+              c.name AS customer_name, c.phone AS customer_phone, ${refundNotaCol("t")},
               (SELECT GROUP_CONCAT(DISTINCT l.payment_method SEPARATOR ', ') FROM tr_payment_log l WHERE l.transaction_id = t.id AND l.log_type IN ('DP','Lunas','Pelunasan')) AS methods
        ${FROM} WHERE ${w.sql} ORDER BY ${ORDER[req.query.sort] || ORDER.terbaru} LIMIT ? OFFSET ?`,
       [wibToday(), ...w.params, limit, (page - 1) * limit]
@@ -142,6 +144,7 @@ export async function getTransactions(req, res) {
         payment_status: r.payment_status,
         age: Math.max(0, Number(r.age) || 0),
         methods: r.methods || r.payment_method || null,
+        refund_nota: Number(r.refund_nota) === 1,
       })),
       summary: { count: Number(sum.n), total: toFixed2(sum.total), paid: toFixed2(sum.paid) },
       pagination: { page, limit, total: Number(sum.n), totalPages: Math.max(1, Math.ceil(Number(sum.n) / limit)) },

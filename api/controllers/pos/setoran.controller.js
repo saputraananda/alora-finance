@@ -10,6 +10,7 @@ import multer from "multer";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { activeNota } from "../../utils/notaActive.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // JURNAL SETORAN KASIR
@@ -53,7 +54,7 @@ async function cashReceived(shift) {
   const [r] = await myWaschenPool.query(
     `SELECT COALESCE(SUM(l.amount), 0) AS amt
      FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
-     WHERE t.outlet_id = ? AND t.is_delete_requested = 0 AND l.payment_method LIKE 'Tunai%'
+     WHERE t.outlet_id = ? AND ${activeNota("t")} AND l.payment_method LIKE 'Tunai%'
        AND l.log_type IN ('DP', 'Lunas', 'Pelunasan')
        AND l.created_at >= DATE(?) AND l.created_at <= ?`,
     [shift.outlet_id, shift.closed_at, shift.closed_at]
@@ -185,7 +186,7 @@ export async function getSetoran(req, res) {
       const [pay] = await myWaschenPool.query(
         `SELECT t.outlet_id, DATE_FORMAT(l.created_at, '%Y-%m-%d %H:%i:%s') AS at, l.amount
          FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
-         WHERE l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY) AND t.is_delete_requested = 0
+         WHERE l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY) AND ${activeNota("t")}
            AND l.payment_method LIKE 'Tunai%' AND l.log_type IN ('DP', 'Lunas', 'Pelunasan')`,
         [from, to]
       );

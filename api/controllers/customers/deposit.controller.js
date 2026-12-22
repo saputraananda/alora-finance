@@ -2,6 +2,7 @@ import { pool, myWaschenPool, getOutlets } from "../../db/pool.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { cutoffRange, currentCutoffMonth } from "../dashboard/dashboard.controller.js";
 import { depositJournalMap, isJournalableDeposit, postDepositJournal, suggestDepositJournal } from "../../utils/depositJournal.js";
+import { activeNota } from "../../utils/notaActive.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // CUSTOMER > RIWAYAT DEPOSIT — dua tab, dibedakan oleh "dompet" tr_customer_deposit.wallet:
@@ -84,7 +85,7 @@ export async function getDepositOverview(req, res) {
     const [used] = await myWaschenPool.query(
       `SELECT t.customer_id, SUM(l.amount) AS amt
        FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
-       WHERE l.payment_method LIKE 'Potong Saldo%' AND l.payment_method NOT REGEXP ? AND t.is_delete_requested = 0
+       WHERE l.payment_method LIKE 'Potong Saldo%' AND l.payment_method NOT REGEXP ? AND ${activeNota("t")}
          AND l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY)
        GROUP BY t.customer_id`,
       [NON_MEMBER_METHOD, start, end]
@@ -269,7 +270,7 @@ export async function getMemberMutations(req, res) {
         `SELECT l.id, DATE_FORMAT(l.created_at, '%Y-%m-%d %H:%i') AS at, t.outlet_id, l.amount, l.payment_method, l.payment_proof_url,
                 t.id AS transaction_id, t.order_no
          FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
-         WHERE t.customer_id = ? AND l.payment_method LIKE 'Potong Saldo%' AND l.payment_method NOT REGEXP ? AND t.is_delete_requested = 0
+         WHERE t.customer_id = ? AND l.payment_method LIKE 'Potong Saldo%' AND l.payment_method NOT REGEXP ? AND ${activeNota("t")}
          ORDER BY l.created_at DESC LIMIT 200`,
         [id, NON_MEMBER_METHOD]
       );

@@ -1,4 +1,5 @@
 import { myWaschenPool } from "../db/pool.js";
+import { activeNota } from "./notaActive.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // UNIT USAHA (Waschen / Cleanox) untuk filter dashboard
@@ -36,7 +37,7 @@ export async function unitShare(unit, from, to, outletId = null) {
   const [[r]] = await myWaschenPool.query(
     `SELECT COALESCE(SUM(d.subtotal), 0) AS total, COALESCE(SUM(CASE WHEN ${IS_CLEANOX} THEN d.subtotal ELSE 0 END), 0) AS clx
      FROM tr_transaction_detail d JOIN tr_transaction t ON t.id = d.transaction_id
-     WHERE t.order_date >= ? AND t.order_date < DATE_ADD(?, INTERVAL 1 DAY) AND t.is_delete_requested = 0
+     WHERE t.order_date >= ? AND t.order_date < DATE_ADD(?, INTERVAL 1 DAY) AND ${activeNota("t")}
        ${outletId ? "AND t.outlet_id = ?" : ""}`,
     outletId ? [from, to, outletId] : [from, to]
   );

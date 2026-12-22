@@ -1,5 +1,6 @@
 import { pool, myWaschenPool } from "../../db/pool.js";
 import { ACTIVE_MATCH, LOG_WHERE, outletMap } from "./reconWorkspace.controller.js";
+import { activeNota } from "../../utils/notaActive.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // PENCOCOKAN DEPOSIT (Rekonsiliasi transaksi, mode Deposit)
@@ -92,7 +93,7 @@ async function posCandidates({ from, to, outletId = null, q = "", logIds = null,
       [dRows] = await myWaschenPool.query(
         `SELECT l.id, l.amount, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d, t.id AS tid, t.order_no, t.outlet_id, c.name AS customer
          FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id
-         WHERE l.id IN (?) AND l.log_type IN ('DP','Lunas','Pelunasan') AND t.is_delete_requested = 0 AND l.payment_method LIKE 'Potong Saldo%'`,
+         WHERE l.id IN (?) AND l.log_type IN ('DP','Lunas','Pelunasan') AND ${activeNota("t")} AND l.payment_method LIKE 'Potong Saldo%'`,
         [logIds]
       );
     }
@@ -114,7 +115,7 @@ async function posCandidates({ from, to, outletId = null, q = "", logIds = null,
     `SELECT t.id, t.order_no, t.outlet_id, DATE_FORMAT(t.order_date,'%Y-%m-%d') AS d, MAX(t.grand_total) AS grand_total, MAX(c.name) AS customer,
             COALESCE(SUM(CASE WHEN l.log_type IN ('DP','Lunas','Pelunasan') THEN l.amount END), 0) AS paid
      FROM tr_transaction t LEFT JOIN mst_customer c ON c.id = t.customer_id LEFT JOIN tr_payment_log l ON l.transaction_id = t.id
-     WHERE t.is_delete_requested = 0 AND ${where} ${group}`;
+     WHERE ${activeNota("t")} AND ${where} ${group}`;
   let nRows = [];
   if (notaIds) {
     if (notaIds.length) [nRows] = await myWaschenPool.query(notaSql("t.id IN (?)", "GROUP BY t.id"), [notaIds]);

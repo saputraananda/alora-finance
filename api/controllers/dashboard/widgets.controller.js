@@ -5,6 +5,7 @@ import { resolveRange } from "./dashboard.controller.js";
 import { COND_ANTREAN, COND_BAYAR, COND_KREDIT, AMOUNT_SQL, PAID_SQL, FROM_SQL } from "../purchasing/pengajuan.controller.js";
 import { computeDay, loadBatches, statusOf } from "../pos/pos.controller.js";
 import { IS_CLEANOX, UNIT_SHARE_JOIN, parseUnit, unitShareExpr } from "../../utils/unit.js";
+import { activeNota } from "../../utils/notaActive.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // DASHBOARD — DATA WIDGET (satu endpoint per sumber data)
@@ -45,7 +46,7 @@ export async function getPosSync(req, res) {
     const [clxRows] = await myWaschenPool.query(
       `SELECT t.outlet_id, COALESCE(SUM(d.subtotal), 0) AS amount
        FROM tr_transaction_detail d JOIN tr_transaction t ON t.id = d.transaction_id
-       WHERE t.order_date >= ? AND t.order_date < DATE_ADD(?, INTERVAL 1 DAY) AND t.is_delete_requested = 0 AND ${IS_CLEANOX}
+       WHERE t.order_date >= ? AND t.order_date < DATE_ADD(?, INTERVAL 1 DAY) AND ${activeNota("t")} AND ${IS_CLEANOX}
        GROUP BY t.outlet_id`,
       [date, date]
     );
@@ -114,7 +115,7 @@ export async function getSales(req, res) {
               COALESCE(SUM(CASE WHEN ${IS_CLEANOX} THEN d.subtotal ELSE 0 END), 0) AS cleanox
        FROM tr_transaction_detail d
        JOIN tr_transaction t ON t.id = d.transaction_id
-       WHERE t.order_date >= ? AND t.order_date < DATE_ADD(?, INTERVAL 1 DAY) AND t.is_delete_requested = 0
+       WHERE t.order_date >= ? AND t.order_date < DATE_ADD(?, INTERVAL 1 DAY) AND ${activeNota("t")}
          ${outletId ? "AND t.outlet_id = ?" : ""}
        GROUP BY d`,
       outletId ? [from, to, outletId] : [from, to]
@@ -247,7 +248,7 @@ export async function getPaymentMethods(req, res) {
        JOIN tr_transaction t ON t.id = l.transaction_id
        ${unit === "all" ? "" : UNIT_SHARE_JOIN}
        WHERE l.created_at >= ? AND l.created_at < DATE_ADD(?, INTERVAL 1 DAY)
-         AND l.log_type IN ('DP','Lunas','Pelunasan') AND t.is_delete_requested = 0
+         AND l.log_type IN ('DP','Lunas','Pelunasan') AND ${activeNota("t")}
          ${outletId ? "AND t.outlet_id = ?" : ""}
        GROUP BY method`,
       outletId ? [range.from, range.to, outletId] : [range.from, range.to]
