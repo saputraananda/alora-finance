@@ -52,14 +52,18 @@ function MatchModal({ stmt, candidates, onClose, onSaved }) {
       <div className="relative flex w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-2xl animate-[fadeIn_0.2s_ease-out]" style={{ maxHeight: "92vh" }}>
         <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-6 py-4">
           <div>
-            <h3 className="text-sm font-bold text-slate-800">Cocokkan manual</h3>
+            <h3 className="text-sm font-bold text-slate-800">Cocokkan ke jurnal</h3>
             <p className="mt-0.5 text-[11px] text-slate-400">{dm(stmt.date)} · {stmt.description} · Rp {signed(stmt.amount)}</p>
           </div>
           <button type="button" onClick={onClose} className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-50"><HiOutlineXMark className="h-4 w-4" /></button>
         </div>
         <div className="flex-1 overflow-y-auto px-6 py-4">
           {sameSign.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-400">Tidak ada baris jurnal yang belum dicocokkan dengan arah yang sama.</p>
+            <div className="space-y-2 py-6 text-center text-xs leading-relaxed text-slate-500">
+              <p className="font-bold text-slate-600">Belum ada jurnal yang bisa dipasangkan.</p>
+              <p>Yang dicari: baris jurnal di akun bank ini ({stmt.amount < 0 ? "kredit / uang keluar" : "debit / uang masuk"}) yang belum dipasangkan, tanggalnya dekat dengan mutasi ini.</p>
+              <p>{stmt.amount < 0 ? "Untuk uang keluar, jurnalnya biasanya dibuat dari pembayaran pengajuan atau jurnal biaya admin." : "Untuk uang masuk dari penjualan, jurnalnya baru ada setelah mutasi dicocokkan ke nota di tab Rekonsiliasi transaksi, lalu diproses di tab Hasil Rekonsiliasi (Transfer ke GL)."}</p>
+            </div>
           ) : (
             <table className="w-full text-left text-xs">
               <thead><tr><th className={th} /><th className={th}>Tgl</th><th className={th}>No. jurnal</th><th className={th}>Keterangan</th><th className={cn(th, "text-right")}>Jumlah</th></tr></thead>
@@ -230,14 +234,18 @@ export default function BankRekon() {
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Selisih</p>
               <p className={cn("mt-1 text-xl font-extrabold", s.diff == null ? "text-slate-400" : Math.abs(s.diff) < 1 ? "text-brand-700" : "text-rose-600")}>{s.diff == null ? "-" : signed(s.diff)}</p>
-              <p className="mt-1 text-[11px] text-slate-400">{s.matched} dari {s.total} mutasi cocok dengan jurnal{s.recon_only ? ` · ${s.recon_only} sudah direkonsiliasi di transaksi` : ""}</p>
+              <p className="mt-1 text-[11px] text-slate-400">{s.matched} dari {s.total} mutasi cocok dengan jurnal{s.recon_only ? ` · ${s.recon_only} sudah dicocokkan ke nota` : ""}</p>
             </div>
           </div>
 
+          {/* Penjelasan beda dua jenis pencocokan, supaya tidak tertukar dengan Rekonsiliasi transaksi */}
+          <div className="rounded-xl border border-sky-100 bg-sky-50/60 px-4 py-2.5 text-[12px] leading-relaxed text-slate-600">
+            Di tab ini mutasi bank dicocokkan ke <b>jurnal akuntansi</b> (pembukuan di akun bank). Ini <b>bukan</b> rekonsiliasi nota POS. Pencocokan mutasi ke nota dilakukan di tab <b>Rekonsiliasi transaksi</b>, dan hasilnya tampil di sini sebagai "Sudah dicocokkan ke nota".
+          </div>
           {/* Filter status rekonsiliasi (kiri) + aksi impor/cocokkan (kanan) */}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Status rekonsiliasi">
-              {[["all", "Semua"], ["belum", "Belum direkonsiliasi"], ["sudah", "Sudah direkonsiliasi"]].map(([k, l]) => (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Status pencocokan">
+              {[["all", "Semua"], ["belum", "Belum dicocokkan"], ["sudah", "Sudah dicocokkan"]].map(([k, l]) => (
                 <button key={k} type="button" aria-pressed={recF === k} onClick={() => { setRecF(k); setSel(new Set()); }}
                   className={cn("rounded-xl px-3.5 py-1.5 text-xs font-bold transition", recF === k ? "bg-brand-600 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-600 hover:border-brand-400")}>
                   {l} ({recCount[k]})
@@ -266,13 +274,13 @@ export default function BankRekon() {
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-slate-100 bg-slate-50">
-                  <tr><th className="w-9 px-3 py-3"><input type="checkbox" aria-label="Pilih semua mutasi yang bisa dihapus" checked={allPicked} disabled={!selectable.length} onChange={toggleAll} className="h-3.5 w-3.5 accent-rose-600" /></th><th className={th}>Tanggal</th><th className={th}>Mutasi di rekening koran</th><th className={cn(th, "text-right")}>Jumlah</th><th className={th}>Dicocokkan dengan</th><th className={th}>Status</th><th className={th} /></tr>
+                  <tr><th className="w-9 px-3 py-3"><input type="checkbox" aria-label="Pilih semua mutasi yang bisa dihapus" checked={allPicked} disabled={!selectable.length} onChange={toggleAll} className="h-3.5 w-3.5 accent-rose-600" /></th><th className={th}>Tanggal</th><th className={th}>Mutasi di rekening koran</th><th className={cn(th, "text-right")}>Jumlah</th><th className={th}>Dicocokkan dengan jurnal</th><th className={th}>Status</th><th className={th} /></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {loading && !data.rows.length ? (
                     <tr><td colSpan={7} className="py-10 text-center text-slate-400">Memuat...</td></tr>
                   ) : data.rows.length > 0 && viewRows.length === 0 ? (
-                    <tr><td colSpan={7} className="py-10 text-center text-slate-400">Tidak ada mutasi {recF === "sudah" ? "yang sudah" : "yang belum"} direkonsiliasi.</td></tr>
+                    <tr><td colSpan={7} className="py-10 text-center text-slate-400">Tidak ada mutasi {recF === "sudah" ? "yang sudah" : "yang belum"} dicocokkan.</td></tr>
                   ) : data.rows.length === 0 ? (
                     <tr><td colSpan={7} className="py-10 text-center text-slate-400">Belum ada mutasi diimpor untuk periode ini.</td></tr>
                   ) : (
@@ -295,11 +303,11 @@ export default function BankRekon() {
                         <td className="px-3 py-2.5">
                           {r.matched || !r.recon ? (
                             <span className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold", r.matched ? "border-brand-200 bg-brand-50 text-brand-700" : "border-amber-200 bg-amber-50 text-amber-700")}>
-                              {r.matched ? (r.match_mode === "AUTO" ? "Cocok (otomatis)" : r.match_mode === "JURNAL" ? "Cocok (jurnal baru)" : "Cocok") : "Belum ada"}
+                              {r.matched ? (r.match_mode === "AUTO" ? "Cocok (otomatis)" : r.match_mode === "JURNAL" ? "Cocok (jurnal baru)" : "Cocok") : "Belum dicocokkan ke jurnal"}
                             </span>
                           ) : (
                             <span title="Status dari tab Rekonsiliasi transaksi" className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold", r.recon === "FULL" ? "border-success-200 bg-success-50 text-success-700" : r.recon === "DIFF" ? "border-rose-200 bg-rose-50 text-rose-700" : "border-sky-200 bg-sky-50 text-sky-700")}>
-                              {r.recon === "FULL" ? "Sudah direkonsiliasi (transaksi)" : r.recon === "DIFF" ? "Direkonsiliasi, selisih belum dijelaskan" : "Sebagian direkonsiliasi"}
+                              {r.recon === "FULL" ? "Sudah dicocokkan ke nota" : r.recon === "DIFF" ? "Dicocokkan ke nota, selisih belum dijelaskan" : "Sebagian dicocokkan ke nota"}
                             </span>
                           )}
                         </td>
@@ -308,12 +316,12 @@ export default function BankRekon() {
                             <button type="button" onClick={() => run("un" + r.id, () => api("/finance-ho/rekon/bank/unmatch", { method: "POST", body: JSON.stringify({ statement_id: r.id }) }))} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:border-amber-300 hover:text-amber-700">
                               Batalkan
                             </button>
-                          ) : r.recon === "FULL" ? (
+                          ) : r.recon === "FULL" || r.recon === "DIFF" ? (
                             <span className="text-[11px] text-slate-400">-</span>
                           ) : (
                             <>
                               <button type="button" disabled={!data.bank.account} onClick={() => setMatchFor(r)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700 disabled:opacity-40">
-                                <HiOutlineLink className="h-3.5 w-3.5" /> Cocokkan manual
+                                <HiOutlineLink className="h-3.5 w-3.5" /> Cocokkan ke jurnal
                               </button>
                               {r.amount < 0 && (
                                 <button type="button" disabled={busy !== null || !data.bank.account} onClick={() => run("fee" + r.id, () => api("/finance-ho/rekon/bank/admin-fee", { method: "POST", body: JSON.stringify({ statement_id: r.id }) }))} className="ml-1.5 rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-bold text-amber-700 hover:bg-amber-50 disabled:opacity-40">
@@ -333,7 +341,7 @@ export default function BankRekon() {
               </table>
             </div>
             <p className="border-t border-slate-100 bg-slate-50/60 px-4 py-2.5 text-[11px] text-slate-500">
-              Otomatis: nominal dan arah sama, tanggal jurnal H-3 s/d H+1. Satu mutasi bisa dicocokkan ke beberapa baris jurnal (mis. transfer QRIS untuk dua cabang) lewat "Cocokkan manual".
+              Otomatis: nominal dan arah sama, tanggal jurnal H-3 s/d H+1. Satu mutasi bisa dicocokkan ke beberapa baris jurnal (mis. transfer QRIS untuk dua cabang) lewat "Cocokkan ke jurnal".
             </p>
           </div>
         </>

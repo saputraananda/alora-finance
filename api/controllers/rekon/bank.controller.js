@@ -129,7 +129,7 @@ export async function getBankRecon(req, res) {
     const reconBy = new Map();
     if (ids.length) {
       const [ru] = await pool.query(
-        `SELECT CAST(i.ref_key AS UNSIGNED) AS sid, SUM(i.amount) AS used, MAX(m.status = 'DIFF') AS diff, MAX(m.status = 'DIFF' AND m.explanation IS NOT NULL AND m.explanation <> '') AS explained
+        `SELECT CAST(i.ref_key AS UNSIGNED) AS sid, SUM(i.amount) AS used, MAX(m.status = 'DIFF') AS diff, MAX(m.status = 'DIFF' AND ((m.explanation IS NOT NULL AND m.explanation <> '') OR m.alloc_type IS NOT NULL)) AS explained
          FROM tr_recon_match_item i JOIN tr_recon_match m ON m.id = i.match_id AND ${ACTIVE_MATCH}
          WHERE i.side = 'BANK' AND i.ref_key IN (?) GROUP BY i.ref_key`,
         [ids.map(String)]
