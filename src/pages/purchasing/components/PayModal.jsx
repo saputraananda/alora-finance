@@ -382,7 +382,7 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
                 </p>
                 <span className="flex shrink-0 gap-3 text-[11px] font-bold">
                   <button type="button" onClick={() => setFakturOpen("view")} className="text-slate-600 hover:underline">Lihat</button>
-                  <button type="button" onClick={() => setFakturOpen("edit")} className="text-brand-700 hover:underline">Edit</button>
+                  <button type="button" onClick={() => setFakturOpen("edit")} className="text-brand-700 hover:underline">Ubah</button>
                 </span>
               </div>
             )}

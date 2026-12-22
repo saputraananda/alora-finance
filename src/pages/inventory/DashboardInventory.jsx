@@ -211,7 +211,7 @@ export default function DashboardInventory() {
     <div className="space-y-4 p-4 sm:p-6">
       <PageHeader title="Dashboard Inventory" subtitle="Resume stok terkini semua outlet — pantau cepat sebelum masuk rincian manajemen">
         <button type="button" onClick={download} disabled={exporting || !data} className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700 disabled:opacity-50">
-          <HiOutlineArrowDownTray className="h-4 w-4" /> {exporting ? "Mengunduh..." : "Download"}
+          <HiOutlineArrowDownTray className="h-4 w-4" /> {exporting ? "Mengunduh..." : "Unduh"}
         </button>
         <RefreshButton onClick={load} spinning={loading} />
       </PageHeader>

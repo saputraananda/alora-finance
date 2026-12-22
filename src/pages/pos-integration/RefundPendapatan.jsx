@@ -210,7 +210,7 @@ function ReviewModal({ id, onClose, onChanged }) {
       ) : (
         <>
           <button type="button" disabled={busy || posDone} onClick={() => setRejecting(true)} className="rounded-xl border border-rose-200 bg-white px-5 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50">Tolak</button>
-          <button type="button" disabled={busy || posDone} onClick={() => decide("approve")} className="rounded-xl bg-success-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-success-600/20 hover:bg-success-700 disabled:cursor-not-allowed disabled:opacity-50">{busy ? "Memproses..." : isDeposit ? "Approve, tambah saldo" : "Approve"}</button>
+          <button type="button" disabled={busy || posDone} onClick={() => decide("approve")} className="rounded-xl bg-success-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-success-600/20 hover:bg-success-700 disabled:cursor-not-allowed disabled:opacity-50">{busy ? "Memproses..." : isDeposit ? "Setujui, tambah saldo" : "Setujui"}</button>
         </>
       )
     )}>
@@ -296,7 +296,7 @@ function SuratModal({ id, onClose, onChanged }) {
     <Shell d={d} title="Surat refund" onClose={onClose} footer={d && f && (
       <>
         <button type="button" disabled={busy} onClick={save} className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 disabled:opacity-50">{busy ? "Menyimpan..." : "Simpan"}</button>
-        <button type="button" disabled={!saved || dirty} onClick={download} title={dirty ? "Simpan perubahan dulu" : "Unduh surat PDF"} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"><HiOutlineDocumentArrowDown className="h-4 w-4" /> Download PDF</button>
+        <button type="button" disabled={!saved || dirty} onClick={download} title={dirty ? "Simpan perubahan dulu" : "Unduh surat PDF"} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"><HiOutlineDocumentArrowDown className="h-4 w-4" /> Unduh PDF</button>
       </>
     )}>
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 font-semibold text-rose-700">{error}</p>}
@@ -377,7 +377,7 @@ function BuktiModal({ id, onClose, onChanged }) {
       <>
         <input ref={input} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={pick} className="hidden" />
         <button type="button" onClick={() => input.current?.click()} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50"><HiOutlineDocumentText className="h-4 w-4" /> {current || file ? "Pilih file lain" : "Pilih file"}</button>
-        <button type="button" disabled={!file || busy} onClick={upload} className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">{busy ? "Mengunggah..." : "Upload"}</button>
+        <button type="button" disabled={!file || busy} onClick={upload} className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm shadow-brand-600/20 hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">{busy ? "Mengunggah..." : "Unggah"}</button>
       </>
     )}>
       {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 font-semibold text-rose-700">{error}</p>}
@@ -494,14 +494,14 @@ export default function RefundPendapatan({ filter, q, tick }) {
                     <div className="flex items-center justify-center gap-1.5">
                       {r.state === "PENDING" && (
                         <>
-                          <button type="button" onClick={(e) => { e.stopPropagation(); setModal({ id: r.id, mode: "review" }); }} className="rounded-full bg-success-600 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-success-700">Approve</button>
+                          <button type="button" onClick={(e) => { e.stopPropagation(); setModal({ id: r.id, mode: "review" }); }} className="rounded-full bg-success-600 px-3.5 py-1.5 text-[11px] font-bold text-white hover:bg-success-700">Setujui</button>
                           <button type="button" onClick={(e) => { e.stopPropagation(); setModal({ id: r.id, mode: "review" }); }} className="rounded-full border border-rose-200 bg-white px-3.5 py-1.5 text-[11px] font-bold text-rose-700 hover:bg-rose-50">Tolak</button>
                         </>
                       )}
                       {(r.state === "APPROVED" || r.state === "DONE") && r.refund_type !== "Deposit" && (
                         <>
                           <IconAction done={r.letter_saved} icon={HiOutlineDocumentText} label="Surat refund (PDF)" onClick={() => setModal({ id: r.id, mode: "surat" })} />
-                          <IconAction done={r.has_proof} icon={HiOutlineArrowUpTray} label="Upload bukti refund" onClick={() => setModal({ id: r.id, mode: "bukti" })} />
+                          <IconAction done={r.has_proof} icon={HiOutlineArrowUpTray} label="Unggah bukti refund" onClick={() => setModal({ id: r.id, mode: "bukti" })} />
                         </>
                       )}
                     </div>

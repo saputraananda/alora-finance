@@ -333,7 +333,7 @@ export default function COA() {
                   }}
                   className="rounded-md border border-slate-300 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50 transition shadow-xs"
                 >
-                  Edit
+                  Ubah
                 </button>
               )}
             </div>

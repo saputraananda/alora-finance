@@ -94,7 +94,7 @@ export function ModalFormAkun({ account, accounts = [], onClose, onSuccess }) {
         {/* Header */}
         <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4 bg-slate-50/50">
           <h2 className="text-base font-bold text-slate-800">
-            {isEdit ? "Edit Akun" : "Tambah Akun Baru"}
+            {isEdit ? "Ubah Akun" : "Tambah Akun Baru"}
           </h2>
           <button
             type="button"

@@ -78,7 +78,7 @@ function UploadBuktiModal({ r, onClose, onDone }) {
       <div className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
         <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
           <div>
-            <h3 className="text-base font-extrabold text-slate-900">{r.has_proof ? "Ganti Bukti Setoran Tunai" : "Upload Setoran Tunai"}</h3>
+            <h3 className="text-base font-extrabold text-slate-900">{r.has_proof ? "Ganti Bukti Setoran Tunai" : "Unggah Setoran Tunai"}</h3>
             <p className="text-[11px] text-slate-500">Bukti setor uang hasil closing Final</p>
           </div>
           <button type="button" onClick={onClose} disabled={busy} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"><HiOutlineXMark className="h-5 w-5" /></button>
@@ -100,7 +100,7 @@ function UploadBuktiModal({ r, onClose, onDone }) {
             ) : (
               <button type="button" onClick={() => inputRef.current?.click()} className="flex w-full flex-col items-center gap-1 rounded-2xl border-2 border-dashed border-slate-200 px-4 py-6 text-slate-500 hover:border-brand-400 hover:bg-brand-50/40">
                 <HiOutlineArrowUpTray className="h-6 w-6" />
-                <span className="text-xs font-bold">Upload foto / PDF bukti setoran</span>
+                <span className="text-xs font-bold">Unggah foto / PDF bukti setoran</span>
                 <span className="text-[11px] text-slate-400">JPG, PNG, WEBP, PDF · maks. 5 MB</span>
               </button>
             )}
@@ -114,7 +114,7 @@ function UploadBuktiModal({ r, onClose, onDone }) {
         </div>
         <div className="flex gap-2 border-t border-slate-100 px-5 py-3">
           <button type="button" onClick={onClose} disabled={busy} className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-          <button type="button" onClick={submit} disabled={busy || !file} className="flex-1 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">{busy ? "Mengunggah…" : "Upload Bukti"}</button>
+          <button type="button" onClick={submit} disabled={busy || !file} className="flex-1 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">{busy ? "Mengunggah…" : "Unggah Bukti"}</button>
         </div>
       </div>
     </div>,
@@ -165,7 +165,7 @@ function SetoranModal({ id, onClose, onSaved }) {
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><HiOutlineBookOpen className="h-5 w-5" /></div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-bold tracking-tight text-slate-800">{edit ? "Edit" : "Detail"} Jurnal Setoran Kasir</h3>
+                <h3 className="text-base font-bold tracking-tight text-slate-800">{edit ? "Ubah" : "Detail"} Jurnal Setoran Kasir</h3>
                 {d && <span className={cn("rounded-full border px-2.5 py-0.5 text-[10px] font-bold", canEdit ? "border-brand-200 bg-brand-50 text-brand-700" : "border-slate-200 bg-slate-100 text-slate-600")}>{canEdit ? "Posted" : "Sudah dikoreksi"}</span>}
               </div>
               <p className="mt-0.5 font-mono text-xs text-slate-400">{d?.entry.entry_no || "Memuat..."}</p>
@@ -234,7 +234,7 @@ function SetoranModal({ id, onClose, onSaved }) {
               {!edit ? (
                 <>
                   <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Tutup</button>
-                  {canEdit && <button type="button" onClick={() => setEdit(true)} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700"><HiOutlinePencilSquare className="h-4 w-4" /> Edit</button>}
+                  {canEdit && <button type="button" onClick={() => setEdit(true)} className="flex items-center gap-1.5 rounded-lg bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700"><HiOutlinePencilSquare className="h-4 w-4" /> Ubah</button>}
                 </>
               ) : (
                 <>
@@ -262,8 +262,8 @@ const SHIFT = { 1: "PAGI", 2: "SORE", 3: "MALAM" };
 
 const FILTERS = [
   { id: "semua", label: "Semua", tone: "text-slate-800" },
-  { id: "belum", label: "Belum Upload", tone: "text-amber-600" },
-  { id: "sudah", label: "Sudah Upload", tone: "text-brand-600" },
+  { id: "belum", label: "Belum Diunggah", tone: "text-amber-600" },
+  { id: "sudah", label: "Sudah Diunggah", tone: "text-brand-600" },
   { id: "terlambat", label: "Terlambat", tone: "text-rose-600" },
 ];
 
@@ -382,7 +382,7 @@ export default function SetoranKasir({ filter, q, tick }) {
                     {r.has_proof && (r.proof
                       ? <button type="button" onClick={(e) => { e.stopPropagation(); isPdf(r.proof) ? window.open(r.proof, "_blank", "noopener") : setImg(r.proof); }} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 hover:bg-slate-50"><HiOutlinePhoto className="h-4 w-4" /> Lihat bukti</button>
                       : <span className="text-[10px] text-slate-400" title="Alamat server foto belum diatur (POS_ASSET_BASE_URL)">Foto tidak tersedia</span>)}
-                    {(r.state === "belum" || r.state === "terlambat") && <button type="button" onClick={(e) => { e.stopPropagation(); setUp(r); }} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-brand-700"><HiOutlineArrowUpTray className="h-4 w-4" /> Upload bukti</button>}
+                    {(r.state === "belum" || r.state === "terlambat") && <button type="button" onClick={(e) => { e.stopPropagation(); setUp(r); }} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-brand-700"><HiOutlineArrowUpTray className="h-4 w-4" /> Unggah bukti</button>}
                     {r.state === "sudah" && <button type="button" title="Ganti bukti" aria-label="Ganti bukti" onClick={(e) => { e.stopPropagation(); setUp(r); }} className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:bg-slate-50 hover:text-brand-600"><HiOutlineArrowPath className="h-4 w-4" /></button>}
                   </div>
                 </div>
@@ -402,7 +402,7 @@ export default function SetoranKasir({ filter, q, tick }) {
           </div>
         )}
       </div>
-      <p className="text-[11px] text-slate-400">Satu baris = satu closing shift POS. Batas upload bukti setor = hari setelah closing. Klik baris untuk melihat jurnal setorannya (Dr Kas Sentral, Cr Kas cabang); bila setoran aktual berbeda, buka lalu Edit.</p>
+      <p className="text-[11px] text-slate-400">Satu baris = satu closing shift POS. Batas unggah bukti setor = hari setelah closing. Klik baris untuk melihat jurnal setorannya (Dr Kas Sentral, Cr Kas cabang); bila setoran aktual berbeda, buka lalu Ubah.</p>
     </div>
   );
 }

@@ -252,7 +252,7 @@ export default function PettyCash() {
           <RefreshButton onClick={() => load()} spinning={loading} />
           <button type="button" onClick={exportExcel} disabled={exporting}
             className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-brand-700 disabled:opacity-60">
-            <HiOutlineArrowDownTray className="h-4 w-4" /> {exporting ? "Menyiapkan..." : "Download Excel"}
+            <HiOutlineArrowDownTray className="h-4 w-4" /> {exporting ? "Menyiapkan..." : "Unduh Excel"}
           </button>
         </PageHeader>
 

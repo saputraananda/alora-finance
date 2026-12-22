@@ -289,7 +289,7 @@ function ReturForm({ onClose, onDone }) {
             ))}
             {files.length < 4 && (
               <label className="flex h-9 cursor-pointer items-center gap-1 rounded-lg border border-dashed border-slate-300 px-2.5 text-[11px] font-bold text-brand-600 hover:border-brand-400">
-                <HiOutlinePhoto className="h-4 w-4" /> + Upload
+                <HiOutlinePhoto className="h-4 w-4" /> + Unggah
                 <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={onFiles} className="hidden" />
               </label>
             )}
