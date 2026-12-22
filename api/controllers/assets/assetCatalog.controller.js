@@ -271,7 +271,8 @@ export async function getAssetPhoto(req, res) {
       const remote = String(process.env.SUPERAPP_ASSET_BASE_URL || "").replace(/\/+$/, "");
       if (!remote) return res.status(404).end();
       const f = encodeURIComponent(file);
-      return res.redirect(302, req.query.thumb ? `${remote}/aset/thumb/${f}` : `${remote}/assets/aset_photos/${f}`);
+      // Server SuperApp tidak punya endpoint thumbnail (404), jadi thumb pun memakai foto aslinya.
+      return res.redirect(302, `${remote}/assets/aset_photos/${f}`);
     }
     res.setHeader("Cache-Control", "public, max-age=86400");
     if (req.query.thumb) {
