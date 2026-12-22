@@ -53,7 +53,7 @@ const STANDALONE_ITEMS = [
   { to: "/finance-ho/dashboard", icon: HiOutlineChartBar, label: "Dashboard", description: "Ringkasan semua cabang", end: false },
   { to: "/finance-ho/integrasi-pos", icon: HiOutlineComputerDesktop, label: "Frontliner Kasir", description: "Transaksi, refund, void & setoran kasir", end: false },
   { to: "/finance-ho/general-ledger", icon: HiOutlineBookOpen, label: "Buku Besar", description: "Buku besar & jurnal", end: false },
-  { to: "/finance-ho/rekonsiliasi", icon: HiOutlineScale, label: "Piutang Usaha", description: "Cocokkan mutasi bank, harian", end: false },
+  { to: "/finance-ho/rekonsiliasi", icon: HiOutlineScale, label: "Rekonsiliasi Pendapatan", description: "Cocokkan mutasi bank, harian", end: false },
   { to: "/finance-ho/petty-cash", icon: HiOutlineWallet, label: "Kas Kecil", description: "Pengajuan dari POS & approve", end: false },
   { to: "/finance-ho/antar-perusahaan", icon: HiOutlineArrowsRightLeft, label: "Antar Perusahaan", description: "Tagihan Cleanox ↔ Waschen", end: false },
 ];
@@ -81,7 +81,7 @@ const OPERATIONAL_SECTIONS = [
   },
   {
     id: "inventory",
-    label: "Inventory",
+    label: "Persediaan",
     icon: HiOutlineCube,
     items: [
       { to: "/finance-ho/inventory/dashboard", icon: HiOutlineChartBar, label: "Dashboard Inventory", description: "Ringkasan stok semua outlet", end: false },

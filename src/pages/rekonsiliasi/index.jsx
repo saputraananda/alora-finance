@@ -27,7 +27,7 @@ export default function Rekonsiliasi() {
   const [focusOutlet] = useState(params.get("outlet") ? Number(params.get("outlet")) : null);
 
   useEffect(() => {
-    document.title = "Piutang Usaha | Alora Finance";
+    document.title = "Rekonsiliasi Pendapatan | Alora Finance";
   }, []);
 
   const [slot, setSlot] = useState(null);
@@ -47,7 +47,7 @@ export default function Rekonsiliasi() {
           stacked
           title={active.title}
           subtitle={active.desc}
-          subnav={<SegmentedTabs tabs={TABS} value={tab} onChange={setTab} label="Piutang Usaha" />}
+          subnav={<SegmentedTabs tabs={TABS} value={tab} onChange={setTab} label="Rekonsiliasi Pendapatan" />}
           toolbar={<div ref={setSlot} className="contents" />}
           search={tab === "riwayat" ? <div ref={setSearchSlot} className="contents" /> : null}
         />
