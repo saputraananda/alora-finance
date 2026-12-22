@@ -239,9 +239,6 @@ export default function BankRekon() {
           </div>
 
           {/* Penjelasan beda dua jenis pencocokan, supaya tidak tertukar dengan Rekonsiliasi transaksi */}
-          <div className="rounded-xl border border-sky-100 bg-sky-50/60 px-4 py-2.5 text-[12px] leading-relaxed text-slate-600">
-            Di tab ini mutasi bank dicocokkan ke <b>jurnal akuntansi</b> (pembukuan di akun bank). Ini <b>bukan</b> rekonsiliasi nota POS. Pencocokan mutasi ke nota dilakukan di tab <b>Rekonsiliasi transaksi</b>, dan hasilnya tampil di sini sebagai "Sudah dicocokkan ke nota".
-          </div>
           {/* Filter status rekonsiliasi (kiri) + aksi impor/cocokkan (kanan) */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-1.5" role="group" aria-label="Status pencocokan">

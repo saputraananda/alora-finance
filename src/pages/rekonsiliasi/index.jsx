@@ -14,7 +14,7 @@ const TABS = [
   { id: "transaksi", label: "Rekonsiliasi transaksi", icon: HiOutlineArrowsRightLeft, title: "Rekonsiliasi transaksi", desc: "Cocokkan transaksi internal (kiri) dengan mutasi bank (kanan), sampai uang benar-benar masuk atau keluar rekening." },
   { id: "harian", label: "Hasil Rekonsiliasi", icon: HiOutlineClipboardDocumentCheck, title: "Hasil Rekonsiliasi", desc: "Semua hasil pencocokan. Pilih yang akan ditransfer ke Buku Besar; satu jurnal per baris." },
   { id: "riwayat", label: "Riwayat", icon: HiOutlineClock, title: "Riwayat", desc: "Catatan import, pencocokan, pembatalan, dan perubahan status." },
-  { id: "bank", label: "Aktivitas Bank", icon: HiOutlineBuildingLibrary, title: "Aktivitas Bank", desc: "Pencocokan mutasi ke baris jurnal di akun bank, saldo akhir bulan sebelumnya, dan jurnal biaya admin." },
+  { id: "bank", label: "Aktivitas Bank", icon: HiOutlineBuildingLibrary, title: "Aktivitas Bank", desc: "Cocokkan mutasi ke jurnal, cek saldo bank, dan buat jurnal biaya admin. Cocok ke nota POS ada di Rekonsiliasi transaksi." },
 ];
 
 export default function Rekonsiliasi() {
