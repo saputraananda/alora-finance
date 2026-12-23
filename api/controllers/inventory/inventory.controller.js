@@ -442,7 +442,7 @@ export async function saveOpname(req, res) {
   const lines = Array.isArray(req.body?.lines) ? req.body.lines : [];
   const uid = req.user?.id ?? null;
   if (!central && !outletId) return res.status(400).json({ message: 'Pilih gudang' });
-  if (!central && !posStockWriteOn()) return res.status(409).json({ message: POS_STOCK_HOLD_MSG });
+  if (!posStockWriteOn()) return res.status(409).json({ message: POS_STOCK_HOLD_MSG });
   if (!lines.length) return res.status(400).json({ message: 'Isi Aktual minimal 1 item' });
   for (const l of lines) {
     if (l.qty_actual === '' || l.qty_actual === null || l.qty_actual === undefined || !(Number(l.qty_actual) >= 0)) return res.status(400).json({ message: 'Aktual harus angka 0 atau lebih' });
@@ -549,6 +549,7 @@ export async function centralLogs(req, res) {
 
 // POST /inventory/central/transfers { to_outlet_id, via, notes, lines:[{central_id (= item_id), qty}] }
 export async function createTransfer(req, res) {
+  if (!posStockWriteOn()) return res.status(409).json({ message: POS_STOCK_HOLD_MSG });
   const toOutlet = n(req.body?.to_outlet_id);
   const via = clean(req.body?.via, 120);
   const notes = clean(req.body?.notes, 255);
