@@ -132,7 +132,7 @@ export default function COA() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50/60 p-4 sm:p-6 lg:p-8 space-y-6">
+    <div className="min-h-screen bg-slate-50/60 p-4 sm:p-6 lg:p-8 space-y-4">
       <PageHeader
         crumb="Master Data"
         icon={HiOutlineNumberedList}
@@ -184,10 +184,10 @@ export default function COA() {
       )}
 
       {/* ── Main Layout: Split 2 Kolom (Semua Akun + Detail Akun) ─────────── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Kolom Kiri: Tabel Semua Akun (8 Kolom Desktop) */}
-        <div className="lg:col-span-8 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4">
-          <h2 className="text-base font-bold text-slate-800">Semua akun</h2>
+        <div className="lg:col-span-8 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-3">
+          <h2 className="text-sm font-bold text-slate-800">Semua akun</h2>
 
           {/* Filter Pills (Rounded Pills persis seperti mockup) */}
           <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
@@ -199,7 +199,7 @@ export default function COA() {
                   type="button"
                   onClick={() => setSelectedType(pill.id)}
                   className={cn(
-                    "px-4 py-1.5 rounded-full text-xs font-medium transition shrink-0 border",
+                    "px-3.5 py-1 rounded-full text-[11px] font-medium transition shrink-0 border",
                     active
                       ? "border-brand-800 bg-brand-50 text-brand-800 font-bold shadow-xs"
                       : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
@@ -213,14 +213,14 @@ export default function COA() {
 
           {/* Tabel Akun */}
           <div className="overflow-x-auto pt-1">
-            <table className="w-full text-left text-xs sm:text-sm">
+            <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-100 text-[11px] sm:text-xs font-semibold text-slate-400 uppercase tracking-wider">
-                  <th className="py-3 px-3 w-28">No. akun</th>
-                  <th className="py-3 px-3">Nama akun</th>
-                  <th className="py-3 px-3 w-28">Tipe</th>
-                  <th className="py-3 px-3 w-28">Saldo normal</th>
-                  <th className="py-3 px-3 text-right w-36">Saldo (Rp)</th>
+                <tr className="border-b border-slate-100 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
+                  <th className="py-2 px-3 w-28">No. akun</th>
+                  <th className="py-2 px-3">Nama akun</th>
+                  <th className="py-2 px-3 w-28">Tipe</th>
+                  <th className="py-2 px-3 w-28">Saldo normal</th>
+                  <th className="py-2 px-3 text-right w-36">Saldo (Rp)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -261,13 +261,13 @@ export default function COA() {
                               : "hover:bg-slate-50/60 font-bold text-slate-900"
                           )}
                         >
-                          <td className="py-3 px-3 font-mono text-slate-800 font-semibold">{acc.code}</td>
-                          <td className="py-3 px-3 uppercase tracking-wider font-extrabold text-slate-900">
+                          <td className="py-2 px-3 font-mono text-slate-800 font-semibold">{acc.code}</td>
+                          <td className="py-2 px-3 uppercase tracking-wider font-extrabold text-slate-900">
                             {acc.name}
                           </td>
-                          <td className="py-3 px-3"></td>
-                          <td className="py-3 px-3"></td>
-                          <td className="py-3 px-3 text-right"></td>
+                          <td className="py-2 px-3"></td>
+                          <td className="py-2 px-3"></td>
+                          <td className="py-2 px-3 text-right"></td>
                         </tr>
                       );
                     }
@@ -284,12 +284,12 @@ export default function COA() {
                             : "hover:bg-slate-50/70 text-slate-700"
                         )}
                       >
-                        <td className={cn("py-3 px-3 font-mono text-xs", isSelected ? "font-semibold text-brand-800" : "text-slate-600")}>
+                        <td className={cn("py-2 px-3 font-mono text-xs", isSelected ? "font-semibold text-brand-800" : "text-slate-600")}>
                           {acc.code}
                         </td>
                         <td
                           className={cn(
-                            "py-3 px-3",
+                            "py-2 px-3",
                             level === 1
                               ? "pl-6 font-medium text-slate-800"
                               : level >= 2
@@ -300,11 +300,11 @@ export default function COA() {
                         >
                           {acc.name}
                         </td>
-                        <td className="py-3 px-3 text-slate-600 text-xs">{typeLabel}</td>
-                        <td className="py-3 px-3 text-slate-600 text-xs">{normalLabel}</td>
+                        <td className="py-2 px-3 text-slate-600 text-xs">{typeLabel}</td>
+                        <td className="py-2 px-3 text-slate-600 text-xs">{normalLabel}</td>
                         <td
                           className={cn(
-                            "py-3 px-3 text-right font-mono text-xs",
+                            "py-2 px-3 text-right font-mono text-xs",
                             isSelected ? "font-bold text-brand-800" : "font-medium text-slate-800"
                           )}
                         >
@@ -321,9 +321,9 @@ export default function COA() {
 
         {/* Kolom Kanan: Card Detail Akun (4 Kolom Desktop, Sticky) */}
         <div className="lg:col-span-4 sticky top-6">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs space-y-4">
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs space-y-3">
             <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h2 className="text-base font-bold text-slate-900">Detail akun</h2>
+              <h2 className="text-sm font-bold text-slate-900">Detail akun</h2>
               {selectedAccount && (
                 <button
                   type="button"
@@ -339,7 +339,7 @@ export default function COA() {
             </div>
 
             {selectedAccount ? (
-              <div className="space-y-3.5 text-xs sm:text-sm">
+              <div className="space-y-3 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-slate-500">No. akun</span>
                   <span className="font-mono font-medium text-slate-800">
