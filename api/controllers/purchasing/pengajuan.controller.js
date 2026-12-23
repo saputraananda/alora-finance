@@ -3,6 +3,7 @@ import { getBusinessConfig, activeBusinessIds, businessOfCompany } from '../../c
 import { findPayerBook, journalCompanyIds, businessName } from '../../utils/purchaseJournal.js';
 import { mstOutlet } from '../../utils/outletSource.js';
 import { isFinance, loadMe, financeGateOn } from '../../utils/pengajuanAccess.js';
+import { getVendor, normalizeVendorSource, hasVendorSource } from '../../utils/vendorSources.js';
 
 // ════════════════════════════════════════════════════════════════════════════
 // PEMBELIAN › PENGAJUAN  (baca saja — data milik SuperApp, database utama)
@@ -357,6 +358,7 @@ export async function getDocumentData(req, res) {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) return res.status(400).json({ success: false, message: 'ID tidak valid.' });
 
+    const withSource = await hasVendorSource();
     const [pr] = await q(
       `SELECT pr.*,
               e.full_name AS pengaju_name, e.employee_code, e.job_level_id AS pengaju_job_level,
@@ -382,13 +384,19 @@ export async function getDocumentData(req, res) {
        LEFT JOIN mst_employee   fin  ON fin.employee_id = pr.approved_finance_by
        LEFT JOIN mst_employee   dir  ON dir.employee_id = 2
        LEFT JOIN mst_employee   paid ON paid.employee_id = pr.paid_by
-       LEFT JOIN mst_vendor     v    ON v.id            = pr.vendor_id
+       LEFT JOIN mst_vendor     v    ON v.id            = pr.vendor_id${withSource ? " AND COALESCE(pr.vendor_source, 'alora') = 'alora'" : ''}
        WHERE pr.pr_id = ? AND pr.is_deleted = 0`,
       [id]
     );
     if (!pr) return res.status(404).json({ success: false, message: 'Pengajuan tidak ditemukan.' });
     if (Number(pr.status) < 2 || Number(pr.status) === 9) {
       return res.status(400).json({ success: false, message: 'Dokumen belum tersedia pada status ini.' });
+    }
+    // Vendor dari unit lain (Waschen / Cleanox) → alamat & telepon dari master vendor unit tsb
+    if (pr.vendor_id && normalizeVendorSource(pr.vendor_source) !== 'alora') {
+      const v = await getVendor(pr.vendor_source, pr.vendor_id);
+      pr.vendor_alamat = v?.alamat ?? null;
+      pr.vendor_telepon = v?.no_telepon_1 ?? null;
     }
     res.json({ success: true, data: pr });
   } catch (err) {

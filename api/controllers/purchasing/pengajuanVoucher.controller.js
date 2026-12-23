@@ -1,6 +1,7 @@
 import { mainPool, myWaschenPool, pool as alfiPool } from '../../db/pool.js';
 import { dayLockMessage } from '../../utils/dayLock.js';
 import { normalizeFaktur, saveFaktur, defaultAccounts } from '../../utils/purchaseFaktur.js';
+import { listAllVendors, getVendor, hasVendorSource } from '../../utils/vendorSources.js';
 
 // ════════════════════════════════════════════════════════════════════════════
 // PEMBELIAN › FAKTUR PEMBELIAN (pembayaran ke vendor) & RETUR PEMBELIAN
@@ -22,11 +23,10 @@ async function nextNo(pool, table, col, prefix, dateStr) {
   return `${p}${String(n).padStart(4, '0')}`;
 }
 
-// GET /purchasing/vendors — daftar vendor SuperApp (baca saja)
+// GET /purchasing/vendors — vendor semua unit bisnis (baca saja)
 export async function listVendors(_req, res) {
   try {
-    const [rows] = await mainPool.query(`SELECT id AS vendor_id, nama_vendor FROM mst_vendor WHERE status = 'AKTIF' ORDER BY nama_vendor`);
-    res.json({ data: rows });
+    res.json({ data: await listAllVendors() });
   } catch (e) {
     console.error('[voucher.listVendors]', e);
     res.status(500).json({ success: false, message: 'Gagal memuat vendor.' });
@@ -37,16 +37,21 @@ export async function listVendors(_req, res) {
 export async function lookupPr(req, res) {
   try {
     const s = clean(req.query.search, 60);
+    const withSource = await hasVendorSource();
     const [rows] = await mainPool.query(
       `SELECT pr.pr_id, pr.pr_code, DATE_FORMAT(pr.tanggal_pengajuan, '%Y-%m-%d') AS pr_date, pr.nama_barang, pr.qty,
-              pr.vendor_id, COALESCE(NULLIF(pr.vendor, ''), v.nama_vendor) AS vendor_name,
+              pr.vendor_id, NULLIF(pr.vendor, '') AS vendor_name,
+              ${withSource ? 'pr.vendor_source' : 'NULL'} AS vendor_source,
               pr.status,
               DATE_FORMAT(COALESCE(pr.approved_ga_at, pr.approved_finance_at, pr.created_at), '%Y-%m-%d') AS po_date
-       FROM tr_purchase_request pr LEFT JOIN mst_vendor v ON v.id = pr.vendor_id
+       FROM tr_purchase_request pr
        WHERE pr.is_deleted = 0 AND pr.type = 'pengajuan' AND (pr.pr_code LIKE ? OR pr.nama_barang LIKE ?)
        ORDER BY pr.created_at DESC LIMIT 20`,
       [`%${s}%`, `%${s}%`]
     );
+    for (const r of rows) {
+      if (!r.vendor_name && r.vendor_id) r.vendor_name = (await getVendor(r.vendor_source, r.vendor_id))?.nama_vendor || null;
+    }
     // PO di SuperApp = dokumen "Purchase Order" (Lihat/Cetak PO) berisi kode PR; tersedia untuk pengajuan status >= 4.
     // Tidak ada kolom nomor PO terpisah: No PO = kode PR, Tanggal PO = tanggal approve GA/Finance (sama dengan yang tercetak).
     res.json({ data: rows.map((r) => ({ ...r, po_no: Number(r.status) >= 4 && Number(r.status) !== 9 ? r.pr_code : null, po_date: Number(r.status) >= 4 && Number(r.status) !== 9 ? r.po_date : null })) });
@@ -175,7 +180,7 @@ export async function createVoucher(req, res) {
     const r = await normalizeFaktur(req.body || {}, { fromPr: false });
     if (r.error) return res.status(r.status || 400).json({ success: false, message: r.error });
     const out = await saveFaktur(r.data, { req });
-    res.json({ success: true, id: out.id, voucher_no: out.voucher_no, message: `Faktur ${out.voucher_no} tersimpan.${out.pos_stock_skipped ? ' Stok gudang cabang di POS belum ditambah (penulisan stok POS dihentikan sementara).' : ''}` });
+    res.json({ success: true, id: out.id, voucher_no: out.voucher_no, message: `Faktur ${out.voucher_no} tersimpan.${out.pos_stock_skipped ? ' Stok gudang cabang di POS belum ditambah (penulisan stok POS dihentikan sementara).' : ''}${out.stock_note || ''}` });
   } catch (e) {
     console.error('[voucher.create]', e);
     res.status(e.http || 500).json({ success: false, message: e.http ? e.message : 'Gagal menyimpan faktur pembelian.' });

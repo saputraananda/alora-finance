@@ -35,6 +35,7 @@ const EMPTY = {
   link_url: "",
   vendor_mode: "",
   vendor_id: "",
+  vendor_source: "",
   vendor: "",
   offline_desc: "",
 };
@@ -99,7 +100,10 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
     if (skipGa && f.vendor_mode) {
       fd.append("vendor_mode", f.vendor_mode);
       if (f.vendor_mode === "vendor") {
-        if (f.vendor_id) fd.append("vendor_id", f.vendor_id);
+        if (f.vendor_id) {
+          fd.append("vendor_id", f.vendor_id);
+          fd.append("vendor_source", f.vendor_source);
+        }
         if (f.vendor.trim()) fd.append("vendor", f.vendor.trim());
       }
       if (f.vendor_mode === "offline") fd.append("offline_desc", f.offline_desc.trim());
@@ -268,15 +272,15 @@ export default function BuatPengajuanModal({ onClose, onDone }) {
                     <div className="grid gap-3 sm:grid-cols-2">
                       <label className={lbl}>Pilih Vendor dari Daftar
                         <select
-                          value={f.vendor_id}
+                          value={f.vendor_id ? `${f.vendor_source}:${f.vendor_id}` : ""}
                           onChange={(e) => {
-                            const found = opt.vendors.find((x) => String(x.vendor_id) === e.target.value);
-                            setF((p) => ({ ...p, vendor_id: e.target.value, vendor: found ? found.nama_vendor : p.vendor }));
+                            const found = opt.vendors.find((x) => x.key === e.target.value);
+                            setF((p) => ({ ...p, vendor_id: found ? String(found.vendor_id) : "", vendor_source: found?.vendor_source || "", vendor: found ? found.nama_vendor : p.vendor }));
                           }}
                           className={cn(selectCls, "mt-1 w-full")}
                         >
                           <option value="">— Pilih dari daftar (opsional) —</option>
-                          {opt.vendors.map((x) => <option key={x.vendor_id} value={x.vendor_id}>{x.nama_vendor} ({x.kategori})</option>)}
+                          {opt.vendors.map((x) => <option key={x.key} value={x.key}>{x.nama_vendor} ({x.kategori}) · {x.unit_label}</option>)}
                         </select>
                       </label>
                       <label className={lbl}>Atau Tulis Nama Vendor

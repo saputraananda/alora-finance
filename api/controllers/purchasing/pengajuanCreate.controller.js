@@ -3,6 +3,7 @@ import { mstOutlet } from '../../utils/outletSource.js';
 import { loadMe, isFinance, financeGateOn } from '../../utils/pengajuanAccess.js';
 import { removeUploaded } from '../../utils/purchaseUpload.js';
 import { sanitize, audit, writeLog } from './pengajuanActions.controller.js';
+import { listAllVendors, getVendor, normalizeVendorSource, hasVendorSource } from '../../utils/vendorSources.js';
 
 // ════════════════════════════════════════════════════════════════════════════
 // PEMBELIAN › BUAT PENGAJUAN (oleh tim Finance) — MENULIS ke database SuperApp
@@ -53,7 +54,7 @@ export async function getFormOptions(req, res) {
       q(`SELECT company_id, company_name FROM mst_company WHERE is_active = 1 ORDER BY company_name`),
       q(`SELECT id AS outlet_id, name, full_name FROM ${mstOutlet()} ORDER BY name`),
       q(`SELECT satuan_id, satuan_name FROM mst_satuan WHERE is_active = 1 ORDER BY satuan_name`),
-      q(`SELECT id AS vendor_id, nama_vendor, kategori FROM mst_vendor WHERE status = 'AKTIF' ORDER BY nama_vendor`),
+      listAllVendors(),
       q(`SELECT bank_id, TRIM(bank_name) AS bank_name FROM mst_bank WHERE is_active = 1 ORDER BY bank_name`),
       me
         ? mainPool.query(`SELECT full_name, bank_id, bank_account_number FROM mst_employee WHERE employee_id = ?`, [me.employee_id]).then(([r]) => r[0] || null)
@@ -145,15 +146,14 @@ export async function createRequest(req, res) {
     let vendorMode = linkUrl ? 'link' : null;
     let vendorName = null;
     let vendorId = null;
+    let vendorSource = null;
     if (skipGa && b.vendor_mode) {
       vendorMode = b.vendor_mode;
       if (vendorMode === 'vendor') {
         vendorId = b.vendor_id ? Number(b.vendor_id) : null;
+        vendorSource = vendorId ? normalizeVendorSource(b.vendor_source) : null;
         vendorName = b.vendor ? titleCase(sanitize(b.vendor)) : null;
-        if (vendorId && !vendorName) {
-          const [v] = await conn.query(`SELECT nama_vendor FROM mst_vendor WHERE id = ?`, [vendorId]);
-          vendorName = v[0]?.nama_vendor || null;
-        }
+        if (vendorId && !vendorName) vendorName = (await getVendor(vendorSource, vendorId))?.nama_vendor || null;
       } else if (vendorMode === 'offline') {
         const off = sanitize(b.offline_desc);
         if (!off) return bail(400, 'Keterangan tempat (offline) wajib diisi');
@@ -165,6 +165,7 @@ export async function createRequest(req, res) {
       }
     }
 
+    const withSource = await hasVendorSource();
     await conn.beginTransaction();
     let prId;
     let prCode;
@@ -190,6 +191,7 @@ export async function createRequest(req, res) {
             autoSpv ? employeeId : null, autoAll ? employeeId : null, autoAll ? BOD_EMPLOYEE_ID : null]
         );
         prId = ins.insertId;
+        if (withSource && vendorSource) await conn.query(`UPDATE tr_purchase_request SET vendor_source = ? WHERE pr_id = ?`, [vendorSource, prId]);
         break;
       } catch (err) {
         if (err.code === 'ER_DUP_ENTRY' && attempt < 3) continue; // nomor PR bentrok dengan pengajuan lain → ambil nomor berikutnya

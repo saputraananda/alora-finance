@@ -98,7 +98,7 @@ export const myWaschenPoolRaw = mysql.createPool({
 });
 
 // DB POS Cleanox (cleanox_pos) — HANYA DIBACA oleh alfi (sumber Transaksi Pendapatan Cleanox).
-const cleanoxPosRaw = mysql.createPool({
+export const cleanoxPosRaw = mysql.createPool({
   ...basePoolOptions,
   host: process.env.DB_HOST_CLEANOX,
   port: parseInt(process.env.DB_PORT_CLEANOX || '3306'),
