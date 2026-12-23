@@ -43,7 +43,7 @@ const DETAIL = {
   moves: { title: "Gerakan 7 Hari", subtitle: "Log stok 7 hari terakhir" },
 };
 const kelola = (id) => `/finance-ho/inventory/manajemen?outlet=${id}`;
-const Kelola = ({ id, onClick }) => <Link to={kelola(id)} onClick={onClick} className="text-[11px] font-bold text-brand-700 hover:underline">Kelola</Link>;
+const Kelola = ({ id, onClick }) => <Link state={{ newTab: true }} to={kelola(id)} onClick={onClick} className="text-[11px] font-bold text-brand-700 hover:underline">Kelola</Link>;
 
 // Modal rincian satu kartu ringkasan, dengan kolom filter.
 function DetailModal({ kind, data, onClose }) {
@@ -238,7 +238,7 @@ export default function DashboardInventory() {
           {!first && outlets.map((r) => {
             const hasLow = Number(r.low_stock_count) > 0;
             return (
-              <Link key={r.outlet_id} to={kelola(r.outlet_id)} className={cn("group rounded-2xl border bg-white p-4 shadow-sm transition hover:border-brand-400 hover:shadow-md", hasLow ? "border-rose-200" : "border-slate-200")}>
+              <Link state={{ newTab: true }} key={r.outlet_id} to={kelola(r.outlet_id)} className={cn("group rounded-2xl border bg-white p-4 shadow-sm transition hover:border-brand-400 hover:shadow-md", hasLow ? "border-rose-200" : "border-slate-200")}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-brand-700">{r.outlet_code}</p>

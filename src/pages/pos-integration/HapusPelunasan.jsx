@@ -223,9 +223,9 @@ export default function HapusPelunasan({ filter, q, tick }) {
                     {r.customer_phone && <p className="text-[10px] text-slate-500">{r.customer_phone}</p>}
                     <p className="mt-1 flex items-center gap-1 text-[10px] text-slate-500"><HiOutlineBuildingStorefront className="h-3 w-3 shrink-0" /><span className="truncate">{r.outlet_name}</span></p>
                   </td>
-                  <td className="whitespace-nowrap px-3 py-3.5">
-                    <p className="font-bold text-slate-800">Rp {rp(r.amount)}</p>
-                    <p className="mt-0.5 text-[10px] text-slate-500">{r.log_type} · {r.payment_method || "-"}</p>
+                  <td className="min-w-[10rem] max-w-[15rem] py-3.5 pl-3 pr-6">
+                    <p className="whitespace-nowrap font-bold text-slate-800">Rp {rp(r.amount)}</p>
+                    <p className="mt-0.5 break-words text-[10px] text-slate-500">{r.log_type} · {r.payment_method || "-"}</p>
                     <p className="text-[10px] text-slate-400">dibayar {when(r.paid_at)}</p>
                   </td>
                   <td className="min-w-[14rem] px-3 py-3.5">
@@ -234,9 +234,9 @@ export default function HapusPelunasan({ filter, q, tick }) {
                       <p className="line-clamp-3 min-w-0 flex-1 whitespace-pre-line break-words text-slate-700" title={r.reason}>{r.reason || "—"}</p>
                     </div>
                   </td>
-                  <td className="min-w-[9rem] px-3 py-3.5">
+                  <td className="whitespace-nowrap px-3 py-3.5">
                     <StatusBadge s={r.status} />
-                    {r.reviewed_by && <p className="mt-1.5 flex items-center gap-1 text-[10px] text-slate-500"><HiOutlineUser className="h-3 w-3 shrink-0" />oleh <span className="font-semibold text-slate-700">{r.reviewed_by}</span></p>}
+                    {r.reviewed_by && <p className="mt-1.5 flex items-center gap-1 whitespace-nowrap text-[10px] text-slate-500"><HiOutlineUser className="h-3 w-3 shrink-0" />oleh <span className="font-semibold text-slate-700">{r.reviewed_by}</span></p>}
                   </td>
                   {hasAction && (
                     <td className="px-3 py-3.5 text-center">

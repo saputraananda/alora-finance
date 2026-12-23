@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { HiOutlineArchiveBox, HiOutlineBuildingStorefront, HiOutlineChevronDown, HiOutlineMagnifyingGlass, HiOutlineXMark } from "react-icons/hi2";
+import { HiOutlineArchiveBox, HiOutlineBuildingStorefront, HiOutlineChevronDown, HiOutlineMagnifyingGlass, HiOutlinePencilSquare, HiOutlineXMark } from "react-icons/hi2";
 import { api } from "../../lib/api";
 import PageHeader, { RefreshButton } from "../../components/ui/PageHeader";
 import { cn } from "../purchasing/utils/format";
@@ -172,7 +172,7 @@ export default function StockOpname() {
                           <span className="text-[9px] font-semibold text-brand-500">tersimpan</span>
                         </button>
                       ) : (
-                        <button type="button" onClick={() => setAktualRow(r)} className="rounded-lg border border-dashed border-slate-300 px-3 py-1.5 text-[11px] font-bold text-slate-500 hover:border-brand-400 hover:text-brand-700">Isi Aktual</button>
+                        <button type="button" onClick={() => setAktualRow(r)} title="Isi Aktual" aria-label="Isi Aktual" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-dashed border-slate-300 text-slate-500 hover:border-brand-400 hover:text-brand-700"><HiOutlinePencilSquare className="h-4 w-4" /></button>
                       )}
                     </td>
                     <td className={cn("px-4 py-3 text-center font-semibold", sv ? diffCls(sv.qty_diff) : "text-slate-300")}>{sv ? sign(sv.qty_diff) : "-"}</td>

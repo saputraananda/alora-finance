@@ -208,7 +208,7 @@ export function DetailJurnalModal({ open, journalId, onClose, onReversed, onEdit
               </div>
 
               {(data.source_type === "POS" || data.source_type === "REKONSILIASI") && data.outlet_id && (
-                <Link
+                <Link state={{ newTab: true }}
                   to={`${data.source_type === "POS" ? "/finance-ho/integrasi-pos" : "/finance-ho/rekonsiliasi"}?date=${String(data.entry_date).slice(0, 10)}&outlet=${data.outlet_id}`}
                   onClick={onClose}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 transition hover:bg-sky-100"

@@ -210,7 +210,7 @@ export default function JurnalUmum() {
         }}
         onEdit={(id) => {
           setDetailId(null);
-          navigate(`/finance-ho/jurnal-umum/${id}/ubah`);
+          navigate(`/finance-ho/jurnal-umum/${id}/ubah`, { state: { newTab: true } });
         }}
       />
 
@@ -248,7 +248,7 @@ export default function JurnalUmum() {
               <option value="POSTED">Diposting</option>
               <option value="REVERSED">Dibalik</option>
             </FieldSelect>
-            <PrimaryButton onClick={() => navigate("/finance-ho/jurnal-umum/baru")} icon={HiOutlinePlus}>Jurnal manual</PrimaryButton>
+            <PrimaryButton onClick={() => navigate("/finance-ho/jurnal-umum/baru", { state: { newTab: true } })} icon={HiOutlinePlus}>Jurnal manual</PrimaryButton>
             <RefreshButton onClick={() => { fetchJournals(pagination.page); setStaleTick((n) => n + 1); }} spinning={loading} />
           </PageHeader>
 

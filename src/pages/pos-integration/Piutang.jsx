@@ -22,6 +22,7 @@ import { filterQuery } from "./FocFilter";
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
 const th = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slate-400";
+const thPad = th.replace("px-3", "px-4"); // modal rincian piutang: sejajar dengan sel (px-4)
 const dmy = (d) => (d ? `${String(d).slice(8, 10)}/${String(d).slice(5, 7)}/${String(d).slice(0, 4)}` : "-");
 // Nominal ringkas agar tujuh kolom umur muat tanpa menggeser layar ke samping
 const short = (n) => {
@@ -74,27 +75,27 @@ function DetailModal({ c, onClose, onNota }) {
   return createPortal(
     <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+      <div className="relative flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-5">
           <div>
             <h3 className="text-base font-extrabold text-slate-900">{c.customer}</h3>
             <p className="text-[11px] text-slate-500">{c.phone ? `${c.phone} · ` : ""}{c.count} nota tertunggak · total <strong className="text-slate-800">Rp {rp(c.amount)}</strong> · tertua {c.oldest} hari</p>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"><HiOutlineXMark className="h-5 w-5" /></button>
         </div>
-        <div className="overflow-auto">
+        <div className="overflow-y-auto overflow-x-hidden px-3 pb-3 pt-2">
           <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 border-b border-slate-100 bg-slate-50"><tr><th className={th}>Tanggal</th><th className={th}>No. nota</th><th className={th}>Cabang</th><th className={cn(th, "text-right")}>Tagihan</th><th className={cn(th, "text-right")}>Dibayar</th><th className={cn(th, "text-right")}>Sisa</th><th className={cn(th, "text-center")}>Umur</th></tr></thead>
+            <thead className="sticky top-0 border-b border-slate-100 bg-slate-50"><tr><th className={thPad}>Tanggal</th><th className={thPad}>No. nota</th><th className={thPad}>Cabang</th><th className={cn(thPad, "text-right")}>Tagihan</th><th className={cn(thPad, "text-right")}>Dibayar</th><th className={cn(thPad, "text-right")}>Sisa</th><th className={cn(thPad, "text-center")}>Umur</th></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {c.notes.map((n) => (
                 <tr key={n.id} onClick={() => onNota(n.id)} className="cursor-pointer hover:bg-brand-50/40">
-                  <td className="whitespace-nowrap px-3 py-2.5 tabular-nums text-slate-500">{dmy(n.order_date)}</td>
-                  <td className="px-3 py-2.5 font-mono font-bold text-brand-700">{n.order_no}</td>
-                  <td className="px-3 py-2.5 text-slate-600">{n.outlet_name}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums text-slate-700">{rp(n.grand_total)}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums text-slate-500">{rp(n.paid_amount)}</td>
-                  <td className="px-3 py-2.5 text-right font-bold tabular-nums text-slate-900">{rp(n.sisa)}</td>
-                  <td className="px-3 py-2.5 text-center"><span className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold", ageTone(n.age))}>{n.age} hari</span></td>
+                  <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-500">{dmy(n.order_date)}</td>
+                  <td className="px-4 py-3 font-mono font-bold text-brand-700">{n.order_no}</td>
+                  <td className="px-4 py-3 text-slate-600">{n.outlet_name}</td>
+                  <td className="px-4 py-3 text-right tabular-nums text-slate-700">{rp(n.grand_total)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums text-slate-500">{rp(n.paid_amount)}</td>
+                  <td className="px-4 py-3 text-right font-bold tabular-nums text-slate-900">{rp(n.sisa)}</td>
+                  <td className="px-4 py-3 text-center"><span className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold", ageTone(n.age))}>{n.age} hari</span></td>
                 </tr>
               ))}
             </tbody>

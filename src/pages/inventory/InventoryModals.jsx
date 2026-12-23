@@ -8,6 +8,7 @@ import { MOVE_CLS, fmtQty, todayStr } from "./utils";
 
 export const CENTRAL = "central";
 const th = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wide text-slate-500";
+const thPad = th.replace("px-3", "px-4") + " text-center"; // tabel Riwayat Stok: sejajar dengan sel (px-4)
 
 // Riwayat pergerakan stok satu item (cabang: log POS; Gudang Sentral: log alfi)
 export function LogModal({ outletId, row, onClose }) {
@@ -19,25 +20,25 @@ export function LogModal({ outletId, row, onClose }) {
   return createPortal(
     <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={onClose} />
-      <div className="relative flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-        <div className="flex items-start justify-between border-b border-slate-100 p-5">
+      <div className="relative flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="flex items-start justify-between border-b border-slate-100 px-6 py-5">
           <div><h3 className="text-base font-bold text-slate-800">Riwayat Stok</h3><p className="text-xs text-slate-500">{row.item_name} · {row.item_unit || row.unit}</p></div>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="Tutup"><HiOutlineXMark className="h-5 w-5" /></button>
         </div>
-        <div className="overflow-auto">
+        <div className="overflow-auto px-3 pb-3 pt-2">
           {err ? <p className="p-5 text-xs text-rose-600">{err}</p> : !logs ? <p className="p-10 text-center text-xs text-slate-400">Memuat...</p> : logs.length === 0 ? <p className="p-10 text-center text-xs text-slate-400">Belum ada riwayat.</p> : (
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-100 bg-slate-50"><tr><th className={th}>Waktu</th><th className={th}>Tipe</th><th className={cn(th, "text-right")}>Qty</th><th className={cn(th, "text-right")}>Sebelum</th><th className={cn(th, "text-right")}>Sesudah</th><th className={th}>Petugas</th><th className={th}>Catatan</th></tr></thead>
+              <thead className="border-b border-slate-100 bg-slate-50"><tr><th className={cn(thPad, "!text-left")}>Waktu</th><th className={thPad}>Tipe</th><th className={thPad}>Qty</th><th className={thPad}>Sebelum</th><th className={thPad}>Sesudah</th><th className={thPad}>Petugas</th><th className={cn(thPad, "!text-left")}>Catatan</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {logs.map((l) => (
                   <tr key={l.id}>
-                    <td className="whitespace-nowrap px-3 py-2 text-slate-500">{dmyTime(l.created_at)}</td>
-                    <td className="px-3 py-2"><span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-bold", MOVE_CLS[l.movement_type] || "border-slate-200 bg-slate-50 text-slate-600")}>{l.movement_type}</span></td>
-                    <td className="px-3 py-2 text-right tabular-nums">{fmtQty(l.qty)}</td>
-                    <td className="px-3 py-2 text-right tabular-nums text-slate-500">{fmtQty(l.qty_before)}</td>
-                    <td className="px-3 py-2 text-right font-semibold tabular-nums">{fmtQty(l.qty_after)}</td>
-                    <td className="px-3 py-2 text-slate-600">{l.employee_name || "-"}</td>
-                    <td className="max-w-[200px] px-3 py-2 text-slate-500"><span className="line-clamp-2" title={l.notes}>{l.notes || "-"}</span></td>
+                    <td className="whitespace-nowrap px-4 py-3 text-left align-middle text-slate-500">{dmyTime(l.created_at)}</td>
+                    <td className="px-4 py-3 text-center align-middle"><span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-bold", MOVE_CLS[l.movement_type] || "border-slate-200 bg-slate-50 text-slate-600")}>{l.movement_type}</span></td>
+                    <td className="px-4 py-3 text-center align-middle tabular-nums">{fmtQty(l.qty)}</td>
+                    <td className="px-4 py-3 text-center align-middle tabular-nums text-slate-500">{fmtQty(l.qty_before)}</td>
+                    <td className="px-4 py-3 text-center align-middle font-semibold tabular-nums">{fmtQty(l.qty_after)}</td>
+                    <td className="px-4 py-3 text-center align-middle text-slate-600">{l.employee_name || "-"}</td>
+                    <td className="max-w-[260px] px-4 py-3 text-left align-middle text-slate-500"><span className="line-clamp-2" title={l.notes}>{l.notes || "-"}</span></td>
                   </tr>
                 ))}
               </tbody>

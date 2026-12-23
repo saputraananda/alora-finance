@@ -171,8 +171,8 @@ export default function NotaModal({ transactionId, orderNo, onClose }) {
                     <div className="flex items-center gap-2">
                       <span className="rounded-lg p-1.5" style={{ background: "rgb(var(--brand-800) / 0.1)", color: WINE }}><HiOutlineReceiptPercent className="h-3.5 w-3.5" /></span>
                       <div>
-                        <p className="text-xs font-black text-slate-800">QR Tracking</p>
-                        <p className="text-[10px] text-slate-400">{n.tracking_url ? "Tautan lacak status nota" : "QR tidak tersedia di alfi"}</p>
+                        <p className="text-xs font-black text-slate-800">Status Nota</p>
+                        <p className="text-[10px] text-slate-400">Status dan progres pengerjaan</p>
                       </div>
                     </div>
                     <div className="mt-3 rounded-xl border border-slate-200 bg-white px-2.5 py-2">
@@ -183,7 +183,7 @@ export default function NotaModal({ transactionId, orderNo, onClose }) {
                       <p>Status: <span className={`font-extrabold ${statusColor}`}>{status}{method ? ` · ${method}` : ""}</span></p>
                       <p>Progress: <span className="font-extrabold" style={{ color: WINE }}>{Math.round(pct)}%</span></p>
                     </div>
-                    {n.tracking_url && <a href={n.tracking_url} target="_blank" rel="noreferrer" className="mt-2 inline-block break-all text-[10px] font-bold underline" style={{ color: WINE }}>Buka halaman tracking</a>}
+                    {n.tracking_url && <a href={n.tracking_url} target="_blank" rel="noreferrer" className="mt-2 inline-block break-all text-[10px] font-bold underline" style={{ color: WINE }}>Lacak di POS</a>}
                   </Card>
                 </div>
               </div>

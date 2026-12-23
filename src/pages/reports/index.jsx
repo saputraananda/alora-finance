@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { HiOutlineDocumentChartBar, HiOutlinePrinter, HiOutlineTableCells } from "react-icons/hi2";
+import { createPortal } from "react-dom";
+import { HiOutlineDocumentChartBar, HiOutlinePrinter, HiOutlineTableCells, HiOutlineXMark } from "react-icons/hi2";
 import { api } from "../../lib/api";
 import { currentCutoffKey, cutoffMonthLabel } from "../../lib/cutoff";
 import PeriodFilter, { periodText } from "../../components/ui/PeriodFilter";
@@ -42,7 +43,7 @@ function ProfitLoss({ d, compare, glLink }) {
         {list.map((a) => (
           <tr key={a.id} className="hover:bg-slate-50/60">
             <td className="px-3 py-2">
-              <Link to={glLink(a.id)} className="hover:text-brand-700 hover:underline" title="Telusuri di Buku Besar">
+              <Link state={{ newTab: true }} to={glLink(a.id)} className="hover:text-brand-700 hover:underline" title="Telusuri di Buku Besar">
                 <span className="mr-1.5 font-mono text-slate-400">{a.code}</span><span className="font-semibold text-slate-800">{a.name}</span>
               </Link>
             </td>
@@ -205,8 +206,56 @@ function Aging({ d }) {
 
 // ═════════════════════════ AGING HUTANG ══════════════════════════════════
 // Sama seperti Aging piutang: kartu bisa diklik untuk menyaring tabel vendor per kelompok umur.
+// Rincian hutang satu vendor: semua pengajuan kredit yang belum lunas, yang paling lewat jatuh tempo di atas.
+function VendorHutangModal({ v, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  const thp = th.replace("px-3", "px-4");
+  return createPortal(
+    <div className="fixed inset-0 z-[9990] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative flex max-h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
+        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-5">
+          <div>
+            <h3 className="text-base font-extrabold text-slate-900">{v.vendor}</h3>
+            <p className="text-[11px] text-slate-500">{v.count} pengajuan belum lunas · total <strong className="text-slate-800">Rp {rp(v.amount)}</strong>{v.max_overdue ? <> · terlama lewat {rp(v.max_overdue)} hari</> : null}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Tutup" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"><HiOutlineXMark className="h-5 w-5" /></button>
+        </div>
+        <div className="overflow-auto px-3 pb-3 pt-2">
+          <table className="w-full text-left text-xs">
+            <thead className="sticky top-0 border-b border-slate-100 bg-slate-50"><tr><th className={thp}>Pengajuan</th><th className={thp}>Item</th><th className={thp}>Jatuh tempo</th><th className={cn(thp, "text-right")}>Tagihan</th><th className={cn(thp, "text-right")}>Dibayar</th><th className={cn(thp, "text-right")}>Sisa</th><th className={cn(thp, "text-center")}>Umur</th></tr></thead>
+            <tbody className="divide-y divide-slate-100">
+              {v.items.map((it, i) => (
+                <tr key={`${it.pr_code}-${i}`}>
+                  <td className="whitespace-nowrap px-4 py-3 font-mono font-bold text-brand-700">{it.pr_code}</td>
+                  <td className="px-4 py-3 text-slate-700">{it.item || "-"}</td>
+                  <td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-500">{it.due_date ? dmy(it.due_date) : "-"}</td>
+                  <td className="px-4 py-3 text-right tabular-nums text-slate-700">{rp(it.total)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums text-slate-500">{rp(it.paid)}</td>
+                  <td className="px-4 py-3 text-right font-bold tabular-nums text-slate-900">{rp(it.sisa)}</td>
+                  <td className="px-4 py-3 text-center">
+                    {it.overdue == null ? <span className="text-slate-400">Tanpa jatuh tempo</span>
+                      : it.overdue > 0 ? <span className="whitespace-nowrap rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">Lewat {rp(it.overdue)} hari</span>
+                      : <span className="whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-bold text-slate-600">Belum jatuh tempo</span>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 function ApAging({ d }) {
   const [sel, setSel] = useState("");
+  const [vendorOpen, setVendorOpen] = useState(null);
   const card = (on) => cn("rounded-2xl border bg-white p-4 text-left transition hover:border-brand-300", on ? "border-brand-500 ring-2 ring-brand-500/15" : "border-slate-200");
   const selIdx = d.buckets.findIndex((b) => b.key === sel);
   const rows = sel ? d.top_by_bucket?.[sel] || [] : d.top_vendors;
@@ -228,8 +277,8 @@ function ApAging({ d }) {
           <tbody className="divide-y divide-slate-100">
             {rows.length === 0 && <tr><td colSpan={8} className="px-3 py-8 text-center text-slate-400">{sel ? "Tidak ada hutang di kelompok ini." : "Tidak ada hutang kredit yang belum lunas."}</td></tr>}
             {rows.map((v) => (
-              <tr key={v.vendor} className="hover:bg-slate-50/60">
-                <td className="px-3 py-2 font-semibold text-slate-800" title={v.items.map((it) => `${it.pr_code} · ${it.item || "-"} · sisa Rp ${rp(it.sisa)}`).join("\n")}>{v.vendor} <span className="font-normal text-slate-400">· {v.count} pengajuan</span></td>
+              <tr key={v.vendor} onClick={() => setVendorOpen(v)} className="cursor-pointer hover:bg-slate-50/60">
+                <td className="px-3 py-2 font-semibold text-slate-800" title="Klik untuk melihat rincian pengajuan">{v.vendor} <span className="font-normal text-slate-400">· {v.count} pengajuan</span></td>
                 {v.buckets.map((x, k) => <td key={k} className={cn("px-3 py-2 text-right tabular-nums", k === selIdx ? "bg-brand-50/50 font-semibold text-slate-800" : "text-slate-600")}>{x ? rp(x) : "-"}</td>)}
                 <td className="px-3 py-2 text-right font-semibold tabular-nums">{rp(v.amount)}</td>
                 <td className={cn("px-3 py-2 text-right tabular-nums", v.max_overdue ? "font-semibold text-rose-600" : "text-slate-400")}>{v.max_overdue ? `${rp(v.max_overdue)} hari` : "-"}</td>
@@ -237,8 +286,9 @@ function ApAging({ d }) {
             ))}
           </tbody>
         </table>
-        <p className="border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-500">Sisa hutang pengajuan kredit ke vendor (dari SuperApp), dihitung dari tanggal jatuh tempo; tanpa jatuh tempo dianggap belum jatuh tempo. Tidak dibagi per cabang, jadi filter Cabang dan Periode tidak berpengaruh. Arahkan kursor ke nama vendor untuk melihat pengajuannya. Per {dmy(d.as_of)}.</p>
+        <p className="border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-500">Sisa hutang pengajuan kredit ke vendor (dari SuperApp), dihitung dari tanggal jatuh tempo; tanpa jatuh tempo dianggap belum jatuh tempo. Tidak dibagi per cabang, jadi filter Cabang dan Periode tidak berpengaruh. Klik baris vendor untuk melihat rincian pengajuannya. Per {dmy(d.as_of)}.</p>
       </div>
+      {vendorOpen && <VendorHutangModal v={vendorOpen} onClose={() => setVendorOpen(null)} />}
     </div>
   );
 }
@@ -337,7 +387,7 @@ function CashFlow({ d, compare, glLink }) {
                 {s.rows.map((r) => (
                   <tr key={r.id} className="hover:bg-slate-50/60">
                     <td className="px-3 py-2">
-                      <Link to={glLink(r.id)} className="hover:text-brand-700 hover:underline" title="Telusuri di Buku Besar">
+                      <Link state={{ newTab: true }} to={glLink(r.id)} className="hover:text-brand-700 hover:underline" title="Telusuri di Buku Besar">
                         <span className="mr-1.5 font-mono text-slate-400">{r.code}</span><span className="font-semibold text-slate-800">{r.name}</span>
                       </Link>
                     </td>

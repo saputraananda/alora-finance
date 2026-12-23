@@ -411,10 +411,10 @@ export default function COA() {
                 </div>
 
                 {/* Tombol Lihat di Buku Besar */}
-                <div className="pt-3">
-                  <Link
+                <div className="border-t border-slate-100 pt-3">
+                  <Link state={{ newTab: true }}
                     to={`/finance-ho/general-ledger?tab=ledger&account_id=${selectedAccount.id}`}
-                    className="flex w-full items-center justify-center rounded-lg border border-brand-800 bg-white py-2.5 px-4 text-xs sm:text-sm font-semibold text-brand-800 hover:bg-brand-50/40 transition shadow-xs"
+                    className="flex w-full items-center justify-center rounded-lg bg-brand-50 py-2 px-3 text-xs font-semibold text-brand-800 hover:bg-brand-100 transition"
                   >
                     <span>Lihat di buku besar</span>
                   </Link>
