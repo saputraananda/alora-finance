@@ -1,13 +1,15 @@
 import { pool as alfiPool, myWaschenPool } from '../db/pool.js';
 import { loadMe } from './pengajuanAccess.js';
 import { posStockWriteOn } from './posStockGuard.js';
+import { getWarehouseId, applyWhMovement } from './wmsStock.js';
 
 // ═════════════════════════════════════════════════════════════════════════════
 // FAKTUR PEMBELIAN — logika bersama (dari tab Faktur dan dari Bayar pengajuan)
 //   · rincian barang (Inventory POS / item baru), gudang tujuan (0 = Gudang Sentral, selain itu cabang POS)
 //   · akun biaya per item → dijumlah per akun menjadi baris Debit di Bayar pengajuan
 //   · stok bertambah: gudang cabang → POS tr_inventory_stock + tr_inventory_log 'In' (izin user 2026-12-18);
-//     Gudang Sentral → tr_central_stock (alfi; belum ada di POS)
+//     Gudang Sentral = Warehouse Alora (sama dengan SuperApp) → tr_wh_stock + tr_wh_log di POS.
+//     Barang di luar katalog inventory tidak bisa masuk gudang (faktur tetap tersimpan, stok tidak ditambah).
 //   · faktur TIDAK membuat jurnal sendiri
 // ═════════════════════════════════════════════════════════════════════════════
 
@@ -132,6 +134,8 @@ export async function saveFaktur(data, { prId = null, prCode = null, diffReason 
     await pconn.beginTransaction();
     const no = await nextFakturNo(aconn, data.payDate);
     let posSkipped = 0;
+    const noStock = [];
+    const warehouseId = data.items.some((x) => !x.outletId && x.itemId) ? await getWarehouseId() : null;
     const [h] = await aconn.query(
       `INSERT INTO tr_purchase_voucher (voucher_no, pr_id, pr_code, vendor_id, vendor_name, ref_no, bank_account_id, pay_date, termin, amount, note, diff_reason, created_by)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -166,22 +170,19 @@ export async function saveFaktur(data, { prId = null, prCode = null, diffReason 
            VALUES (?, ?, ?, 'In', ?, ?, ?, ?, 'purchase_voucher', ?, ?)`,
           [x.outletId, x.itemId, s.id, x.qty, before, after, employeeId, h.insertId, `Faktur pembelian ${no}`]
         );
+      } else if (x.itemId) {
+        await applyWhMovement(pconn, {
+          warehouseId, itemId: x.itemId, movement: 'IN', qty: x.qty, unitPrice: x.price,
+          referenceType: 'purchase_voucher', referenceId: h.insertId, employeeId: employeeId || null, notes: `Faktur pembelian ${no}`,
+        });
       } else {
-        const key = x.itemId ? `i:${x.itemId}` : `n:${x.name.toLowerCase()}`;
-        await aconn.query(`INSERT INTO tr_central_stock (item_key, item_id, item_name, unit, qty) VALUES (?, ?, ?, ?, 0) ON DUPLICATE KEY UPDATE unit = COALESCE(unit, VALUES(unit))`, [key, x.itemId, x.name, x.unit]);
-        const [[cs]] = await aconn.query(`SELECT id, qty FROM tr_central_stock WHERE item_key = ? FOR UPDATE`, [key]);
-        const before = Number(cs.qty) || 0;
-        const after = q3(before + x.qty);
-        await aconn.query(`UPDATE tr_central_stock SET qty = ? WHERE id = ?`, [after, cs.id]);
-        await aconn.query(
-          `INSERT INTO tr_central_stock_log (stock_id, movement, qty, qty_before, qty_after, reference_type, reference_id, notes, created_by) VALUES (?, 'In', ?, ?, ?, 'purchase_voucher', ?, ?, ?)`,
-          [cs.id, x.qty, before, after, h.insertId, `Faktur pembelian ${no}`, actor]
-        );
+        noStock.push(x.name);
       }
     }
     await pconn.commit();
     await aconn.commit();
-    return { id: h.insertId, voucher_no: no, pos_stock_skipped: posSkipped };
+    const stockNote = noStock.length ? ` Stok gudang tidak ditambah untuk barang di luar katalog inventory: ${noStock.join(', ')}.` : '';
+    return { id: h.insertId, voucher_no: no, pos_stock_skipped: posSkipped, stock_note: stockNote };
   } catch (err) {
     await pconn.rollback().catch(() => {});
     await aconn.rollback().catch(() => {});

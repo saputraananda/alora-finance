@@ -1,13 +1,15 @@
 import { pool as alfiPool, myWaschenPool, mainPool, getUserNames } from '../../db/pool.js';
 import { posStockWriteOn, POS_STOCK_HOLD_MSG } from '../../utils/posStockGuard.js';
+import { getWarehouseId, applyWhMovement, inTransit, nowWib } from '../../utils/wmsStock.js';
+import { loadMe } from '../../utils/pengajuanAccess.js';
 
 // ════════════════════════════════════════════════════════════════════════════
 // INVENTORY
 // Stok, katalog item, outlet, dan log pergerakan dibaca dari POS my-waschen.
-// Menulis ke POS (izin user): Pemakaian Harian (2026-12-08); Stock Opname menyamakan stok dengan Aktual dan
-// Terima kiriman Gudang Sentral menambah stok cabang (2026-12-21) — tr_inventory_stock, tr_inventory_log, tr_stock_opname.
-// Di DB alfi: tr_inventory_opname (hasil opname), tr_central_stock(+_log) (Gudang Sentral),
-//   tr_central_transfer(+_item) (Kirim ke Cabang), tr_store_request.
+// Menulis ke POS (izin user): Pemakaian Harian (2026-12-08); Stock Opname menyamakan stok dengan Aktual (2026-12-21).
+// Gudang Sentral = Warehouse Alora, gudang yang sama dengan SuperApp (2026-12-23): tr_wh_stock/log, tr_wh_transfer,
+//   tr_outlet_incoming, tr_stock_count. Kiriman disetujui outlet di POS; stok gudang berkurang saat itu.
+// Di DB alfi: tr_inventory_opname (hasil opname), tr_store_request. Tabel tr_central_* tidak dipakai lagi.
 // ════════════════════════════════════════════════════════════════════════════
 
 const isDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
@@ -195,23 +197,30 @@ async function lastPrices({ itemIds = [], names = [] }) {
 
 async function listCentralStock(req, res) {
   const search = clean(req.query.search, 60);
-  const params = [];
-  let where = '1=1';
-  if (search) { where = '(cs.item_name LIKE ? OR cs.unit LIKE ?)'; params.push(`%${search}%`, `%${search}%`); }
-  const [rows] = await alfiPool.query(
-    `SELECT cs.id, cs.item_id, cs.item_name, cs.unit, cs.qty,
-            COALESCE(SUM(CASE WHEN l.movement = 'In' THEN l.qty END), 0) AS qin,
-            COALESCE(SUM(CASE WHEN l.movement = 'Out' THEN l.qty END), 0) AS qout
-     FROM tr_central_stock cs LEFT JOIN tr_central_stock_log l ON l.stock_id = cs.id
-     WHERE ${where} GROUP BY cs.id ORDER BY cs.item_name`, params);
-  const pr = await lastPrices({ itemIds: rows.map((r) => r.item_id), names: rows.filter((r) => !r.item_id).map((r) => r.item_name) });
+  const warehouseId = await getWarehouseId();
+  const params = [warehouseId, warehouseId]; // [log, stok]
+  let where = 'ws.warehouse_id = ?';
+  if (search) { where += ' AND (i.code LIKE ? OR i.name LIKE ? OR u.symbol LIKE ?)'; params.push(`%${search}%`, `%${search}%`, `%${search}%`); }
+  const [rows] = await myWaschenPool.query(
+    `SELECT ws.item_id, ws.qty_current, i.name AS item_name, u.symbol AS unit, COALESCE(lg.qin, 0) AS qin, COALESCE(lg.qout, 0) AS qout
+     FROM tr_wh_stock ws
+     JOIN mst_inventory_item i ON i.id = ws.item_id
+     LEFT JOIN mst_unit u ON u.id = i.unit_id
+     LEFT JOIN (
+       SELECT item_id,
+              SUM(CASE WHEN movement = 'IN' THEN qty WHEN movement = 'SO' AND qty_after > qty_before THEN qty ELSE 0 END) AS qin,
+              SUM(CASE WHEN movement = 'OUT' THEN qty WHEN movement = 'SO' AND qty_after < qty_before THEN qty ELSE 0 END) AS qout
+       FROM tr_wh_log WHERE warehouse_id = ? GROUP BY item_id
+     ) lg ON lg.item_id = ws.item_id
+     WHERE ${where} ORDER BY i.name`, params);
+  const transit = await inTransit(myWaschenPool, warehouseId);
+  const pr = await lastPrices({ itemIds: rows.map((r) => r.item_id) });
   const data = rows.map((r) => {
-    const end = q3(r.qty);
+    const end = q3(r.qty_current);
     return {
-      id: r.id, central_id: r.id, item_id: r.item_id, item_name: r.item_name, item_unit: r.unit || '', owner_role: '',
-      qty_start: q3(end - n(r.qin) + n(r.qout)), qty_in: q3(r.qin), qty_out: q3(r.qout), qty_end: end, min_stock: null,
-      price: r.item_id ? pr.byId[r.item_id] ?? null : pr.byName[String(r.item_name).toLowerCase()] ?? null,
-      period_start: null, is_low: false,
+      id: r.item_id, central_id: r.item_id, item_id: r.item_id, item_name: r.item_name, item_unit: r.unit || '', owner_role: '',
+      qty_start: q3(end - n(r.qin) + n(r.qout)), qty_in: q3(r.qin), qty_out: q3(r.qout), qty_end: end,
+      in_transit: transit.get(Number(r.item_id)) || 0, min_stock: null, price: pr.byId[r.item_id] ?? null, period_start: null, is_low: false,
     };
   });
   res.json({ central: true, data, summary: { totalItems: data.length, lowStockCount: 0, totalQty: q3(data.reduce((a, r) => a + r.qty_end, 0)) } });
@@ -267,6 +276,7 @@ export async function listStock(req, res) {
       summary: { totalItems: n(sm.total_items), lowStockCount: n(sm.low_stock_count), totalQty: q3(sm.total_qty) },
     });
   } catch (e) {
+    if (e.http) return res.status(e.http).json({ message: e.message });
     console.error('[inventory.listStock]', e);
     res.status(500).json({ message: 'Gagal memuat stok inventory' });
   }
@@ -367,11 +377,12 @@ export async function saveDailyUsage(req, res) {
 
 // ── Stock Opname (tahap6) ────────────────────────────────────────────────────
 // Gudang = cabang POS atau Gudang Sentral (alfi). Silvi mengisi Aktual lalu Simpan.
-// Hasil disimpan di alfi tr_inventory_opname (Gudang Sentral: outlet_id 0, item_id = tr_central_stock.id) DAN stok
+// Hasil disimpan di alfi tr_inventory_opname (Gudang Sentral: outlet_id 0, item_id = item inventory) DAN stok
 // disamakan dengan Aktual (izin user 2026-12-21):
 //   • cabang: seperti "Set sisa" SuperApp → qty_opening = Aktual + Σ pemakaian sejak period_start, qty_current = Aktual,
 //     log In/Out (reference_type 'alfi_opname') di POS;
-//   • Gudang Sentral: tr_central_stock.qty = Aktual, log In/Out (reference_type 'opname') di alfi.
+//   • Gudang Sentral (Warehouse Alora): seperti SO Gudang SuperApp → tr_wh_stock/log + tr_stock_count; Aktual = barang yang ada di gudang
+//     (kiriman yang belum disetujui outlet sudah keluar fisik dan tidak ikut dihitung).
 // Selisih (Aktual ≠ stok sistem) wajib diberi keterangan.
 
 // GET /inventory/opname?outlet_id=<id|central>&date=&search=
@@ -384,10 +395,17 @@ export async function listOpname(req, res) {
     const search = clean(req.query.search, 60);
     let rows;
     if (central) {
-      const params = [];
-      let where = '1=1';
-      if (search) { where = 'item_name LIKE ?'; params.push(`%${search}%`); }
-      [rows] = await alfiPool.query(`SELECT id AS item_id, item_name, unit, qty AS qty_current FROM tr_central_stock WHERE ${where} ORDER BY item_name`, params);
+      // SO Gudang (sama dengan SuperApp): pembanding = stok − dalam pengiriman (barangnya sudah keluar fisik)
+      const warehouseId = await getWarehouseId();
+      const params = [warehouseId];
+      let where = 'ws.warehouse_id = ?';
+      if (search) { where += ' AND i.name LIKE ?'; params.push(`%${search}%`); }
+      const [wh] = await myWaschenPool.query(
+        `SELECT ws.item_id, i.name AS item_name, u.symbol AS unit, ws.qty_current
+         FROM tr_wh_stock ws JOIN mst_inventory_item i ON i.id = ws.item_id LEFT JOIN mst_unit u ON u.id = i.unit_id
+         WHERE ${where} ORDER BY i.name`, params);
+      const transit = await inTransit(myWaschenPool, warehouseId);
+      rows = wh.map((r) => ({ ...r, qty_current: n(r.qty_current) - (transit.get(Number(r.item_id)) || 0) }));
     } else {
       const where = ['s.outlet_id = ?', 's.is_active = 1'];
       const params = [outletId];
@@ -410,6 +428,7 @@ export async function listOpname(req, res) {
       }),
     });
   } catch (e) {
+    if (e.http) return res.status(e.http).json({ message: e.message });
     console.error('[inventory.listOpname]', e);
     res.status(500).json({ message: 'Gagal memuat stock opname' });
   }
@@ -429,10 +448,12 @@ export async function saveOpname(req, res) {
     if (l.qty_actual === '' || l.qty_actual === null || l.qty_actual === undefined || !(Number(l.qty_actual) >= 0)) return res.status(400).json({ message: 'Aktual harus angka 0 atau lebih' });
   }
   const aconn = await alfiPool.getConnection();
-  const pconn = central ? null : await myWaschenPool.getConnection();
+  const pconn = await myWaschenPool.getConnection();
   try {
+    const warehouseId = central ? await getWarehouseId() : null;
+    const employeeId = central ? (await loadMe(req))?.employee_id || null : null;
     await aconn.beginTransaction();
-    if (pconn) await pconn.beginTransaction();
+    await pconn.beginTransaction();
     let saved = 0;
     for (const l of lines) {
       const key = n(l.item_id);
@@ -440,16 +461,25 @@ export async function saveOpname(req, res) {
       const note = clean(l.note, 500);
       let name; let unit; let system;
       if (central) {
-        const [[cs]] = await aconn.query('SELECT id, item_name, unit, qty FROM tr_central_stock WHERE id = ? FOR UPDATE', [key]);
-        if (!cs) throw Object.assign(new Error('Item Gudang Sentral tidak ditemukan'), { http: 400 });
-        name = cs.item_name; unit = cs.unit; system = q3(cs.qty);
+        const [[ws]] = await pconn.query(
+          `SELECT ws.qty_current, i.name AS item_name, u.symbol AS unit FROM tr_wh_stock ws
+           JOIN mst_inventory_item i ON i.id = ws.item_id LEFT JOIN mst_unit u ON u.id = i.unit_id
+           WHERE ws.warehouse_id = ? AND ws.item_id = ? FOR UPDATE`, [warehouseId, key]);
+        if (!ws) throw Object.assign(new Error('Item Gudang Sentral tidak ditemukan'), { http: 400 });
+        const moving = (await inTransit(pconn, warehouseId)).get(key) || 0;
+        name = ws.item_name; unit = ws.unit; system = q3(n(ws.qty_current) - moving);
         const diff = q3(actual - system);
         if (diff !== 0 && !note) throw Object.assign(new Error(`Keterangan selisih ${name} wajib diisi`), { http: 400 });
         if (diff !== 0) {
-          await aconn.query('UPDATE tr_central_stock SET qty = ? WHERE id = ?', [actual, cs.id]);
-          await aconn.query(
-            `INSERT INTO tr_central_stock_log (stock_id, movement, qty, qty_before, qty_after, reference_type, notes, created_by) VALUES (?, ?, ?, ?, ?, 'opname', ?, ?)`,
-            [cs.id, diff > 0 ? 'In' : 'Out', Math.abs(diff), system, actual, `Stock opname ${date}: ${note}`.slice(0, 255), uid]);
+          const moved = await applyWhMovement(pconn, {
+            warehouseId, itemId: key, movement: 'SO', qty: q3(actual + moving),
+            referenceType: 'stock_count', employeeId, notes: `SO Gudang — ${note}`,
+          });
+          const [ins] = await pconn.query(
+            `INSERT INTO tr_stock_count (location_type, location_id, item_id, qty_counted, qty_system_before, source, employee_id, counted_at, notes)
+             VALUES ('warehouse', ?, ?, ?, ?, 'management', ?, ?, ?)`,
+            [warehouseId, key, actual, system, employeeId, nowWib(), note]);
+          await pconn.query('UPDATE tr_wh_log SET reference_id = ? WHERE id = ?', [ins.insertId, moved.logId]);
         }
       } else {
         const [[s]] = await pconn.query(
@@ -481,181 +511,140 @@ export async function saveOpname(req, res) {
         [outletId, key, name, unit || null, date, system, actual, q3(actual - system), note || null, uid]);
       saved += 1;
     }
-    if (pconn) await pconn.commit();
+    await pconn.commit();
     await aconn.commit();
     res.json({ message: `Stock opname tersimpan (${saved} item), stok disamakan dengan Aktual`, saved });
   } catch (e) {
-    if (pconn) await pconn.rollback().catch(() => {});
+    await pconn.rollback().catch(() => {});
     await aconn.rollback().catch(() => {});
     if (e.http) return res.status(e.http).json({ message: e.message });
     console.error('[inventory.saveOpname]', e);
     res.status(500).json({ message: 'Gagal menyimpan stock opname' });
   } finally {
     aconn.release();
-    if (pconn) pconn.release();
+    pconn.release();
   }
 }
 
-// ── Gudang Sentral: riwayat & Kirim ke Cabang (tahap6) ─────────────────────────
-// Dua langkah: Kirim (stok Gudang Sentral berkurang, status SENT) → Terima di alfi (qty diterima menambah stok cabang
-// di POS seperti Restock SuperApp: qty_opening dan qty_current naik, log In reference_type 'central_transfer').
+// ── Gudang Sentral: riwayat & Kirim ke Cabang ─────────────────────────────────
+// Alur sama dengan SuperApp: Kirim membuat kiriman 'Dikirim' (stok gudang belum berkurang), outlet menyetujui atau
+// menolak di POS. Kiriman dari SuperApp ikut tampil di sini karena tabelnya sama.
 
-// GET /inventory/central/:id/logs
+// GET /inventory/central/:id/logs  (:id = item_id)
 export async function centralLogs(req, res) {
   try {
-    const [rows] = await alfiPool.query(
-      `SELECT id, movement AS movement_type, qty, qty_before, qty_after, reference_type, notes, created_by, created_at
-       FROM tr_central_stock_log WHERE stock_id = ? ORDER BY id DESC LIMIT 100`, [n(req.params.id)]);
-    const names = await getUserNames(rows.map((r) => r.created_by));
-    res.json({ data: rows.map((r) => ({ ...r, qty: n(r.qty), qty_before: n(r.qty_before), qty_after: n(r.qty_after), employee_name: names.get(Number(r.created_by)) || null })) });
+    const warehouseId = await getWarehouseId();
+    const [rows] = await myWaschenPool.query(
+      `SELECT id, movement, qty, qty_before, qty_after, reference_type, notes, employee_id, created_at
+       FROM tr_wh_log WHERE warehouse_id = ? AND item_id = ? ORDER BY id DESC LIMIT 100`, [warehouseId, n(req.params.id)]);
+    const emp = await employeeMap(rows.map((r) => r.employee_id));
+    const type = (r) => (r.movement === 'IN' ? 'In' : r.movement === 'OUT' ? 'Out' : r.movement === 'SELISIH_KIRIM' ? 'Selisih kirim' : n(r.qty_after) >= n(r.qty_before) ? 'In' : 'Out');
+    res.json({ data: rows.map((r) => ({ ...r, movement_type: type(r), qty: n(r.qty), qty_before: n(r.qty_before), qty_after: n(r.qty_after), employee_name: emp[r.employee_id] || null })) });
   } catch (e) {
+    if (e.http) return res.status(e.http).json({ message: e.message });
     console.error('[inventory.centralLogs]', e);
     res.status(500).json({ message: 'Gagal memuat riwayat Gudang Sentral' });
   }
 }
 
-async function nextTransferNo(conn) {
-  const ym = yymm(todayWib());
-  const [[r]] = await conn.query(`SELECT transfer_no FROM tr_central_transfer WHERE transfer_no LIKE ? ORDER BY transfer_no DESC LIMIT 1 FOR UPDATE`, [`KC-${ym}-%`]);
-  const seq = r ? Number(String(r.transfer_no).split('-').pop()) + 1 : 1;
-  return `KC-${ym}-${String(seq).padStart(4, '0')}`;
-}
-
-// POST /inventory/central/transfers { to_outlet_id, via, notes, lines:[{central_id, qty}] }
+// POST /inventory/central/transfers { to_outlet_id, via, notes, lines:[{central_id (= item_id), qty}] }
 export async function createTransfer(req, res) {
   const toOutlet = n(req.body?.to_outlet_id);
   const via = clean(req.body?.via, 120);
   const notes = clean(req.body?.notes, 255);
   const raw = Array.isArray(req.body?.lines) ? req.body.lines : [];
-  const lines = raw.map((l) => ({ id: n(l.central_id), qty: q3(l.qty) })).filter((l) => l.id);
+  const lines = raw.map((l) => ({ id: n(l.central_id), qty: Math.round((Number(l.qty) || 0) * 100) / 100 })).filter((l) => l.id);
   if (!toOutlet) return res.status(400).json({ message: 'Pilih gudang tujuan' });
   if (!via) return res.status(400).json({ message: 'Isi "Kirim via"' });
   if (!lines.length) return res.status(400).json({ message: 'Isi minimal 1 item' });
   if (lines.some((l) => !(l.qty > 0))) return res.status(400).json({ message: 'Qty kirim harus lebih dari 0' });
   if (new Set(lines.map((l) => l.id)).size !== lines.length) return res.status(400).json({ message: 'Item yang sama dipilih lebih dari sekali' });
-  const conn = await alfiPool.getConnection();
+  let conn;
   try {
+    const warehouseId = await getWarehouseId();
+    const employeeId = (await loadMe(req))?.employee_id || null;
     const [[outlet]] = await myWaschenPool.query('SELECT id, name FROM mst_outlet WHERE id = ?', [toOutlet]);
     if (!outlet) return res.status(400).json({ message: 'Gudang tujuan tidak ditemukan' });
+    conn = await myWaschenPool.getConnection();
     await conn.beginTransaction();
-    const picked = [];
+    const ids = lines.map((l) => l.id);
+    // Kunci stok gudang supaya dua pengiriman bersamaan tidak melebihi stok
+    const [stocks] = await conn.query(
+      `SELECT ws.item_id, ws.qty_current, i.name FROM tr_wh_stock ws JOIN mst_inventory_item i ON i.id = ws.item_id
+       WHERE ws.warehouse_id = ? AND ws.item_id IN (?) FOR UPDATE`, [warehouseId, ids]);
+    const stock = new Map(stocks.map((s) => [Number(s.item_id), s]));
+    const transit = await inTransit(conn, warehouseId);
     for (const l of lines) {
-      const [[cs]] = await conn.query('SELECT id, item_id, item_name, unit, qty FROM tr_central_stock WHERE id = ? FOR UPDATE', [l.id]);
-      if (!cs) throw Object.assign(new Error('Item Gudang Sentral tidak ditemukan'), { http: 400 });
-      if (!cs.item_id) throw Object.assign(new Error(`${cs.item_name} belum terdaftar di katalog inventory POS, jadi belum bisa dikirim ke cabang`), { http: 409 });
-      if (n(cs.qty) < l.qty) throw Object.assign(new Error(`Stok ${cs.item_name} di Gudang Sentral hanya ${q3(cs.qty)}`), { http: 409 });
-      picked.push({ ...cs, send: l.qty });
+      const s = stock.get(l.id);
+      if (!s) throw Object.assign(new Error('Item Gudang Sentral tidak ditemukan'), { http: 400 });
+      const available = q3(n(s.qty_current) - (transit.get(l.id) || 0));
+      if (l.qty > available) throw Object.assign(new Error(`Stok ${s.name} yang bisa dikirim hanya ${available}`), { http: 409 });
     }
-    const [st] = await myWaschenPool.query(
-      `SELECT item_id FROM tr_inventory_stock WHERE outlet_id = ? AND is_active = 1 AND item_id IN (?)`, [toOutlet, picked.map((p) => p.item_id)]);
-    const has = new Set(st.map((s) => s.item_id));
-    const missing = picked.filter((p) => !has.has(p.item_id));
-    if (missing.length) throw Object.assign(new Error(`${missing.map((m) => m.item_name).join(', ')} belum terdaftar di stok ${outlet.name}`), { http: 409 });
-    const no = await nextTransferNo(conn);
-    const [h] = await conn.query(
-      `INSERT INTO tr_central_transfer (transfer_no, to_outlet_id, to_outlet_name, via, notes, status, sent_by) VALUES (?, ?, ?, ?, ?, 'SENT', ?)`,
-      [no, toOutlet, outlet.name, via, notes || null, req.user?.id ?? null]);
-    for (const p of picked) {
+    // Harga = harga masuk terakhir per item (untuk nilai barang di outlet)
+    const [prices] = await conn.query(
+      `SELECT item_id, unit_price FROM tr_wh_log WHERE warehouse_id = ? AND movement = 'IN' AND unit_price IS NOT NULL AND item_id IN (?) ORDER BY id DESC`, [warehouseId, ids]);
+    const price = new Map();
+    prices.forEach((x) => { if (!price.has(Number(x.item_id))) price.set(Number(x.item_id), x.unit_price); });
+    const at = nowWib();
+    const [hdr] = await conn.query(
+      'INSERT INTO tr_wh_transfer (transfer_no, warehouse_id, notes, created_by, created_at) VALUES (?, ?, ?, ?, ?)',
+      [`TMP-${Date.now()}-${Math.round(Math.random() * 1e6)}`, warehouseId, [`Via ${via}`, notes].filter(Boolean).join(' · ').slice(0, 500), employeeId, at]);
+    const no = `DW-${at.slice(2, 10).replace(/-/g, '')}-${String(hdr.insertId).padStart(4, '0')}`; // nomor seperti SuperApp
+    await conn.query('UPDATE tr_wh_transfer SET transfer_no = ? WHERE id = ?', [no, hdr.insertId]);
+    for (const l of lines) {
       await conn.query(
-        `INSERT INTO tr_central_transfer_item (transfer_id, central_stock_id, item_id, item_name, unit, qty_sent) VALUES (?, ?, ?, ?, ?, ?)`,
-        [h.insertId, p.id, p.item_id, p.item_name, p.unit, p.send]);
-      const after = q3(n(p.qty) - p.send);
-      await conn.query('UPDATE tr_central_stock SET qty = ? WHERE id = ?', [after, p.id]);
-      await conn.query(
-        `INSERT INTO tr_central_stock_log (stock_id, movement, qty, qty_before, qty_after, reference_type, reference_id, notes, created_by) VALUES (?, 'Out', ?, ?, ?, 'central_transfer', ?, ?, ?)`,
-        [p.id, p.send, q3(p.qty), after, h.insertId, `Kirim ke ${outlet.name} (${no})`, req.user?.id ?? null]);
+        `INSERT INTO tr_outlet_incoming (outlet_id, item_id, source, source_id, warehouse_id, qty_expected, unit_price, status, created_at)
+         VALUES (?, ?, 'transfer', ?, ?, ?, ?, 'Dikirim', ?)`,
+        [toOutlet, l.id, hdr.insertId, warehouseId, l.qty, price.get(l.id) ?? null, at]);
     }
     await conn.commit();
-    res.json({ message: `${no} dikirim ke ${outlet.name}. Stok cabang bertambah setelah ditandai Diterima.`, id: h.insertId, transfer_no: no });
+    res.json({ message: `${no} dikirim ke ${outlet.name}. Stok berpindah setelah outlet menyetujui di POS.`, id: hdr.insertId, transfer_no: no });
   } catch (e) {
-    await conn.rollback().catch(() => {});
+    if (conn) await conn.rollback().catch(() => {});
     if (e.http) return res.status(e.http).json({ message: e.message });
     console.error('[inventory.createTransfer]', e);
     res.status(500).json({ message: 'Gagal mengirim barang' });
   } finally {
-    conn.release();
+    conn?.release();
   }
 }
 
-// GET /inventory/central/transfers?status=SENT|RECEIVED
+// GET /inventory/central/transfers?status=SENT|DONE — SENT = masih ada barang menunggu persetujuan outlet
 export async function listTransfers(req, res) {
   try {
-    const status = ['SENT', 'RECEIVED'].includes(req.query.status) ? req.query.status : null;
-    const [rows] = await alfiPool.query(
-      `SELECT * FROM tr_central_transfer ${status ? 'WHERE status = ?' : ''} ORDER BY (status = 'SENT') DESC, sent_at DESC LIMIT 100`, status ? [status] : []);
+    const done = req.query.status === 'DONE';
+    const warehouseId = await getWarehouseId();
+    const waiting = "EXISTS (SELECT 1 FROM tr_outlet_incoming w WHERE w.source = 'transfer' AND w.source_id = t.id AND w.status = 'Dikirim')";
+    const [rows] = await myWaschenPool.query(
+      `SELECT t.id, t.transfer_no, t.notes, t.created_by, t.created_at FROM tr_wh_transfer t
+       WHERE t.warehouse_id = ? AND ${done ? 'NOT ' : ''}${waiting} ORDER BY t.id DESC LIMIT 100`, [warehouseId]);
     const ids = rows.map((r) => r.id);
-    const [items] = ids.length ? await alfiPool.query('SELECT * FROM tr_central_transfer_item WHERE transfer_id IN (?) ORDER BY id', [ids]) : [[]];
-    const names = await getUserNames([...rows.map((r) => r.sent_by), ...rows.map((r) => r.received_by)]);
-    const [[cnt]] = await alfiPool.query(`SELECT COALESCE(SUM(status = 'SENT'), 0) AS sent, COALESCE(SUM(status = 'RECEIVED'), 0) AS received FROM tr_central_transfer`);
+    const [items] = ids.length ? await myWaschenPool.query(
+      `SELECT oi.id, oi.source_id, oi.qty_expected, oi.qty_received, oi.status, oi.notes, oi.received_by, oi.received_at, oi.cancel_reason,
+              o.name AS outlet_name, i.name AS item_name, u.symbol AS unit
+       FROM tr_outlet_incoming oi
+       LEFT JOIN mst_outlet o ON o.id = oi.outlet_id
+       LEFT JOIN mst_inventory_item i ON i.id = oi.item_id
+       LEFT JOIN mst_unit u ON u.id = i.unit_id
+       WHERE oi.source = 'transfer' AND oi.source_id IN (?) ORDER BY oi.id`, [ids]) : [[]];
+    const emp = await employeeMap([...rows.map((r) => r.created_by), ...items.map((i) => i.received_by)]);
+    const [[cnt]] = await myWaschenPool.query(
+      `SELECT COALESCE(SUM(${waiting}), 0) AS sent, COUNT(*) AS total FROM tr_wh_transfer t WHERE t.warehouse_id = ?`, [warehouseId]);
     res.json({
-      counts: { SENT: n(cnt.sent), RECEIVED: n(cnt.received) },
+      counts: { SENT: n(cnt.sent), DONE: n(cnt.total) - n(cnt.sent) },
       data: rows.map((r) => ({
-        ...r, sent_by_name: names.get(Number(r.sent_by)) || null, received_by_name: names.get(Number(r.received_by)) || null,
-        items: items.filter((i) => i.transfer_id === r.id).map((i) => ({ ...i, qty_sent: n(i.qty_sent), qty_received: i.qty_received == null ? null : n(i.qty_received) })),
+        id: r.id, transfer_no: r.transfer_no, notes: r.notes, sent_at: r.created_at, sent_by_name: emp[r.created_by] || null,
+        items: items.filter((i) => i.source_id === r.id).map((i) => ({
+          id: i.id, item_name: i.item_name, unit: i.unit, outlet_name: i.outlet_name, status: i.status,
+          qty_sent: n(i.qty_expected), qty_received: i.qty_received == null ? null : n(i.qty_received),
+          note: i.status === 'Dibatalkan' ? i.cancel_reason : i.notes, received_at: i.received_at, received_by_name: emp[i.received_by] || null,
+        })),
       })),
     });
   } catch (e) {
+    if (e.http) return res.status(e.http).json({ message: e.message });
     console.error('[inventory.listTransfers]', e);
     res.status(500).json({ message: 'Gagal memuat pengiriman' });
-  }
-}
-
-// POST /inventory/central/transfers/:id/receive { lines:[{id, qty_received}], note }
-export async function receiveTransfer(req, res) {
-  if (!posStockWriteOn()) return res.status(409).json({ message: POS_STOCK_HOLD_MSG });
-  const id = n(req.params.id);
-  const note = clean(req.body?.note, 255);
-  const input = Object.fromEntries((Array.isArray(req.body?.lines) ? req.body.lines : []).map((l) => [n(l.id), l.qty_received]));
-  const uid = req.user?.id ?? null;
-  const aconn = await alfiPool.getConnection();
-  const pconn = await myWaschenPool.getConnection();
-  try {
-    await aconn.beginTransaction();
-    await pconn.beginTransaction();
-    const [[t]] = await aconn.query('SELECT * FROM tr_central_transfer WHERE id = ? FOR UPDATE', [id]);
-    if (!t) throw Object.assign(new Error('Pengiriman tidak ditemukan'), { http: 404 });
-    if (t.status !== 'SENT') throw Object.assign(new Error(`${t.transfer_no} sudah ditandai Diterima`), { http: 409 });
-    const [items] = await aconn.query('SELECT * FROM tr_central_transfer_item WHERE transfer_id = ?', [id]);
-    let short = false;
-    for (const it of items) {
-      const v = input[it.id];
-      if (v === undefined || v === '' || v === null || !(Number(v) >= 0)) throw Object.assign(new Error(`Isi qty diterima untuk ${it.item_name}`), { http: 400 });
-      if (q3(v) > n(it.qty_sent)) throw Object.assign(new Error(`Qty diterima ${it.item_name} melebihi qty dikirim (${n(it.qty_sent)})`), { http: 400 });
-      if (q3(v) !== n(it.qty_sent)) short = true;
-    }
-    if (short && !note) throw Object.assign(new Error('Ada selisih antara qty dikirim dan diterima. Isi keterangannya.'), { http: 400 });
-    for (const it of items) {
-      const got = q3(input[it.id]);
-      await aconn.query('UPDATE tr_central_transfer_item SET qty_received = ? WHERE id = ?', [got, it.id]);
-      if (!(got > 0)) continue;
-      const [[s]] = await pconn.query(
-        'SELECT id, qty_opening, qty_current, period_start FROM tr_inventory_stock WHERE outlet_id = ? AND item_id = ? AND is_active = 1 LIMIT 1 FOR UPDATE', [t.to_outlet_id, it.item_id]);
-      if (!s) throw Object.assign(new Error(`${it.item_name} belum terdaftar di stok ${t.to_outlet_name}`), { http: 409 });
-      const [[u]] = await pconn.query(
-        `SELECT COALESCE(SUM(qty_used), 0) AS used FROM tr_stock_opname WHERE outlet_id = ? AND item_id = ? AND (? IS NULL OR usage_date >= ?)`,
-        [t.to_outlet_id, it.item_id, s.period_start, s.period_start]);
-      const before = n(s.qty_current);
-      const newOpening = q3(n(s.qty_opening) + got);
-      const after = q3(newOpening - n(u.used));
-      await pconn.query('UPDATE tr_inventory_stock SET qty_opening = ?, qty_current = ?, updated_at = NOW() WHERE id = ?', [newOpening, after, s.id]);
-      await pconn.query(
-        `INSERT INTO tr_inventory_log (outlet_id, item_id, stock_id, movement_type, qty, qty_before, qty_after, employee_id, reference_type, reference_id, notes)
-         VALUES (?, ?, ?, 'In', ?, ?, ?, ?, 'central_transfer', ?, ?)`,
-        [t.to_outlet_id, it.item_id, s.id, got, before, after, uid, id, `Kiriman Gudang Sentral ${t.transfer_no}`]);
-    }
-    await aconn.query(`UPDATE tr_central_transfer SET status = 'RECEIVED', received_by = ?, received_at = NOW(), receive_note = ? WHERE id = ?`, [uid, note || null, id]);
-    await pconn.commit();
-    await aconn.commit();
-    res.json({ message: `${t.transfer_no} diterima. Stok ${t.to_outlet_name} sudah bertambah.` });
-  } catch (e) {
-    await pconn.rollback().catch(() => {});
-    await aconn.rollback().catch(() => {});
-    if (e.http) return res.status(e.http).json({ message: e.message });
-    console.error('[inventory.receiveTransfer]', e);
-    res.status(500).json({ message: 'Gagal menandai diterima' });
-  } finally {
-    aconn.release();
-    pconn.release();
   }
 }
 

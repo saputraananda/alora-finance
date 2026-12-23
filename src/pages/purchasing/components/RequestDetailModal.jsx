@@ -404,7 +404,7 @@ export default function RequestDetailModal({ id, onClose, onChanged, direct = fa
             setFinished(true);
             const j = res.journal;
             const ok = j && ["DIJURNAL", "SUDAH", "DILEWATI"].includes(j.status);
-            const fk = res.faktur ? (res.faktur.error ? ` Faktur: ${res.faktur.error}` : ` Faktur ${res.faktur.voucher_no} tersimpan, stok bertambah.`) : "";
+            const fk = res.faktur ? (res.faktur.error ? ` Faktur: ${res.faktur.error}` : ` Faktur ${res.faktur.voucher_no} tersimpan${res.faktur.stock_note ? `.${res.faktur.stock_note}` : ", stok bertambah."}`) : "";
             setNotice(`${res.message}${j ? ` Jurnal: ${j.message}` : ""}${fk}`);
             if (!ok && j) setActionError("");
             reload();

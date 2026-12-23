@@ -31,16 +31,16 @@ function Modal({ title, subtitle, onClose, busy, children, footer, wide }) {
 }
 
 // Kirim ke Cabang (Gudang Sentral): item + qty (bisa tambah baris), gudang tujuan, kirim via.
-// Stok Gudang Sentral langsung berkurang; stok cabang di POS baru bertambah saat ditandai Diterima.
+// Stok gudang berkurang dan stok cabang bertambah saat outlet menyetujui kiriman di POS (sama dengan SuperApp).
 function KirimModal({ outlets, items, onClose, onSaved }) {
-  const sendable = items.filter((i) => i.item_id && i.qty_end > 0);
+  const sendable = items.map((i) => ({ ...i, available: Math.round((i.qty_end - (i.in_transit || 0)) * 100) / 100 })).filter((i) => i.available > 0);
   const [lines, setLines] = useState([{ central_id: "", qty: "" }]);
   const [to, setTo] = useState("");
   const [via, setVia] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const byId = useMemo(() => Object.fromEntries(items.map((i) => [String(i.central_id), i])), [items]);
+  const byId = useMemo(() => Object.fromEntries(sendable.map((i) => [String(i.central_id), i])), [items]);
   const setLine = (i, k, v) => setLines((p) => p.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
 
   const submit = async () => {
@@ -48,8 +48,8 @@ function KirimModal({ outlets, items, onClose, onSaved }) {
     const out = lines.filter((l) => l.central_id).map((l) => ({ central_id: Number(l.central_id), qty: Number(l.qty) }));
     if (!out.length) return setError("Pilih minimal 1 item");
     if (out.some((l) => !(l.qty > 0))) return setError("Qty kirim harus lebih dari 0");
-    const over = out.find((l) => l.qty > (byId[l.central_id]?.qty_end || 0));
-    if (over) return setError(`Qty ${byId[over.central_id]?.item_name} melebihi stok Gudang Sentral (${fmtQty(byId[over.central_id]?.qty_end)})`);
+    const over = out.find((l) => l.qty > (byId[l.central_id]?.available || 0));
+    if (over) return setError(`Qty ${byId[over.central_id]?.item_name} melebihi stok yang bisa dikirim (${fmtQty(byId[over.central_id]?.available)})`);
     if (!to) return setError("Pilih gudang tujuan");
     if (!via.trim()) return setError('Isi "Kirim via"');
     setBusy(true);
@@ -71,7 +71,7 @@ function KirimModal({ outlets, items, onClose, onSaved }) {
       </>}>
       {error && <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
       {sendable.length === 0 ? (
-        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">Belum ada stok Gudang Sentral yang bisa dikirim. Item harus terdaftar di katalog inventory POS dan stoknya lebih dari 0.</p>
+        <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">Belum ada stok Gudang Sentral yang bisa dikirim. Stok masuk lewat Faktur Pembelian ke Gudang Sentral; barang yang sedang dikirim tidak dihitung.</p>
       ) : (
         <table className="w-full text-xs">
           <thead className="text-[10px] uppercase text-slate-400"><tr><th className="pb-2 text-left font-semibold">Item</th><th className="w-32 pb-2 text-right font-semibold">Qty</th><th className="w-10" /></tr></thead>
@@ -84,7 +84,7 @@ function KirimModal({ outlets, items, onClose, onSaved }) {
                   <td className="py-1.5 pr-2">
                     <select value={l.central_id} onChange={(e) => setLine(i, "central_id", e.target.value)} className={inCls}>
                       <option value="">Pilih item...</option>
-                      {sendable.filter((s) => !taken.has(String(s.central_id))).map((s) => <option key={s.central_id} value={s.central_id}>{s.item_name} (stok {fmtQty(s.qty_end)} {s.item_unit})</option>)}
+                      {sendable.filter((s) => !taken.has(String(s.central_id))).map((s) => <option key={s.central_id} value={s.central_id}>{s.item_name} (tersedia {fmtQty(s.available)} {s.item_unit})</option>)}
                     </select>
                   </td>
                   <td className="py-1.5 pr-2">
@@ -125,66 +125,19 @@ function KirimModal({ outlets, items, onClose, onSaved }) {
   );
 }
 
-// Tandai Diterima: isi qty yang benar-benar diterima cabang. Selisih wajib diberi keterangan.
-function ReceiveModal({ transfer, onClose, onSaved }) {
-  const [qty, setQty] = useState(() => Object.fromEntries(transfer.items.map((i) => [i.id, String(i.qty_sent)])));
-  const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const short = transfer.items.some((i) => qty[i.id] !== "" && Number(qty[i.id]) !== i.qty_sent);
-
-  const submit = async () => {
-    setError("");
-    if (transfer.items.some((i) => qty[i.id] === "" || !(Number(qty[i.id]) >= 0))) return setError("Isi qty diterima untuk semua item (0 bila tidak sampai)");
-    const over = transfer.items.find((i) => Number(qty[i.id]) > i.qty_sent);
-    if (over) return setError(`Qty diterima ${over.item_name} melebihi qty dikirim`);
-    if (short && !note.trim()) return setError("Ada selisih antara qty dikirim dan diterima. Isi keterangannya.");
-    setBusy(true);
-    try {
-      const r = await api(`/finance-ho/inventory/central/transfers/${transfer.id}/receive`, { method: "POST", body: JSON.stringify({ note: note.trim(), lines: transfer.items.map((i) => ({ id: i.id, qty_received: Number(qty[i.id]) })) }) });
-      onSaved(r.message);
-    } catch (e) {
-      setError(e.message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <Modal title={`Terima ${transfer.transfer_no}`} subtitle={`${transfer.to_outlet_name} · via ${transfer.via || "-"}`} onClose={onClose} busy={busy}
-      footer={<>
-        <button type="button" onClick={onClose} disabled={busy} className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-        <button type="button" onClick={submit} disabled={busy} className="rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700 disabled:opacity-50">{busy ? "Menyimpan..." : "Tandai Diterima"}</button>
-      </>}>
-      {error && <p className="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
-      <table className="w-full text-xs">
-        <thead className="text-[10px] uppercase text-slate-400"><tr><th className="pb-2 text-left font-semibold">Item</th><th className="pb-2 text-right font-semibold">Dikirim</th><th className="w-32 pb-2 text-right font-semibold">Diterima</th></tr></thead>
-        <tbody className="divide-y divide-slate-100">
-          {transfer.items.map((i) => (
-            <tr key={i.id}>
-              <td className="py-2 pr-2 font-semibold text-slate-800">{i.item_name}<span className="ml-1 text-[10px] font-normal text-slate-400">{i.unit}</span></td>
-              <td className="py-2 pr-2 text-right tabular-nums text-slate-500">{fmtQty(i.qty_sent)}</td>
-              <td className="py-2"><input type="number" min="0" step="any" value={qty[i.id]} onChange={(e) => setQty((p) => ({ ...p, [i.id]: e.target.value }))} className={cn(inCls, "text-right")} /></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {short && (
-        <label className="mt-3 block"><span className={lblCls}>Keterangan selisih</span>
-          <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={255} placeholder="mis. 2 pcs rusak di jalan" className={inCls} />
-        </label>
-      )}
-      <p className="mt-3 text-[11px] text-slate-500">Stok {transfer.to_outlet_name} di POS bertambah sebesar qty diterima. Selisih tidak dikembalikan ke Gudang Sentral.</p>
-    </Modal>
-  );
-}
-
-// Daftar pengiriman Gudang Sentral → cabang (Dalam pengiriman / Diterima)
-function Transfers({ reload, onReceive }) {
+// Daftar pengiriman Gudang Sentral → cabang. Persetujuan / penolakan dilakukan outlet di POS.
+const LINE_STATUS = {
+  Dikirim: ["Menunggu outlet", "border-amber-200 bg-amber-50 text-amber-700"],
+  Diterima: ["Diterima", "border-success-200 bg-success-50 text-success-700"],
+  Ditolak: ["Ditolak", "border-rose-200 bg-rose-50 text-rose-700"],
+  Dibatalkan: ["Dibatalkan", "border-slate-200 bg-slate-50 text-slate-500"],
+};
+function Transfers({ reload }) {
   const [status, setStatus] = useState("SENT");
   const [data, setData] = useState({ data: [], counts: {} });
   const [error, setError] = useState("");
   useEffect(() => {
+    setError("");
     api(`/finance-ho/inventory/central/transfers?status=${status}`).then(setData).catch((e) => setError(e.message));
   }, [status, reload]);
   return (
@@ -192,7 +145,7 @@ function Transfers({ reload, onReceive }) {
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 p-4">
         <h2 className="text-sm font-bold text-slate-800">Pengiriman ke Cabang</h2>
         <div className="flex gap-1.5">
-          {[["SENT", "Dalam pengiriman"], ["RECEIVED", "Diterima"]].map(([k, l]) => (
+          {[["SENT", "Dalam pengiriman"], ["DONE", "Selesai"]].map(([k, l]) => (
             <button key={k} type="button" onClick={() => setStatus(k)} className={cn("rounded-xl px-3.5 py-1.5 text-xs font-bold transition", status === k ? "bg-brand-600 text-white shadow-sm" : "border border-slate-200 bg-white text-slate-600 hover:border-brand-400")}>
               {l} ({data.counts?.[k] ?? 0})
             </button>
@@ -203,38 +156,28 @@ function Transfers({ reload, onReceive }) {
       <div className="overflow-x-auto">
         <table className="min-w-full text-xs">
           <thead className="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500">
-            <tr><th className="px-4 py-2.5 text-left font-semibold">No.</th><th className="px-4 py-2.5 text-left font-semibold">Dikirim</th><th className="px-4 py-2.5 text-left font-semibold">Tujuan</th><th className="px-4 py-2.5 text-left font-semibold">Via</th><th className="px-4 py-2.5 text-left font-semibold">Item</th><th className="px-4 py-2.5 text-left font-semibold">Status</th><th className="px-4 py-2.5" /></tr>
+            <tr><th className="px-4 py-2.5 text-left font-semibold">No.</th><th className="px-4 py-2.5 text-left font-semibold">Dikirim</th><th className="px-4 py-2.5 text-left font-semibold">Item · tujuan · status</th><th className="px-4 py-2.5 text-left font-semibold">Catatan</th></tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {data.data.length === 0 ? (
-              <tr><td colSpan={7} className="px-4 py-8 text-center text-slate-400">{status === "SENT" ? "Tidak ada barang dalam pengiriman." : "Belum ada pengiriman yang diterima."}</td></tr>
-            ) : data.data.map((t) => {
-              const diff = t.items.some((i) => i.qty_received != null && i.qty_received !== i.qty_sent);
-              return (
-                <tr key={t.id} className="align-top">
-                  <td className="px-4 py-2.5 font-mono font-semibold text-slate-700">{t.transfer_no}</td>
-                  <td className="whitespace-nowrap px-4 py-2.5 text-slate-500">{dmyTime(t.sent_at)}{t.sent_by_name && <p className="text-[10px]">{t.sent_by_name}</p>}</td>
-                  <td className="px-4 py-2.5 font-semibold text-slate-700">{t.to_outlet_name}</td>
-                  <td className="px-4 py-2.5 text-slate-600">{t.via || "-"}</td>
-                  <td className="px-4 py-2.5 text-slate-600">
-                    {t.items.map((i) => (
-                      <p key={i.id}>{i.item_name} · {fmtQty(i.qty_sent)} {i.unit}{i.qty_received != null && i.qty_received !== i.qty_sent && <span className="ml-1 font-semibold text-rose-600">(diterima {fmtQty(i.qty_received)})</span>}</p>
-                    ))}
-                    {t.notes && <p className="mt-0.5 text-[10px] text-slate-400">{t.notes}</p>}
-                  </td>
-                  <td className="px-4 py-2.5">
-                    {t.status === "SENT"
-                      ? <span className="whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">Dalam pengiriman</span>
-                      : <div><span className={cn("whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold", diff ? "border-rose-200 bg-rose-50 text-rose-700" : "border-success-200 bg-success-50 text-success-700")}>{diff ? "Diterima, ada selisih" : "Diterima"}</span>
-                          <p className="mt-1 text-[10px] text-slate-400">{dmyTime(t.received_at)}{t.received_by_name ? ` · ${t.received_by_name}` : ""}</p>
-                          {t.receive_note && <p className="text-[10px] text-slate-500">{t.receive_note}</p>}</div>}
-                  </td>
-                  <td className="px-4 py-2.5 text-right">
-                    {t.status === "SENT" && <button type="button" onClick={() => onReceive(t)} className="whitespace-nowrap rounded-lg bg-brand-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-brand-700">Terima</button>}
-                  </td>
-                </tr>
-              );
-            })}
+              <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-400">{status === "SENT" ? "Tidak ada barang dalam pengiriman." : "Belum ada pengiriman yang selesai."}</td></tr>
+            ) : data.data.map((t) => (
+              <tr key={t.id} className="align-top">
+                <td className="whitespace-nowrap px-4 py-2.5 font-mono font-semibold text-slate-700">{t.transfer_no}</td>
+                <td className="whitespace-nowrap px-4 py-2.5 text-slate-500">{dmyTime(t.sent_at)}{t.sent_by_name && <p className="text-[10px]">{t.sent_by_name}</p>}</td>
+                <td className="px-4 py-2.5 text-slate-600">
+                  {t.items.map((i) => (
+                    <div key={i.id} className="mb-1.5 last:mb-0">
+                      <span className="font-semibold text-slate-700">{i.item_name}</span> · {fmtQty(i.qty_sent)} {i.unit} → {i.outlet_name}
+                      <span className={cn("ml-2 whitespace-nowrap rounded-full border px-2 py-0.5 text-[10px] font-bold", LINE_STATUS[i.status]?.[1])}>{LINE_STATUS[i.status]?.[0] || i.status}</span>
+                      {i.status === "Diterima" && i.qty_received !== i.qty_sent && <span className="ml-1 font-semibold text-rose-600">(diterima {fmtQty(i.qty_received)})</span>}
+                      {(i.received_at || i.note) && <p className="text-[10px] text-slate-400">{[i.received_at && dmyTime(i.received_at), i.received_by_name, i.note].filter(Boolean).join(" · ")}</p>}
+                    </div>
+                  ))}
+                </td>
+                <td className="px-4 py-2.5 text-slate-500">{t.notes || "-"}</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
@@ -260,7 +203,6 @@ export default function ManajemenInventory() {
   const [logRow, setLogRow] = useState(null);
   const [usageOpen, setUsageOpen] = useState(false);
   const [kirimOpen, setKirimOpen] = useState(false);
-  const [receiveT, setReceiveT] = useState(null);
   const central = gudang === CENTRAL;
 
   useEffect(() => {
@@ -300,7 +242,6 @@ export default function ManajemenInventory() {
       {logRow && <LogModal outletId={gudang} row={logRow} onClose={() => setLogRow(null)} />}
       {usageOpen && <DailyUsageModal outletId={gudang} outletName={gudangName} onClose={() => setUsageOpen(false)} onSaved={(m) => { setUsageOpen(false); done(m); }} />}
       {kirimOpen && <KirimModal outlets={outlets} items={rows} onClose={() => setKirimOpen(false)} onSaved={(m) => { setKirimOpen(false); done(m); }} />}
-      {receiveT && <ReceiveModal transfer={receiveT} onClose={() => setReceiveT(null)} onSaved={(m) => { setReceiveT(null); done(m); }} />}
       {notice && (
         <p className="flex items-center justify-between rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-semibold text-brand-700">{notice}
           <button type="button" onClick={() => setNotice("")} className="text-brand-500 hover:text-brand-700">Tutup</button></p>
@@ -383,6 +324,7 @@ export default function ManajemenInventory() {
                     <td className="px-4 py-3 text-center text-rose-600">{r.qty_out ? `−${fmtQty(r.qty_out)}` : "0"}</td>
                     <td className="px-4 py-3 text-center font-bold text-slate-800">
                       {fmtQty(r.qty_end)}
+                      {r.in_transit > 0 && <p className="text-[10px] font-medium text-amber-600" title="Menunggu disetujui outlet; stok gudang berkurang saat disetujui">dikirim {fmtQty(r.in_transit)}</p>}
                       {gap !== 0 && <p className="text-[10px] font-medium text-amber-600" title="Stok akhir di POS diubah lewat Set Sisa (hitung fisik) tanpa mengubah stok awal, jadi Stok awal + In − Out tidak sama persis">set sisa {gap > 0 ? "+" : ""}{fmtQty(gap)}</p>}
                     </td>
                     <td className="px-4 py-3 text-center text-slate-600">{r.min_stock == null ? "-" : fmtQty(r.min_stock)}</td>
@@ -401,7 +343,7 @@ export default function ManajemenInventory() {
         </div>
       </section>
 
-      {central && <Transfers reload={reload} onReceive={setReceiveT} />}
+      {central && <Transfers reload={reload} />}
     </div>
   );
 }
