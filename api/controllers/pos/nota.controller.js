@@ -19,17 +19,6 @@ export const posNotaUrl = (orderNo) => {
   return origin && orderNo ? `${origin}/riwayat/${encodeURIComponent(orderNo)}` : null;
 };
 
-// Pengajuan refund di SuperApp (Riwayat Transaksi › Request Refund): {SUPERAPP_APP_URL}/my-waschen/transactions?tab=refund&order={no nota}.
-// Membuka daftar yang sudah terfilter ke nota itu beserta detail (alasan, status, bukti). Alamat SuperApp dari .env; kosong → null.
-// SUPERAPP_APP_URL boleh alamat dasar (https://central.waschenalora.com) atau alamat halaman lengkap
-// (…/my-waschen/transactions?tab=refund); keduanya menghasilkan link yang sama.
-export const superappRefundUrl = (orderNo) => {
-  const raw = String(process.env.SUPERAPP_APP_URL || "").trim();
-  if (!raw || !orderNo) return null;
-  const origin = raw.replace(/\/my-waschen\/.*$/, "").replace(/[?#].*$/, "").replace(/\/+$/, "");
-  return `${origin}/my-waschen/transactions?tab=refund&order=${encodeURIComponent(orderNo)}`;
-};
-
 export const trackingUrl = (orderNo) => {
   const origin = String(process.env.CUSTOMER_APP_URL || "").trim().replace(/\/+$/, "");
   return origin && orderNo ? `${origin}/tracking?trackingNo=${encodeURIComponent(orderNo)}` : null;

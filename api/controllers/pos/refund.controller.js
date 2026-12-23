@@ -6,7 +6,8 @@ import PDFDocument from "pdfkit";
 import { pool as alfiPool, myWaschenPool, mainPool } from "../../db/pool.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
 import { loadMe } from "../../utils/pengajuanAccess.js";
-import { employeeNames, assetUrl, posNotaUrl, superappRefundUrl } from "./nota.controller.js";
+import { employeeNames, assetUrl, posNotaUrl } from "./nota.controller.js";
+import { refundViewUrl } from "../../utils/refundViewLink.js";
 import { addDepositBalance, walletFromMethod, httpError } from "../../utils/posWallet.js";
 import { postRefundJournal, suggestRefundJournal, refundJournalOf } from "../../utils/refundJournal.js";
 
@@ -168,9 +169,9 @@ export async function listRefunds(req, res) {
 }
 
 // Data refund + nota untuk modal, surat, dan teks chat
-async function loadRefund(id) {
+export async function loadRefund(id) {
   const [rows] = await myWaschenPool.query(
-    `SELECT r.id, r.transaction_id, r.refund_type, r.source, r.amount, r.reason, r.status AS pos_status, r.payment_proof_url, r.attachment_url,
+    `SELECT r.id, r.transaction_id, r.refund_type, r.source, r.amount, r.reason, r.status AS pos_status, r.payment_proof_url, r.attachment_url, r.approve_path,
             r.reviewed_by_employee_id, r.reviewed_at, r.decline_notes,
             r.requested_at, t.order_no, t.order_date, t.outlet_id, t.grand_total, t.paid_amount, t.payment_method, t.cashier_employee_id,
             c.name AS customer_name, c.phone AS customer_phone,
@@ -508,7 +509,7 @@ export function buildPdf(res, { d, review }) {
     doc.fillColor("#1155cc").text("Lampiran", { link: url, underline: true });
     doc.fillColor("#000000");
   };
-  link("Lampiran nota dan bukti payment", superappRefundUrl(r.order_no) || posNotaUrl(r.order_no)); // utamakan pengajuan refund di SuperApp; bila SUPERAPP_APP_URL kosong, pakai riwayat nota POS
+  link("Lampiran nota dan bukti payment", refundViewUrl(r.id) || posNotaUrl(r.order_no)); // halaman lihat-saja alfi; bila ALFI_PUBLIC_URL kosong, pakai riwayat nota POS
 
   // Penutup: "Dibuat Oleh" + nama, jarak rapat (tanpa tanda tangan basah, tanpa kolom Mengetahui)
   doc.moveDown(3.2);

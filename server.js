@@ -12,6 +12,7 @@ import financeGeneralLedgerRoutes from './api/routes/ledger/ledger.routes.js';
 
 import financePosRoutes from './api/routes/pos/pos.routes.js';
 import { getBuktiFile } from './api/controllers/pos/refund.controller.js';
+import { getRefundView } from './api/controllers/pos/refundPublic.controller.js';
 import { getSetoranBuktiFile } from './api/controllers/pos/setoran.controller.js';
 import { getReturnProofFile } from './api/controllers/purchasing/purchaseReturn.controller.js';
 import { getAssetPhoto } from './api/controllers/assets/assetCatalog.controller.js';
@@ -52,6 +53,8 @@ app.use('/api', businessContext);
 
 // Foto bukti refund dipakai <img> (tanpa token, nama file acak). Harus di atas router finance-ho yang memeriksa token.
 app.get('/api/finance-ho/pos/refunds/bukti/:file', getBuktiFile);
+// Halaman lihat-saja dari surat refund (tanpa login, alamat bertanda tangan)
+app.get('/api/finance-ho/pos/refunds/lihat/:key', getRefundView);
 app.get('/api/finance-ho/pos/setoran/bukti/:file', getSetoranBuktiFile);
 app.get('/api/finance-ho/purchasing/returns/bukti/:file', getReturnProofFile);
 // Foto aset tetap dipakai <img> (tanpa token, nama file acak). Harus di atas router finance-ho yang memeriksa token.
