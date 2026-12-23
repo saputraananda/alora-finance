@@ -136,7 +136,7 @@ function ComponentRow({ c, month, business, onDone, onOpenJournal }) {
                     <tbody className="divide-y divide-slate-50">
                       {b.lines.map((l, i) => (
                         <tr key={i}>
-                          <td className="px-3 py-1.5 text-slate-600"><span className="font-mono text-slate-400">{l.account_code}</span> {l.account_name}</td>
+                          <td className="px-3 py-1.5 text-slate-600"><span className="mr-1.5 font-mono text-slate-400">{l.account_code}</span>{l.account_name}</td>
                           <td className="w-24 px-3 py-1.5 text-right tabular-nums text-slate-700">{l.debit ? rp(l.debit) : ""}</td>
                           <td className="w-24 px-3 py-1.5 text-right tabular-nums text-slate-700">{l.credit ? rp(l.credit) : ""}</td>
                         </tr>

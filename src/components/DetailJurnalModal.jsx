@@ -295,7 +295,7 @@ export function DetailJurnalModal({ open, journalId, onClose, onReversed, onEdit
                     {data.lines?.map((line, idx) => (
                       <tr key={line.id || idx}>
                         <td className={cn("px-3 py-2.5 font-semibold text-slate-800", Number(line.credit) > 0 && "pl-8")}>
-                          <span className="font-mono">{line.account_code}</span> {line.account_name}
+                          <span className="mr-1.5 font-mono">{line.account_code}</span>{line.account_name}
                         </td>
                         {hasOutletLines && <td className="px-3 py-2.5 text-slate-600">{line.outlet_name || "-"}</td>}
                         <td className="px-3 py-2.5 text-slate-500">{line.memo || "-"}</td>

@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import {
   HiOutlineBookOpen,
   HiOutlineCheckCircle,
-  HiOutlineArrowPath,
   HiOutlineArrowUpTray,
   HiOutlineClock,
   HiOutlineDocumentText,
@@ -203,7 +202,7 @@ function SetoranModal({ id, onClose, onSaved }) {
                               <select value={l.account_id} onChange={(e) => { const a = d.accounts.find((x) => String(x.id) === e.target.value); setLines((ls) => ls.map((x, k) => (k === i ? { ...x, account_id: Number(e.target.value), code: a?.code, name: a?.name } : x))); }} className={cn(inp, "min-w-[240px]")}>
                                 {d.accounts.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
                               </select>
-                            ) : <><span className="font-mono font-bold text-slate-700">{l.code}</span> <span className="text-slate-700">{l.name}</span></>}
+                            ) : <><span className="mr-1.5 font-mono font-bold text-slate-700">{l.code}</span><span className="text-slate-700">{l.name}</span></>}
                           </td>
                           <td className="px-3 py-2">{edit ? <input value={l.memo || ""} onChange={(e) => setLine(i, "memo", e.target.value)} className={inp} /> : <span className="text-slate-500">{l.memo || "-"}</span>}</td>
                           <td className="px-3 py-2 text-right">{edit ? <input type="number" min="0" value={l.debit || ""} onChange={(e) => setLines((ls) => ls.map((x, k) => (k === i ? { ...x, debit: e.target.value, credit: e.target.value ? 0 : x.credit } : x)))} className={cn(inp, "w-28 text-right")} /> : <span className="font-semibold tabular-nums">{l.debit ? rp(l.debit) : "-"}</span>}</td>
@@ -383,7 +382,7 @@ export default function SetoranKasir({ filter, q, tick }) {
                       ? <button type="button" onClick={(e) => { e.stopPropagation(); isPdf(r.proof) ? window.open(r.proof, "_blank", "noopener") : setImg(r.proof); }} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-bold text-slate-700 hover:bg-slate-50"><HiOutlinePhoto className="h-4 w-4" /> Lihat bukti</button>
                       : <span className="text-[10px] text-slate-400" title="Alamat server foto belum diatur (POS_ASSET_BASE_URL)">Foto tidak tersedia</span>)}
                     {(r.state === "belum" || r.state === "terlambat") && <button type="button" onClick={(e) => { e.stopPropagation(); setUp(r); }} className="inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-brand-700"><HiOutlineArrowUpTray className="h-4 w-4" /> Unggah bukti</button>}
-                    {r.state === "sudah" && <button type="button" title="Ganti bukti" aria-label="Ganti bukti" onClick={(e) => { e.stopPropagation(); setUp(r); }} className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:bg-slate-50 hover:text-brand-600"><HiOutlineArrowPath className="h-4 w-4" /></button>}
+                    {r.state === "sudah" && <button type="button" title="Ganti bukti" aria-label="Ganti bukti" onClick={(e) => { e.stopPropagation(); setUp(r); }} className="rounded-xl border border-slate-200 bg-white p-2 text-slate-500 hover:bg-slate-50 hover:text-brand-600"><HiOutlinePencilSquare className="h-4 w-4" /></button>}
                   </div>
                 </div>
               ))}

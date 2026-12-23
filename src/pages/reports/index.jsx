@@ -43,7 +43,7 @@ function ProfitLoss({ d, compare, glLink }) {
           <tr key={a.id} className="hover:bg-slate-50/60">
             <td className="px-3 py-2">
               <Link to={glLink(a.id)} className="hover:text-brand-700 hover:underline" title="Telusuri di Buku Besar">
-                <span className="font-mono text-slate-400">{a.code}</span> <span className="font-semibold text-slate-800">{a.name}</span>
+                <span className="mr-1.5 font-mono text-slate-400">{a.code}</span><span className="font-semibold text-slate-800">{a.name}</span>
               </Link>
             </td>
             {showCols && cols.map((c) => <td key={c.key} className="px-3 py-2 text-right tabular-nums text-slate-600">{a.byOutlet[c.key] ? rpMinus(a.byOutlet[c.key]) : "-"}</td>)}
@@ -100,7 +100,7 @@ function BalanceSheet({ d }) {
       <table className="w-full text-xs">
         <tbody className="divide-y divide-slate-100">
           {list.map((r) => (
-            <tr key={r.id}><td className="px-3 py-2"><span className="font-mono text-slate-400">{r.code}</span> <span className="font-semibold text-slate-800">{r.name}</span></td><td className="px-3 py-2 text-right tabular-nums">{rpMinus(r.amount)}</td></tr>
+            <tr key={r.id}><td className="px-3 py-2"><span className="mr-1.5 font-mono text-slate-400">{r.code}</span><span className="font-semibold text-slate-800">{r.name}</span></td><td className="px-3 py-2 text-right tabular-nums">{rpMinus(r.amount)}</td></tr>
           ))}
           {extra}
           {list.length === 0 && !extra && <tr><td className="px-3 py-2 text-slate-400" colSpan={2}>Tidak ada saldo.</td></tr>}
@@ -151,7 +151,7 @@ function TrialBalance({ d }) {
           {d.accounts.length === 0 && <tr><td colSpan={7} className="px-3 py-8 text-center text-slate-400">Belum ada jurnal sampai akhir periode.</td></tr>}
           {d.accounts.map((a) => (
             <tr key={a.id} className="hover:bg-slate-50/60">
-              <td className="px-3 py-2"><span className="font-mono text-slate-400">{a.code}</span> <span className="font-semibold text-slate-800">{a.name}</span></td>
+              <td className="px-3 py-2"><span className="mr-1.5 font-mono text-slate-400">{a.code}</span><span className="font-semibold text-slate-800">{a.name}</span></td>
               {[a.opening.d, a.opening.k, a.debit, a.credit, a.closing.d, a.closing.k].map((v, i) => <td key={i} className="px-3 py-2 text-right tabular-nums text-slate-600">{v ? rp(v) : "-"}</td>)}
             </tr>
           ))}
@@ -338,7 +338,7 @@ function CashFlow({ d, compare, glLink }) {
                   <tr key={r.id} className="hover:bg-slate-50/60">
                     <td className="px-3 py-2">
                       <Link to={glLink(r.id)} className="hover:text-brand-700 hover:underline" title="Telusuri di Buku Besar">
-                        <span className="font-mono text-slate-400">{r.code}</span> <span className="font-semibold text-slate-800">{r.name}</span>
+                        <span className="mr-1.5 font-mono text-slate-400">{r.code}</span><span className="font-semibold text-slate-800">{r.name}</span>
                       </Link>
                     </td>
                     <td className="px-3 py-2 text-right tabular-nums text-slate-600">{money(r.in)}</td>

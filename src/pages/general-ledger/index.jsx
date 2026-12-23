@@ -363,7 +363,7 @@ export default function BukuBesar() {
                             <td className="py-2.5 px-4 font-mono font-bold text-slate-800">
                               <span className="text-brand-700">{m.entry_no}</span>
                             </td>
-                            {ledgerData.all && <td className="py-2.5 px-4 text-slate-700"><span className="font-mono font-bold">{m.account_code}</span> {m.account_name}</td>}
+                            {ledgerData.all && <td className="py-2.5 px-4 text-slate-700"><span className="mr-1.5 font-mono font-bold">{m.account_code}</span>{m.account_name}</td>}
                             <td className="py-2.5 px-4 text-slate-800 font-medium">
                               {m.journal_description}
                             </td>
