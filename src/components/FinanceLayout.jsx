@@ -29,6 +29,7 @@ import {
   HiOutlineInboxArrowDown,
   HiOutlineArrowsRightLeft,
   HiOutlineClipboardDocumentCheck,
+  HiOutlineSquares2X2,
 } from "react-icons/hi2";
 
 import { clearSession } from "../lib/api";
@@ -84,7 +85,7 @@ const OPERATIONAL_SECTIONS = [
     label: "Persediaan",
     icon: HiOutlineCube,
     items: [
-      { to: "/finance-ho/inventory/dashboard", icon: HiOutlineChartBar, label: "Dashboard Inventory", description: "Ringkasan stok semua outlet", end: false },
+      { to: "/finance-ho/inventory/dashboard", icon: HiOutlineSquares2X2, label: "Dashboard Inventory", description: "Ringkasan stok semua outlet", end: false },
       { to: "/finance-ho/inventory/manajemen", icon: HiOutlineCube, label: "Manajemen Inventory", description: "Stok per gudang", end: false },
       { to: "/finance-ho/inventory/stock-opname", icon: HiOutlineClipboardDocumentCheck, label: "Stock Opname", description: "Hitung fisik stok", end: false },
       { to: "/finance-ho/inventory/store-request", icon: HiOutlineInboxArrowDown, label: "Store Request", description: "Permintaan barang", end: false },
