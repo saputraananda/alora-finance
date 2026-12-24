@@ -68,7 +68,7 @@ function Pager({ p, onPage, limit, onLimit }) {
   if (!p) return null;
   return (
     <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-xs text-slate-500">
-      <div className="flex flex-wrap items-center gap-4"><span>{rp(p.total)} data</span><PageSizeSelect value={limit} onChange={onLimit} /></div>
+      <div className="flex flex-wrap items-center gap-4"><span>{rp(p.total)} data</span><PageSizeSelect total={p.total} value={limit} onChange={onLimit} /></div>
       <div className="flex items-center gap-1.5">
         <button type="button" disabled={p.page <= 1} onClick={() => onPage(p.page - 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white disabled:opacity-40"><HiOutlineChevronLeft className="h-4 w-4" /></button>
         <span className="px-1 font-bold text-slate-700">{p.page} / {p.totalPages}</span>

@@ -1,7 +1,7 @@
 // Form aksi Inventory v2 — isian & validasi mengikuti SuperApp Warehouse Management System.
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { HiOutlinePhoto, HiOutlinePlus, HiOutlineTrash, HiOutlineXMark } from "react-icons/hi2";
+import { HiOutlinePlus, HiOutlineTrash, HiOutlineXMark, HiOutlinePhoto } from "react-icons/hi2";
 import { API_BASE, authHeaders } from "../../../lib/api";
 import { cn } from "../../purchasing/utils/format";
 import { fmtQty } from "../utils";
@@ -53,16 +53,34 @@ const Field = ({ label, required, hint, children }) => (
 );
 
 const Photo = ({ onChange, required }) => {
-  const [name, setName] = useState("");
+  const [file, setFile] = useState(null);
+  const [url, setUrl] = useState("");
+  useEffect(() => {
+    if (!file) return setUrl("");
+    const u = URL.createObjectURL(file);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [file]);
+  const size = !file ? "" : file.size < 1048576 ? `${Math.max(1, Math.round(file.size / 1024))} KB` : `${(file.size / 1048576).toFixed(1)} MB`;
   return (
     <Field label="Foto" required={required}>
-      <span className={cn("flex cursor-pointer items-center gap-3 rounded-xl border border-dashed px-3 py-2.5 transition hover:border-brand-500", name ? "border-brand-500 bg-brand-50/60" : "border-slate-300")}>
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-500"><HiOutlinePhoto className="h-5 w-5" /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-slate-700">{name || "Pilih foto"}</span>
-          <span className="block text-[11px] text-slate-400">{name ? "Klik untuk mengganti" : "Gambar, maksimal 8 MB"}</span>
-        </span>
-        <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0] || null; setName(f?.name || ""); onChange(f); }} />
+      <span className="group relative block cursor-pointer overflow-hidden rounded-xl border border-dashed border-slate-300 bg-slate-50/60 transition hover:border-brand-500 hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand-500/30">
+        {url ? (
+          <>
+            <img src={url} alt="" className="h-44 w-full bg-slate-100 object-contain" />
+            <span className="flex items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-2.5">
+              <span className="min-w-0 truncate text-xs text-slate-600">{file.name} <span className="text-slate-400">· {size}</span></span>
+              <span className="shrink-0 text-xs font-bold text-brand-700">Ganti</span>
+            </span>
+          </>
+        ) : (
+          <span className="flex flex-col items-center px-4 py-6 text-center">
+            <span className="mb-3 grid h-11 w-11 place-items-center rounded-full bg-white text-brand-700 shadow-sm ring-1 ring-slate-200 transition group-hover:-translate-y-0.5"><HiOutlinePhoto className="h-5 w-5" /></span>
+            <span className="text-sm text-slate-500"><span className="font-bold text-brand-700">Klik untuk pilih foto</span> bukti</span>
+            <span className="mt-1 text-[11px] text-slate-400">Gambar, maksimal 8 MB</span>
+          </span>
+        )}
+        <input type="file" accept="image/*" className="sr-only" onChange={(e) => { const f = e.target.files?.[0] || null; setFile(f); onChange(f); }} />
       </span>
     </Field>
   );

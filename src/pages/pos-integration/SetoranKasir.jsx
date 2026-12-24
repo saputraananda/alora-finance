@@ -392,7 +392,7 @@ export default function SetoranKasir({ filter, q, tick }) {
 
         {data?.pagination && data.pagination.total > 0 && (
           <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-            <div className="flex flex-wrap items-center gap-4"><span>{data.pagination.total} closing</span><PageSizeSelect value={limit} onChange={setLimit} /></div>
+            <div className="flex flex-wrap items-center gap-4"><span>{data.pagination.total} closing</span><PageSizeSelect total={data.pagination.total} value={limit} onChange={setLimit} /></div>
             <div className="flex items-center gap-1.5">
               <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white disabled:opacity-40"><HiOutlineChevronLeft className="h-4 w-4" /></button>
               <span className="px-1 font-bold text-slate-700">{page} / {data.pagination.totalPages}</span>

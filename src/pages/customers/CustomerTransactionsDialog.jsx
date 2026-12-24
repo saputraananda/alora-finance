@@ -56,7 +56,7 @@ export default function CustomerTransactionsDialog({ id, onClose }) {
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2">
-              {hasMemberDeposit() && (
+              {hasMemberDeposit() && d?.has_deposit && (
                 <button type="button" onClick={() => setDeposit(true)} className="rounded-lg border border-slate-200 px-3 py-1.5 text-[11px] font-bold text-slate-600 hover:border-brand-400 hover:text-brand-700">Riwayat deposit</button>
               )}
               <button type="button" onClick={onClose} aria-label="Tutup" className="text-slate-400 hover:text-slate-600"><HiOutlineXMark className="h-5 w-5" /></button>

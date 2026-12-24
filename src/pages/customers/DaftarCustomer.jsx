@@ -107,7 +107,7 @@ export default function DaftarCustomer() {
         </div>
         {data && (
           <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-xs text-slate-500">
-            <div className="flex flex-wrap items-center gap-4"><span>{rp(data.pagination.total)} customer</span><PageSizeSelect value={limit} onChange={(n) => { setLimit(n); setPage(1); }} /></div>
+            <div className="flex flex-wrap items-center gap-4"><span>{rp(data.pagination.total)} customer</span><PageSizeSelect total={data.pagination.total} value={limit} onChange={(n) => { setLimit(n); setPage(1); }} /></div>
             <div className="flex items-center gap-1.5">
               <button type="button" disabled={page <= 1} onClick={() => setPage(page - 1)} className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white disabled:opacity-40"><HiOutlineChevronLeft className="h-4 w-4" /></button>
               <span className="px-1 font-bold text-slate-700">{page} / {data.pagination.totalPages}</span>

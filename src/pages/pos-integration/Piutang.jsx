@@ -47,7 +47,7 @@ function Pager({ p, onPage, limit, onLimit }) {
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 bg-slate-50/60 px-4 py-3 text-xs text-slate-500">
       <div className="flex flex-wrap items-center gap-4">
         <span>{rp(p.total)} data</span>
-        {onLimit && (
+        {onLimit && p.total > 25 && (
           <label className="flex items-center gap-1.5">
             <span className="text-slate-400">Tampilkan:</span>
             <select value={limit} onChange={(e) => onLimit(Number(e.target.value))} className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/30">

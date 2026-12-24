@@ -953,7 +953,7 @@ export default function FinanceLayout({ routes }) {
   }, [navItems, pathname]);
 
   const subNav = useMemo(
-    () => (navItems.length > 0 && group ? <SegmentedTabs tabs={navItems.map((i) => ({ id: i.id, label: i.label, icon: i.icon, title: i.hint, disabled: !isPathReady(i.id) }))} value={navActive} onChange={(to) => navigate(to)} label={group.label} /> : null),
+    () => (navItems.length > 1 && group ? <SegmentedTabs tabs={navItems.map((i) => ({ id: i.id, label: i.label, icon: i.icon, title: i.hint, disabled: !isPathReady(i.id) }))} value={navActive} onChange={(to) => navigate(to)} label={group.label} /> : null),
     [navItems, navActive, group, navigate]
   );
 

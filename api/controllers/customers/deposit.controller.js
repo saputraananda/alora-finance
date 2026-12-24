@@ -28,6 +28,17 @@ const addMonths = (d, n) => {
 // Metode bayar yang memakai dompet non-member, mis. "Potong Saldo Kompensasi"
 const NON_MEMBER_METHOD = "Saldo (Deposit|Kompensasi|Partnership|KOL)";
 
+// Ada isi di riwayat deposit member (top-up atau pemakaian saldo)? Syaratnya sama dengan getMemberMutations.
+export async function hasMemberHistory(id) {
+  const [[r]] = await myWaschenPool.query(
+    `SELECT EXISTS (SELECT 1 FROM tr_customer_deposit WHERE customer_id = ? AND type <> 'Payment_Debit' AND wallet = 'Member' AND amount > 0)
+         OR EXISTS (SELECT 1 FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id
+                     WHERE t.customer_id = ? AND l.payment_method LIKE 'Potong Saldo%' AND l.payment_method NOT REGEXP ? AND ${activeNota("t")}) AS ada`,
+    [id, id, NON_MEMBER_METHOD]
+  );
+  return Number(r.ada) === 1;
+}
+
 // Sisa saldo dompet non-member per customer (diberikan − terpakai)
 async function nonMemberBalances() {
   const [rows] = await myWaschenPool.query(

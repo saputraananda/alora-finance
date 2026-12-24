@@ -1,7 +1,9 @@
 // Dropdown "Tampilkan: 10 / 25 / 100" untuk jumlah data per halaman (sama dengan Kas Kecil dan Pembelian).
 export const PAGE_SIZES = [10, 25, 100];
 
-export default function PageSizeSelect({ value, onChange }) {
+// Disembunyikan kalau datanya muat dalam satu halaman default (25).
+export default function PageSizeSelect({ value, onChange, total }) {
+  if (Number(total) <= 25) return null;
   return (
     <label className="flex items-center gap-1.5 text-xs">
       <span className="text-slate-400">Tampilkan:</span>

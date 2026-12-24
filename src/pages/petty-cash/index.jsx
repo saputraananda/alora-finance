@@ -393,21 +393,23 @@ export default function PettyCash() {
                   Halaman <span className="font-bold text-slate-700">{page}</span> dari <span className="font-bold text-slate-700">{totalPages}</span>
                   <span className="ml-1.5 text-slate-400">({rp(total)} data)</span>
                 </p>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs text-slate-400">Tampilkan:</span>
-                  <select
-                    value={limit}
-                    onChange={(e) => {
-                      setLimit(Number(e.target.value));
-                      setPage(1);
-                    }}
-                    className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/30"
-                  >
-                    <option value={10}>10</option>
-                    <option value={25}>25</option>
-                    <option value={100}>100</option>
-                  </select>
-                </div>
+                {total > 25 && (
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-slate-400">Tampilkan:</span>
+                    <select
+                      value={limit}
+                      onChange={(e) => {
+                        setLimit(Number(e.target.value));
+                        setPage(1);
+                      }}
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-500/30"
+                    >
+                      <option value={10}>10</option>
+                      <option value={25}>25</option>
+                      <option value={100}>100</option>
+                    </select>
+                  </div>
+                )}
               </div>
               {totalPages > 1 && (
                 <div className="flex items-center gap-1.5">

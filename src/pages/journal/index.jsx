@@ -365,11 +365,11 @@ export default function JurnalUmum() {
                 <strong className="text-slate-700">
                   {shownFrom}-{shownTo}
                 </strong>{" "}
-                dari <strong className="text-slate-700">{pagination.total}</strong> jurnal {periodText(period)}
+                dari <strong className="text-slate-700">{pagination.total}</strong> jurnal
               </span>
 
               <div className="flex items-center gap-2">
-                <PageSizeSelect value={pageSize} onChange={setPageSize} />
+                <PageSizeSelect total={pagination.total} value={pageSize} onChange={setPageSize} />
                 {pagination.totalPages > 1 && (
                   <div className="flex items-center gap-1.5">
                     <button

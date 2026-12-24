@@ -1,4 +1,5 @@
 import { myWaschenPool, cleanoxPosPool, getOutlets, usesWaschenPos } from "../../db/pool.js";
+import { hasMemberHistory } from "./deposit.controller.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // CUSTOMER — daftar pelanggan (read-only dari POS)
@@ -142,6 +143,7 @@ export async function listCustomerTransactions(req, res) {
     const nameOf = new Map(outlets.map((o) => [o.id, o.name]));
     return res.json({
       customer: { name: c.name, phone: c.phone },
+      has_deposit: waschen ? await hasMemberHistory(id) : false, // tombol "Riwayat deposit" hanya muncul bila ada isinya
       pos_total: waschen ? Number(c.total_orders) || 0 : null, // penghitung bawaan POS Waschen (bisa lebih besar dari nota tersimpan)
       rows: list.map((r) => {
         const st = String(r.payment_status || "").toLowerCase();
