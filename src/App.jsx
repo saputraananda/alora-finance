@@ -27,6 +27,12 @@ import DashboardInventory from './pages/inventory/DashboardInventory';
 import ManajemenInventory from './pages/inventory/ManajemenInventory';
 import StoreRequest from './pages/inventory/StoreRequest';
 import StockOpname from './pages/inventory/StockOpname';
+// Inventory v2 (percobaan untuk demo Finance)
+import InventoryVersion from './pages/inventory/v2/VersionSwitch';
+import StokOutletV2 from './pages/inventory/v2/StokOutlet';
+import LaporanPeriodeV2 from './pages/inventory/v2/LaporanPeriode';
+import WarehouseAloraV2 from './pages/inventory/v2/WarehouseAlora';
+import DashboardInventoryV2 from './pages/inventory/v2/Dashboard';
 import AntarPerusahaan from './pages/antar-perusahaan';
 
 // Halaman Alora Finance. Path RELATIF terhadap "/finance-ho/*": dirender oleh FinanceLayout sebagai tab
@@ -46,10 +52,10 @@ const FINANCE_ROUTES = [
   { path: 'pembelian/retur', element: <Retur /> },
   { path: 'pembelian/kredit', element: <Navigate to="/finance-ho/pembelian/pembayaran" replace /> },
   { path: 'petty-cash', element: <PettyCash /> },
-  { path: 'inventory/dashboard', element: <DashboardInventory /> },
-  { path: 'inventory/manajemen', element: <ManajemenInventory /> },
-  { path: 'inventory/stock-opname', element: <StockOpname /> },
-  { path: 'inventory/store-request', element: <StoreRequest /> },
+  { path: 'inventory/dashboard', element: <InventoryVersion current={<DashboardInventory />} next={<DashboardInventoryV2 />} /> },
+  { path: 'inventory/manajemen', element: <InventoryVersion current={<ManajemenInventory />} next={<LaporanPeriodeV2 />} /> },
+  { path: 'inventory/stock-opname', element: <InventoryVersion current={<StockOpname />} next={<StokOutletV2 />} /> },
+  { path: 'inventory/store-request', element: <InventoryVersion current={<StoreRequest />} next={<WarehouseAloraV2 />} /> },
   { path: 'aset-tetap', element: <AsetTetap /> },
   { path: 'rekonsiliasi', element: <Rekonsiliasi /> },
   { path: 'antar-perusahaan', element: <AntarPerusahaan /> },

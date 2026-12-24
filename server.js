@@ -25,6 +25,7 @@ import financeAssetsRoutes from './api/routes/assets/assets.routes.js';
 import financePurchasingRoutes from './api/routes/purchasing/purchasing.routes.js';
 import financePettyCashRoutes from './api/routes/pettycash/pettycash.routes.js';
 import financeInventoryRoutes from './api/routes/inventory/inventory.routes.js';
+import financeInventoryV2Routes from './api/routes/inventory/inventoryV2.routes.js';
 import financeCleanoxRoutes from './api/routes/cleanox/cleanox.routes.js';
 import financeAfiliasiRoutes from './api/routes/afiliasi/afiliasi.routes.js';
 import { businessContext } from './api/middleware/business.js';
@@ -77,6 +78,7 @@ app.use('/api/finance-ho', financeAssetsRoutes);
 app.use('/api/finance-ho', financePurchasingRoutes);
 app.use('/api/finance-ho', financePettyCashRoutes);
 app.use('/api/finance-ho', financeInventoryRoutes);
+app.use('/api/finance-ho', financeInventoryV2Routes);
 app.use('/api/finance-ho', financeCleanoxRoutes);
 app.use('/api/finance-ho', financeAfiliasiRoutes);
 
