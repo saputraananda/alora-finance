@@ -174,7 +174,7 @@ function cashFlow(d, compare) {
     rows,
     notes: [
       Math.abs(d.check_diff) < 1 ? `Saldo akhir sama dengan saldo Kas + Bank di Neraca per ${dmy(d.period.to)}.` : `Saldo akhir berbeda ${rpText(Math.abs(d.check_diff))} dari saldo awal + arus kas. Laporkan ke tim IT.`,
-      `Dihitung sebagai kas & bank: ${d.cash_accounts.map((a) => `${a.code} ${a.name} (${a.reason})`).join(", ")}.`,
+      `Dihitung sebagai kas & bank: ${d.cash_accounts.map((a) => `${a.code} ${a.name}`).join(", ")}.`,
     ],
   };
 }

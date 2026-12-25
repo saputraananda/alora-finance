@@ -429,17 +429,13 @@ function CashFlow({ d, compare, glLink }) {
           ? `Saldo akhir sama dengan saldo Kas + Bank di Neraca per ${dmy(d.period.to)}.`
           : `Saldo akhir berbeda Rp ${rp(Math.abs(d.check_diff))} dari saldo awal + arus kas. Laporkan ke tim IT.`}
       </p>
-      <p className="text-[11px] leading-relaxed text-slate-500">
-        Dihitung sebagai kas &amp; bank:{" "}
-        {d.cash_accounts.map((a, i) => (
-          <span key={a.id}>
-            {i > 0 && ", "}
-            <span className="font-semibold text-slate-700">{a.code} {a.name}</span> <span className="text-slate-400">({a.reason})</span>
-          </span>
-        ))}
-        . Piutang QRIS/EDC baru dihitung saat uangnya masuk ke rekening. Ubah kelompok akun di{" "}
-        <Link to="/finance-ho/coa" state={{ newTab: true }} className="font-bold text-brand-700 hover:underline">Master COA</Link>.
-      </p>
+      <details className="text-[11px] leading-relaxed text-slate-500">
+        <summary className="cursor-pointer">Dihitung sebagai kas &amp; bank: {d.cash_accounts.length} akun. <span className="font-bold text-brand-700">Lihat daftar</span></summary>
+        <ul className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2 lg:grid-cols-3">
+          {d.cash_accounts.map((a) => <li key={a.id}><span className="font-semibold text-slate-700">{a.code}</span> {a.name}</li>)}
+        </ul>
+        <p className="mt-2">Piutang QRIS/EDC baru dihitung saat uangnya masuk ke rekening. Ubah kelompok akun di <Link state={{ newTab: true }} to="/finance-ho/coa" className="font-bold text-brand-700 hover:underline">Master COA</Link>.</p>
+      </details>
     </div>
   );
 }

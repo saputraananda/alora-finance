@@ -289,7 +289,8 @@ export default function PettyCash() {
         </div>
 
         {notice && (
-          <p className="flex items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-xs font-semibold text-brand-700">
+          // hijau = berhasil; kuning bila ada catatan bahwa status di POS tidak ikut berubah
+          <p role="status" className={cn("flex items-center justify-between gap-3 rounded-xl border p-3 text-xs font-semibold", /di POS/.test(notice.text) ? "border-amber-200 bg-amber-50 text-amber-800" : "border-success-200 bg-success-50 text-success-700")}>
             <span>
               {notice.text}
               {notice.link && (
@@ -299,7 +300,7 @@ export default function PettyCash() {
                 </>
               )}
             </span>
-            <button type="button" onClick={() => setNotice(null)} className="shrink-0 text-brand-500 hover:text-brand-700">Tutup</button>
+            <button type="button" onClick={() => setNotice(null)} className="shrink-0 opacity-70 hover:opacity-100">Tutup</button>
           </p>
         )}
         {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">{error}</p>}
