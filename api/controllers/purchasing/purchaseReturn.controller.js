@@ -107,15 +107,32 @@ export async function lookupVouchers(req, res) {
   }
 }
 
-// GET /purchasing/returns/items?search=&voucher_id= — barang inventory POS beserta stok tiap gudang,
-//   dan qty yang sudah diretur pada faktur yang sama
+// Barang katalog inventory yang ada di satu faktur: { item_id: { qty, price, account_id } }.
+// Barang yang sama di beberapa baris dijumlah; harga = rata-rata tertimbang.
+async function fakturItems(voucherId) {
+  const [rows] = await alfiPool.query(
+    `SELECT item_id, SUM(qty) AS qty, SUM(amount) AS amount, MIN(account_id) AS account_id
+     FROM tr_purchase_voucher_item WHERE voucher_id = ? AND item_id IS NOT NULL GROUP BY item_id`, [voucherId]);
+  return Object.fromEntries(rows.map((r) => [Number(r.item_id), {
+    qty: Number(r.qty), price: money(Number(r.amount) / Number(r.qty)), account_id: Number(r.account_id) || null,
+  }]));
+}
+
+// GET /purchasing/returns/items?search=&voucher_id= — HANYA barang yang ada di faktur, beserta stok tiap gudang,
+//   qty & harga beli menurut faktur, dan qty yang sudah diretur pada faktur yang sama
 export async function lookupItems(req, res) {
   try {
     const s = clean(req.query.search, 60);
+    const voucherId = Number(req.query.voucher_id);
+    if (!Number.isInteger(voucherId) || voucherId <= 0) return res.json({ data: [] });
+    const bought = await fakturItems(voucherId);
+    const boughtIds = Object.keys(bought).map(Number);
+    if (!boughtIds.length) return res.json({ data: [] });
+    // tanpa syarat is_active: barang yang sudah dinonaktifkan tetap bisa diretur bila ada di faktur
     const [items] = await myWaschenPool.query(
       `SELECT i.id, i.code, i.name, u.symbol AS unit FROM mst_inventory_item i LEFT JOIN mst_unit u ON u.id = i.unit_id
-       WHERE i.is_active = 1 AND (? = '' OR i.name LIKE ? OR i.code LIKE ?) ORDER BY i.name LIMIT 30`,
-      [s, `%${s}%`, `%${s}%`]
+       WHERE i.id IN (?) AND (? = '' OR i.name LIKE ? OR i.code LIKE ?) ORDER BY i.name`,
+      [boughtIds, s, `%${s}%`, `%${s}%`]
     );
     const ids = items.map((i) => i.id);
     let stocks = [];
@@ -126,9 +143,8 @@ export async function lookupItems(req, res) {
         [ids]
       );
     }
-    const voucherId = Number(req.query.voucher_id);
     let returned = {};
-    if (Number.isInteger(voucherId) && voucherId > 0 && ids.length) {
+    if (ids.length) {
       const [rr] = await alfiPool.query(
         `SELECT ri.item_id, SUM(ri.qty_return) AS q FROM tr_purchase_return_item ri JOIN tr_purchase_return r ON r.id = ri.return_id
          WHERE r.voucher_id = ? AND ri.item_id IN (?) GROUP BY ri.item_id`,
@@ -140,6 +156,9 @@ export async function lookupItems(req, res) {
       data: items.map((i) => ({
         ...i,
         returned: returned[i.id] || 0,
+        qty_buy: bought[i.id].qty,
+        price: bought[i.id].price,
+        account_id: bought[i.id].account_id,
         stocks: stocks.filter((x) => x.item_id === i.id).map((x) => ({ outlet_id: x.outlet_id, outlet_name: x.outlet_name, qty: Number(x.qty_current) })),
       })),
     });
@@ -243,7 +262,7 @@ export async function createReturn(req, res) {
     if (!lines.length) { dropFiles(); return fail(res, 400, 'Tambahkan minimal satu barang yang diretur.'); }
 
     // akun valid
-    const accIds = [...new Set([...lines.map((l) => Number(l.account_id)), Number(b.receivable_account_id) || 0, Number(b.bank_account_id) || 0].filter((x) => x > 0))];
+    const accIds = [...new Set([...lines.map((l) => Number(l.account_id) || 0), Number(b.receivable_account_id) || 0, Number(b.bank_account_id) || 0].filter((x) => x > 0))];
     const [accs] = accIds.length ? await alfiPool.query(`SELECT id, code FROM mst_coa WHERE id IN (?) AND is_active = 1 AND (is_header IS NULL OR is_header = 0)`, [accIds]) : [[]];
     const accMap = Object.fromEntries(accs.map((a) => [a.id, a]));
 
@@ -257,14 +276,18 @@ export async function createReturn(req, res) {
 
     // barang: dari inventory POS; stok & batas qty dicek
     const clientItems = [];
+    const bought = await fakturItems(voucherId);
     for (const l of lines) {
       const itemId = Number(l.item_id), outletId = Number(l.outlet_id);
-      const qtyBuy = num(l.qty_buy), qtyRet = num(l.qty_return), price = money(l.price);
+      // qty beli, harga, dan akun (bila tercatat) selalu dari faktur, bukan dari kiriman browser
+      const qtyBuy = bought[itemId]?.qty || 0, qtyRet = num(l.qty_return), price = bought[itemId]?.price || 0;
+      const accountId = bought[itemId]?.account_id || Number(l.account_id);
       if (!itemId || !outletId) { dropFiles(); return fail(res, 400, 'Setiap barang harus memilih item dan gudang asal.'); }
+      if (!bought[itemId]) { dropFiles(); return fail(res, 400, 'Barang yang diretur harus ada di faktur pembelian yang dipilih.'); }
       if (!qtyRet) { dropFiles(); return fail(res, 400, 'Qty retur wajib diisi (lebih dari 0) untuk semua barang.'); }
       if (qtyRet > qtyBuy) { dropFiles(); return fail(res, 400, 'Qty retur tidak boleh melebihi qty beli.'); }
-      if (!accMap[Number(l.account_id)]) { dropFiles(); return fail(res, 400, 'Pilih akun asal pembelian untuk setiap barang.'); }
-      clientItems.push({ itemId, outletId, qtyBuy, qtyRet, price, accountId: Number(l.account_id) });
+      if (!bought[itemId].account_id && !accMap[accountId]) { dropFiles(); return fail(res, 400, 'Pilih akun asal pembelian untuk setiap barang.'); }
+      clientItems.push({ itemId, outletId, qtyBuy, qtyRet, price, accountId });
     }
     const itemIds = [...new Set(clientItems.map((x) => x.itemId))];
     const [meta] = await myWaschenPool.query(

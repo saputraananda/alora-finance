@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ImageLink } from "../../components/ui/ImageDialog";
 import { createPortal } from "react-dom";
 import { HiOutlineArrowUturnLeft, HiOutlineCheck, HiOutlineDocumentText, HiOutlinePhoto, HiOutlinePlus, HiOutlineXMark } from "react-icons/hi2";
@@ -30,8 +30,8 @@ const SETTLEMENTS = [
   { id: "saldo", title: "Saldo di vendor", hint: "Jadi saldo / voucher di toko" },
 ];
 const SETTLE_LABEL = { refund: "Refund ke rekening", tukar: "Tukar barang", utang: "Potong utang", saldo: "Saldo di vendor" };
-const EMPTY_ITEM = { id: null, name: "", unit: "", stocks: [], returned: 0 };
-const blankRow = (item = EMPTY_ITEM) => ({ key: `r-${Math.random().toString(36).slice(2, 9)}`, item, outlet_id: "", qty_buy: "", qty_return: "", price: "", account_id: "" });
+// Satu baris per barang di faktur. Item, qty beli, harga, dan akun (bila tercatat) berasal dari faktur dan terkunci.
+const rowFrom = (i, checked) => ({ key: i.id, checked, item: i, outlet_id: "", qty_return: "", qty_buy: i.qty_buy, price: i.price, account_id: i.account_id ? String(i.account_id) : "" });
 
 function Modal({ title, subtitle, onClose, busy, children, footer, wide }) {
   return createPortal(
@@ -50,42 +50,6 @@ function Modal({ title, subtitle, onClose, busy, children, footer, wide }) {
   );
 }
 
-// Kolom Item pada baris retur: ketik nama barang, pilih dari daftar Inventory (POS). Daftar memakai posisi fixed
-// supaya tidak terpotong oleh tabel yang bisa digulung.
-function RowItemPicker({ item, voucherId, onPick }) {
-  const [text, setText] = useState(item.name || "");
-  const [open, setOpen] = useState(false);
-  const [hits, setHits] = useState([]);
-  const [pos, setPos] = useState(null);
-  const ref = useRef(null);
-  useEffect(() => { setText(item.name || ""); }, [item.name]);
-  useEffect(() => {
-    if (!open || !voucherId) return undefined;
-    const t = setTimeout(() => api(`/finance-ho/purchasing/returns/items?search=${encodeURIComponent(text.trim())}&voucher_id=${voucherId}`).then((r) => setHits(r.data || [])).catch(() => setHits([])), text.trim() ? 250 : 0);
-    return () => clearTimeout(t);
-  }, [text, open, voucherId]);
-  const show = () => { const r = ref.current?.getBoundingClientRect(); if (r) setPos({ left: r.left, top: r.bottom + 4, width: Math.max(r.width, 260) }); setOpen(true); };
-  return (
-    <div>
-      <input ref={ref} value={text} disabled={!voucherId}
-        onChange={(e) => { setText(e.target.value); show(); }} onFocus={show} onBlur={() => setTimeout(() => setOpen(false), 150)}
-        placeholder={voucherId ? "Ketik nama item…" : "Pilih faktur dulu"} className={cn(inputCls, "min-w-[11rem]")} />
-      {item.id && item.unit ? <p className="mt-0.5 text-[10px] text-slate-400">{item.unit}</p> : null}
-      {open && pos && createPortal(
-        <div style={{ position: "fixed", left: pos.left, top: pos.top, width: pos.width }} className="z-[9999] max-h-56 overflow-auto rounded-xl border border-slate-200 bg-white shadow-xl">
-          {hits.map((i) => (
-            <button key={i.id} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { onPick(i); setOpen(false); }} className="block w-full px-3 py-2 text-left text-xs hover:bg-brand-50">
-              <b className="text-slate-700">{i.name}</b> <span className="text-slate-400">· {i.unit || "-"}</span>
-            </button>
-          ))}
-          {hits.length === 0 && <p className="px-3 py-2 text-xs text-slate-400">Tidak ada barang yang cocok di Inventory.</p>}
-        </div>,
-        document.body
-      )}
-    </div>
-  );
-}
-
 // ── Form retur (berdasarkan faktur pembelian) ───────────────────────────────
 function ReturForm({ onClose, onDone }) {
   const [accounts, setAccounts] = useState([]);
@@ -94,7 +58,8 @@ function ReturForm({ onClose, onDone }) {
   const [fopen, setFopen] = useState(false);
   const [voucher, setVoucher] = useState(null);
   const [returnDate, setReturnDate] = useState(today());
-  const [rows, setRows] = useState([blankRow()]);
+  const [rows, setRows] = useState([]);
+  const [loadingRows, setLoadingRows] = useState(false);
   const [reason, setReason] = useState("rusak");
   const [note, setNote] = useState("");
   const [files, setFiles] = useState([]);
@@ -115,7 +80,18 @@ function ReturForm({ onClose, onDone }) {
     return () => clearTimeout(t);
   }, [fq, voucher, fopen]);
 
-  const pickVoucher = (v) => { setVoucher(v); setFq(""); setFhits([]); setFopen(false); setRows([blankRow()]); };
+  const pickVoucher = (v) => { setVoucher(v); setFq(""); setFhits([]); setFopen(false); setRows([]); };
+
+  useEffect(() => {
+    if (!voucher) return undefined;
+    let live = true;
+    setLoadingRows(true);
+    api(`/finance-ho/purchasing/returns/items?voucher_id=${voucher.id}`)
+      .then((r) => { if (live) setRows((r.data || []).map((i, _, all) => rowFrom(i, all.length === 1 && i.qty_buy > i.returned))); })
+      .catch((e) => { if (live) setError(e.message); })
+      .finally(() => { if (live) setLoadingRows(false); });
+    return () => { live = false; };
+  }, [voucher]);
   const upd = (key, patch) => setRows((r) => r.map((x) => (x.key === key ? { ...x, ...patch } : x)));
   const stockOf = (row) => row.item.stocks.find((s) => String(s.outlet_id) === String(row.outlet_id))?.qty ?? null;
   const maxQty = (row) => {
@@ -123,8 +99,13 @@ function ReturForm({ onClose, onDone }) {
     const st = stockOf(row);
     return st == null ? byBuy : Math.min(byBuy, st);
   };
+  // Sisa yang masih boleh diretur menurut faktur (tanpa melihat stok gudang)
+  const leftOf = (row) => Math.max(0, n(row.qty_buy) - n(row.item.returned));
+  // Angka di atas batas langsung diturunkan ke batas, jadi tidak pernah bisa melebihi qty beli / stok
+  const setQty = (row, v) => upd(row.key, { qty_return: v === "" ? "" : n(v) > maxQty(row) ? String(maxQty(row)) : n(v) < 0 ? "0" : v });
   const amount = (row) => Math.round(n(row.qty_return) * n(row.price) * 100) / 100;
-  const total = rows.reduce((a, r) => a + amount(r), 0);
+  const picked = rows.filter((r) => r.checked);
+  const total = picked.reduce((a, r) => a + amount(r), 0);
 
   const onFiles = (e) => {
     const picked = [...(e.target.files || [])];
@@ -134,10 +115,10 @@ function ReturForm({ onClose, onDone }) {
 
   const recvAcc = accounts.find((a) => String(a.id) === String(recvId));
   const bankAcc = accounts.find((a) => String(a.id) === String(bankId));
-  const creditAccs = [...new Set(rows.map((r) => r.account_id).filter(Boolean))].map((id) => accounts.find((a) => String(a.id) === String(id))).filter(Boolean);
+  const creditAccs = [...new Set(picked.map((r) => r.account_id).filter(Boolean))].map((id) => accounts.find((a) => String(a.id) === String(id))).filter(Boolean);
   const label = (a) => (a ? `${a.code} ${a.name}` : "…");
   const journalLines = (() => {
-    if (!rows.length || !total) return [];
+    if (!picked.length || !total) return [];
     const cr = creditAccs.length ? creditAccs.map((a) => label(a)).join(" + ") : "akun asal pembelian";
     if (settlement === "tukar") return ["Tukar barang tidak dijurnal (tidak ada arus uang)."];
     const dr = settlement === "saldo" ? (recvAcc ? label(recvAcc) : "akun piutang saldo vendor") : (recvAcc ? label(recvAcc) : "akun piutang retur");
@@ -149,14 +130,11 @@ function ReturForm({ onClose, onDone }) {
   const submit = async () => {
     setError("");
     if (!voucher) return setError("Pilih faktur pembelian terlebih dahulu.");
-    if (!rows.length) return setError("Tambahkan minimal satu barang yang diretur.");
-    for (const r of rows) {
-      if (!r.item.id) return setError("Pilih item dari daftar Inventory pada setiap baris.");
+    if (!picked.length) return setError("Centang minimal satu barang yang diretur.");
+    for (const r of picked) {
       if (!r.outlet_id) return setError(`${r.item.name}: pilih gudang asal.`);
-      if (!n(r.qty_buy)) return setError(`${r.item.name}: isi qty beli.`);
-      if (!n(r.qty_return)) return setError(`${r.item.name}: isi qty retur.`);
+            if (!n(r.qty_return)) return setError(`${r.item.name}: isi qty retur.`);
       if (n(r.qty_return) > maxQty(r) + 1e-9) return setError(`${r.item.name}: qty retur maksimal ${q(maxQty(r))}.`);
-      if (!n(r.price)) return setError(`${r.item.name}: isi harga.`);
       if (!r.account_id) return setError(`${r.item.name}: pilih akun asal pembelian.`);
     }
     if (reason === "lain" && !note.trim()) return setError('Alasan "Lainnya" wajib dijelaskan di catatan.');
@@ -168,7 +146,7 @@ function ReturForm({ onClose, onDone }) {
       fd.append("payload", JSON.stringify({
         voucher_id: voucher.id, return_date: returnDate, reason_code: reason, note, settlement,
         bank_account_id: settlement === "refund" ? Number(bankId) : null, receivable_account_id: settlement === "tukar" ? null : Number(recvId),
-        items: rows.map((r) => ({ item_id: r.item.id, outlet_id: Number(r.outlet_id), qty_buy: n(r.qty_buy), qty_return: n(r.qty_return), price: n(r.price), account_id: Number(r.account_id) })),
+        items: picked.map((r) => ({ item_id: r.item.id, outlet_id: Number(r.outlet_id), qty_buy: n(r.qty_buy), qty_return: n(r.qty_return), price: n(r.price), account_id: Number(r.account_id) })),
       }));
       files.forEach((f) => fd.append("proof", f));
       const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
@@ -201,7 +179,7 @@ function ReturForm({ onClose, onDone }) {
                 <p className="truncate text-slate-500">{voucher.vendor_name} · {dmy(voucher.pay_date)} · {rp(voucher.amount)} <span className="font-semibold text-emerald-600">· Lunas via {voucher.bank_name || "bank"}</span></p>
               </div>
             </div>
-            <button type="button" onClick={() => { setVoucher(null); setRows([blankRow()]); }} className="text-xs font-bold text-brand-600 hover:underline">Ganti</button>
+            <button type="button" onClick={() => { setVoucher(null); setRows([]); }} className="text-xs font-bold text-brand-600 hover:underline">Ganti</button>
           </div>
         ) : (
           <>
@@ -232,64 +210,76 @@ function ReturForm({ onClose, onDone }) {
         <div className="mt-2 rounded-xl border border-slate-200">
           <div className="overflow-x-auto">
           <table className="w-full min-w-[820px] text-left text-xs">
-            <thead className="border-b border-slate-100 bg-slate-50"><tr>
-              <th className={thCls}>Item</th><th className={thCls}>Gudang asal</th><th className={cn(thCls, "text-right")}>Qty beli</th><th className={cn(thCls, "text-right")}>Sudah diretur</th>
-              <th className={cn(thCls, "text-right")}>Qty retur</th><th className={cn(thCls, "text-right")}>Harga</th><th className={cn(thCls, "text-right")}>Nilai retur</th><th className={thCls}>Akun pembelian</th><th className="w-8" />
+            <thead className="border-b border-slate-100 bg-slate-50"><tr className="align-middle">
+              <th className={cn(thCls, "whitespace-nowrap text-left")}>Item</th>
+              <th className={cn(thCls, "whitespace-nowrap w-48 text-left")}>Gudang asal</th>
+              <th className={cn(thCls, "whitespace-nowrap text-center")}>Qty beli</th>
+              <th className={cn(thCls, "whitespace-nowrap text-center")}>Sudah diretur</th>
+              <th className={cn(thCls, "whitespace-nowrap w-24 text-center")}>Qty retur</th>
+              <th className={cn(thCls, "whitespace-nowrap text-right")}>Harga</th>
+              <th className={cn(thCls, "whitespace-nowrap text-right")}>Nilai retur</th>
+              <th className={cn(thCls, "whitespace-nowrap w-56 text-left")}>Akun pembelian</th>
             </tr></thead>
             <tbody className="divide-y divide-slate-100">
               {rows.map((r) => {
-                const st = stockOf(r);
                 return (
-                  <tr key={r.key} className="align-top">
-                    <td className="px-3 py-2"><RowItemPicker item={r.item} voucherId={voucher?.id} onPick={(i) => upd(r.key, { item: { ...i, stocks: i.stocks || [], returned: i.returned || 0 }, outlet_id: "", qty_return: "" })} /></td>
-                    <td className="px-3 py-2">
-                      <select value={r.outlet_id} disabled={!r.item.id} onChange={(e) => upd(r.key, { outlet_id: e.target.value, qty_return: "" })} className={inputCls}>
-                        <option value="">{r.item.id ? "Pilih gudang" : "Pilih item dulu"}</option>
+                  <tr key={r.key} className="align-middle">
+                    <td className="px-3 py-5">
+                      <label className="flex min-w-[9rem] cursor-pointer items-center gap-2.5 text-xs">
+                        <input type="checkbox" disabled={!leftOf(r)} checked={r.checked} onChange={(e) => upd(r.key, { checked: e.target.checked })} className="h-4 w-4 shrink-0 accent-brand-600" />
+                        <span><b className="text-slate-700">{r.item.name}</b>{r.item.unit ? <span className="block text-[10px] text-slate-400">{r.item.unit}</span> : null}{!leftOf(r) ? <span className="block text-[10px] font-bold text-rose-500">Sudah diretur semua</span> : null}</span>
+                      </label>
+                    </td>
+                    <td className="px-3 py-5">
+                      <select value={r.outlet_id} disabled={!r.checked} onChange={(e) => upd(r.key, { outlet_id: e.target.value, qty_return: "" })} className={cn(inputCls, "h-9")}>
+                        <option value="">{r.item.stocks.length ? "Pilih gudang" : "Tidak ada stok"}</option>
                         {r.item.stocks.map((s) => <option key={s.outlet_id} value={s.outlet_id}>{s.outlet_name} (stok {s.qty})</option>)}
                       </select>
                     </td>
-                    <td className="px-3 py-2"><input type="number" min="0" value={r.qty_buy} onChange={(e) => upd(r.key, { qty_buy: e.target.value })} className={cn(inputCls, "w-20 text-right")} /></td>
-                    <td className="px-3 py-2 text-right tabular-nums text-slate-500">{q(r.item.returned)}</td>
-                    <td className="px-3 py-2">
-                      <input type="number" min="0" value={r.qty_return} onChange={(e) => upd(r.key, { qty_return: e.target.value })} className={cn(inputCls, "w-20 text-right")} />
-                      <p className="mt-0.5 text-right text-[10px] text-slate-400">{r.outlet_id && r.qty_buy ? `maks. ${q(maxQty(r))}` : st != null ? `stok ${st}` : ""}</p>
+                    <td className="px-3 py-5"><p title="Sesuai faktur" className="text-center tabular-nums text-slate-700">{q(r.qty_buy)}</p></td>
+                    <td className="px-3 py-5 text-center tabular-nums text-slate-500">{q(r.item.returned)}</td>
+                    <td className="px-3 py-5">
+                      <div className="relative">
+                      <input type="number" min="0" max={maxQty(r)} disabled={!r.checked} value={r.qty_return} onChange={(e) => setQty(r, e.target.value)} className={cn(inputCls, "mx-auto block h-9 w-20 text-center")} />
+                      <p className="absolute inset-x-0 top-full mt-1.5 text-center text-[10px] leading-none text-slate-400">maks. {q(maxQty(r))}</p>
+                      </div>
                     </td>
-                    <td className="px-3 py-2"><input type="number" min="0" value={r.price} onChange={(e) => upd(r.key, { price: e.target.value })} className={cn(inputCls, "w-24 text-right")} /></td>
-                    <td className="px-3 py-2 text-right font-bold tabular-nums text-slate-700">{rp(amount(r))}</td>
-                    <td className="px-3 py-2">
-                      <select value={r.account_id} onChange={(e) => upd(r.key, { account_id: e.target.value })} className={cn(inputCls, "w-44")}>
+                    <td className="px-3 py-5"><p title="Sesuai faktur" className="whitespace-nowrap text-right tabular-nums text-slate-700">{rp(r.price)}</p></td>
+                    <td className="whitespace-nowrap px-3 py-4 text-right font-bold tabular-nums text-slate-700">{rp(amount(r))}</td>
+                    <td className="px-3 py-5">
+                      <select value={r.account_id} disabled={!r.checked || !!r.item.account_id} title={r.item.account_id ? "Sesuai faktur" : undefined} onChange={(e) => upd(r.key, { account_id: e.target.value })} className={cn(inputCls, "h-9 w-56")}>
                         <option value="">Pilih akun</option>
                         {accounts.map((a) => <option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}
                       </select>
                     </td>
-                    <td className="px-1 py-2"><button type="button" disabled={rows.length === 1} onClick={() => setRows((x) => x.filter((y) => y.key !== r.key))} className="text-slate-300 hover:text-rose-500 disabled:opacity-30" aria-label="Hapus"><HiOutlineXMark className="h-4 w-4" /></button></td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
           </div>
-          <button type="button" onClick={() => setRows((x) => [...x, blankRow()])} className="px-3 py-2.5 text-xs font-bold text-brand-600 hover:underline">+ Tambah baris</button>
+          {!rows.length && <p className="px-3 py-4 text-center text-xs text-slate-400">{!voucher ? "Pilih faktur untuk melihat barangnya." : loadingRows ? "Memuat barang faktur…" : "Faktur ini tidak punya barang dari katalog Inventory, jadi tidak bisa diretur."}</p>}
         </div>
       </div>
 
       {/* Alasan */}
-      <div className="grid gap-3 sm:grid-cols-[1fr_1.4fr_auto]">
+      <div className="grid gap-3 sm:grid-cols-[1fr_1.4fr]">
         <label className={lbl}>Alasan retur *
           <select value={reason} onChange={(e) => setReason(e.target.value)} className={cn(inputCls, "mt-1")}>{REASONS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
         </label>
         <label className={lbl}>Catatan<input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Keterangan tambahan" className={cn(inputCls, "mt-1")} /></label>
-        <div className={lbl}>Foto bukti
-          <div className="mt-1 flex items-center gap-2">
+        {/* Foto bukti: baris sendiri selebar form, pratinjau cukup besar untuk dicek */}
+        <div className={cn(lbl, "sm:col-span-2")}>Foto bukti <span className="font-normal text-slate-400">· maksimal 4 foto (JPG, PNG, WEBP)</span>
+          <div className="mt-1 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {files.map((f, i) => (
-              <span key={f.preview} className="group relative h-9 w-9 overflow-hidden rounded-lg border border-slate-200">
-                <img src={f.preview} alt="" className="h-full w-full object-cover" />
-                <button type="button" onClick={() => setFiles((x) => x.filter((_, j) => j !== i))} className="absolute inset-0 hidden items-center justify-center bg-black/50 text-white group-hover:flex" aria-label="Hapus foto"><HiOutlineXMark className="h-4 w-4" /></button>
+              <span key={f.preview} className="relative h-32 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+                <a href={f.preview} target="_blank" rel="noreferrer" title="Lihat ukuran penuh"><img src={f.preview} alt="" className="h-full w-full object-cover" /></a>
+                <button type="button" onClick={() => setFiles((x) => x.filter((_, j) => j !== i))} className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-black/60 text-white hover:bg-rose-600" aria-label="Hapus foto"><HiOutlineXMark className="h-3.5 w-3.5" /></button>
               </span>
             ))}
             {files.length < 4 && (
-              <label className="flex h-9 cursor-pointer items-center gap-1 rounded-lg border border-dashed border-slate-300 px-2.5 text-[11px] font-bold text-brand-600 hover:border-brand-400">
-                <HiOutlinePhoto className="h-4 w-4" /> + Unggah
+              <label className={cn("flex h-32 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed border-slate-300 text-xs font-bold text-brand-600 hover:border-brand-400 hover:bg-brand-50/40", !files.length && "col-span-2 sm:col-span-4")}>
+                <HiOutlinePhoto className="h-7 w-7" /> {files.length ? "Tambah foto" : "Klik untuk unggah foto bukti"}
                 <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={onFiles} className="hidden" />
               </label>
             )}
