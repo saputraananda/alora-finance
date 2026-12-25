@@ -11,6 +11,7 @@ import {
   HiOutlineXMark,
 } from "react-icons/hi2";
 import { api } from "../../../lib/api";
+import useReloadOnReturn from "../../../lib/useReloadOnReturn";
 import { cutoffMonthLabel, cutoffRangeLabel, recentCutoffKeys } from "../../../lib/cutoff";
 import { defaultPeriod } from "../../../lib/period";
 import ConfirmModal from "../../../components/ui/ConfirmModal";
@@ -135,6 +136,7 @@ export default function BankRekon() {
   useEffect(() => {
     load();
   }, [load]);
+  useReloadOnReturn(load);
 
   const run = async (key, fn) => {
     setBusy(key);
@@ -151,7 +153,14 @@ export default function BankRekon() {
   };
 
   // Hanya mutasi yang belum dicocokkan (tombol hapus per baris) yang bisa dicentang
-  const viewRows = useMemo(() => (data?.rows || []).filter((r) => recF === "all" || (recF === "sudah") === (r.matched || r.recon === "FULL")), [data, recF]);
+  const [sort, setSort] = useState("new"); // new | old | big
+  const viewRows = useMemo(() => {
+    const list = (data?.rows || []).filter((r) => recF === "all" || (recF === "sudah") === (r.matched || r.recon === "FULL"));
+    // server mengirim urut terlama dulu
+    if (sort === "new") return [...list].reverse();
+    if (sort === "big") return [...list].sort((a, b) => Math.abs(Number(b.amount)) - Math.abs(Number(a.amount)));
+    return list;
+  }, [data, recF, sort]);
   const recCount = useMemo(() => {
     const all = data?.rows || [];
     const sudah = all.filter((r) => r.matched || r.recon === "FULL").length;
@@ -250,6 +259,11 @@ export default function BankRekon() {
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <select aria-label="Urutkan mutasi" value={sort} onChange={(e) => setSort(e.target.value)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-600 outline-none hover:border-brand-400 focus:border-brand-500">
+                <option value="new">Terbaru dulu</option>
+                <option value="old">Terlama dulu</option>
+                <option value="big">Nominal terbesar</option>
+              </select>
               <button type="button" disabled={busy !== null || !data.bank.account} onClick={() => run("auto", () => api("/finance-ho/rekon/bank/auto-match", { method: "POST", body: JSON.stringify(body) }))} className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-600 hover:border-brand-400 hover:text-brand-700 disabled:opacity-40">
                 <HiOutlineSparkles className="h-4 w-4" /> {busy === "auto" ? "Mencocokkan..." : "Cocokkan otomatis"}
               </button>

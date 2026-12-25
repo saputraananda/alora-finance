@@ -731,7 +731,7 @@ export async function createMatch(req, res) {
 }
 
 // Alasan pencocokan tidak boleh dibatalkan: hari terkait sudah ditransfer ke General Ledger (dikunci di Rekonsiliasi harian)
-async function lockedReason(matchId) {
+export async function lockedReason(matchId) {
   // Deposit yang sudah dipakai tidak boleh dibatalkan sebelum pemakaiannya dibatalkan
   const [dep] = await pool.query(`SELECT DISTINCT u.match_id FROM tr_recon_deposit_use u JOIN tr_recon_match c ON c.id = u.match_id AND c.undone_at IS NULL WHERE u.deposit_match_id = ?`, [matchId]);
   if (dep.length) return `Deposit sudah dipakai oleh pencocokan ${dep.map((d) => "#" + d.match_id).join(", ")}. Batalkan pemakaian deposit itu dulu.`;
@@ -825,7 +825,8 @@ export async function getMatch(req, res) {
 export async function getHistory(req, res) {
   try {
     const limit = Math.min(500, Math.max(1, parseInt(req.query.limit, 10) || 200));
-    const conds = [];
+    // Catatan penghapusan tidak jadi baris sendiri: cukup tanda di baris importnya (waktu & pelaku ada di detail file)
+    const conds = ["h.action <> 'DELETE'"];
     const params = [];
     if (req.query.action) { conds.push("h.action = ?"); params.push(String(req.query.action)); }
     if (req.query.q) { conds.push("(h.detail LIKE ? OR h.ref_key LIKE ?)"); params.push(`%${req.query.q}%`, `%${req.query.q}%`); }
@@ -873,11 +874,27 @@ export async function getHistory(req, res) {
         /* nama pengguna opsional */
       }
     }
+    // Baris "Import file": apakah mutasinya sudah dihapus (semua / sebagian)
+    const fileIds = [...new Set(rows.filter((r) => r.action === "IMPORT" && r.ref_type === "BANK_FILE").map((r) => Number(r.ref_key)).filter(Boolean))];
+    const removed = new Map();
+    if (fileIds.length) {
+      const [fr] = await pool.query(
+        `SELECT f.id, f.imported_rows, COUNT(s.id) AS n_stored
+         FROM tr_bank_import_file f
+         LEFT JOIN tr_bank_statement_meta m ON m.import_file_id = f.id
+         LEFT JOIN tr_bank_statement s ON s.id = m.statement_id
+         WHERE f.id IN (?) GROUP BY f.id, f.imported_rows`, [fileIds]);
+      fr.forEach((f) => {
+        const imported = Number(f.imported_rows), stored = Number(f.n_stored);
+        if (imported > 0 && stored < imported) removed.set(Number(f.id), stored === 0 ? "ALL" : "PART");
+      });
+    }
     return res.json({
       data: rows.map((r) => {
         const o = r.ref_type === "MATCH" ? info.get(Number(r.ref_key)) : null;
         return {
           ...r,
+          removed: r.action === "IMPORT" ? removed.get(Number(r.ref_key)) || null : null,
           user_name: names.get(Number(r.user_id)) || null,
           recon_code: o ? [...o.codes].join(", ") || null : null,
           payment_category: o ? [...o.methods].join(", ") || null : null,

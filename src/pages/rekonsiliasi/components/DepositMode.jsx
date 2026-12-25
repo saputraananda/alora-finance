@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { HiOutlineExclamationTriangle, HiOutlineMagnifyingGlass, HiOutlineXMark } from "react-icons/hi2";
+import { HiOutlineBanknotes, HiOutlineDocumentText, HiOutlineExclamationTriangle, HiOutlineMagnifyingGlass, HiOutlineXMark } from "react-icons/hi2";
 import { api } from "../../../lib/api";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
@@ -184,18 +184,23 @@ export default function DepositMode({ from, to, outlet, onExit, onMatched }) {
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
-        <section className={cn("overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:block", pane !== "L" && "hidden")}>
+        <section className={cn("flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:flex", pane === "L" ? "flex" : "hidden")}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
             <div><h2 className="text-sm font-extrabold text-slate-900">Nota</h2><p className="text-[11px] text-slate-400">Dibayar deposit atau belum lunas pada periode ini</p></div>
             <div className="relative"><HiOutlineMagnifyingGlass className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" /><input value={qL} onChange={(e) => setQL(e.target.value)} placeholder="Cari nota, pelanggan" className={cn(inputCls, "w-44 pl-7")} /></div>
           </div>
+          {!(loading && !data) && items.length === 0 ? (
+            <div className="flex min-h-[280px] flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><HiOutlineDocumentText className="h-7 w-7" /></span>
+              <p className="mt-4 text-sm font-bold text-slate-800">{qL ? "Nota tidak ditemukan" : "Belum ada nota"}</p>
+              <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">{qL ? "Coba kata kunci lain." : "Nota yang dibayar deposit atau belum lunas pada periode ini akan muncul di sini."}</p>
+            </div>
+          ) : (<>
           <div className="max-h-[440px] overflow-auto">
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 z-10 bg-slate-50"><tr><th className="w-8 px-3 py-2.5" /><th className={thCls}>Nota / Pelanggan</th><th className={thCls}>Tanggal</th><th className={thCls}>Jenis</th><th className={cn(thCls, "text-right")}>Nominal</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
-                {loading && !data ? Array.from({ length: 5 }).map((_, i) => <tr key={i}>{Array.from({ length: 5 }).map((__, j) => <td key={j} className="px-3 py-3"><div className="h-3 animate-pulse rounded bg-slate-100" /></td>)}</tr>) : items.length === 0 ? (
-                  <tr><td colSpan={5} className="px-4 py-14 text-center text-xs text-slate-400">Tidak ada nota</td></tr>
-                ) : items.map((x) => {
+                {loading && !data ? Array.from({ length: 5 }).map((_, i) => <tr key={i}>{Array.from({ length: 5 }).map((__, j) => <td key={j} className="px-3 py-3"><div className="h-3 animate-pulse rounded bg-slate-100" /></td>)}</tr>) : items.map((x) => {
                   const k = keyOf(x);
                   return (
                     <tr key={k} onClick={() => toggle(setSelL, k)} className={cn("cursor-pointer hover:bg-slate-50", selL.has(k) && "bg-brand-50")}>
@@ -215,20 +220,26 @@ export default function DepositMode({ from, to, outlet, onExit, onMatched }) {
             </table>
           </div>
           <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-400">{items.length} nota</div>
+          </>)}
         </section>
 
-        <section className={cn("overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:block", pane !== "R" && "hidden")}>
+        <section className={cn("flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:flex", pane === "R" ? "flex" : "hidden")}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
             <div><h2 className="text-sm font-extrabold text-slate-900">Deposit tersedia</h2><p className="text-[11px] text-slate-400">Deposit yang masih punya sisa{data?.summary ? ` · total sisa Rp ${rp(data.summary.deposit_total_remaining)}` : ""}</p></div>
             <div className="relative"><HiOutlineMagnifyingGlass className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" /><input value={qR} onChange={(e) => setQR(e.target.value)} placeholder="Cari kode, keterangan" className={cn(inputCls, "w-44 pl-7")} /></div>
           </div>
+          {!(loading && !data) && R.length === 0 ? (
+            <div className="flex min-h-[280px] flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><HiOutlineBanknotes className="h-7 w-7" /></span>
+              <p className="mt-4 text-sm font-bold text-slate-800">{qR ? "Deposit tidak ditemukan" : "Belum ada deposit"}</p>
+              <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">{qR ? "Coba kata kunci lain." : "Kelebihan uang yang disimpan sebagai deposit saat mencocokkan akan muncul di sini."}</p>
+            </div>
+          ) : (<>
           <div className="max-h-[440px] overflow-auto">
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 z-10 bg-slate-50"><tr><th className="w-8 px-3 py-2.5" /><th className={thCls}>Kode / Mutasi bank</th><th className={thCls}>Tanggal</th><th className={cn(thCls, "text-right")}>Nominal</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
-                {loading && !data ? Array.from({ length: 5 }).map((_, i) => <tr key={i}>{Array.from({ length: 4 }).map((__, j) => <td key={j} className="px-3 py-3"><div className="h-3 animate-pulse rounded bg-slate-100" /></td>)}</tr>) : R.length === 0 ? (
-                  <tr><td colSpan={4} className="px-4 py-14 text-center text-xs text-slate-400">Belum ada deposit yang bisa dipakai.</td></tr>
-                ) : R.map((d) => (
+                {loading && !data ? Array.from({ length: 5 }).map((_, i) => <tr key={i}>{Array.from({ length: 4 }).map((__, j) => <td key={j} className="px-3 py-3"><div className="h-3 animate-pulse rounded bg-slate-100" /></td>)}</tr>) : R.map((d) => (
                   <tr key={d.deposit_match_id} onClick={() => toggle(setSelR, d.deposit_match_id)} className={cn("cursor-pointer hover:bg-slate-50", selR.has(d.deposit_match_id) && "bg-brand-50")}>
                     <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="h-4 w-4 accent-brand-600" aria-label={`Pilih ${d.code}`} checked={selR.has(d.deposit_match_id)} onChange={() => toggle(setSelR, d.deposit_match_id)} /></td>
                     <td className="max-w-[260px] px-2 py-2.5">
@@ -250,6 +261,7 @@ export default function DepositMode({ from, to, outlet, onExit, onMatched }) {
             </table>
           </div>
           <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-400">{R.length} deposit</div>
+          </>)}
         </section>
       </div>
 

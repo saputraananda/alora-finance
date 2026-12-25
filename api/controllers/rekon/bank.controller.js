@@ -384,10 +384,33 @@ export async function deleteStatement(req, res) {
     // Bila hari terkait sudah ditransfer ke General Ledger, penghapusan ditolak.
     const c = await cancelMatchesOfStatements([req.params.id], req.user?.id || null);
     if (!c.ok) return res.status(422).json({ message: c.message });
+    const files = await importFilesOf([req.params.id]);
     await pool.query(`DELETE FROM tr_bank_statement WHERE id = ?`, [req.params.id]);
+    await logFileDeletion(files, req.user?.id || null);
     return res.json({ message: c.matches.length ? `Mutasi dihapus. ${c.matches.length} pencocokan (#${c.matches.join(", #")}) ikut dibatalkan.` : "Mutasi dihapus." });
   } catch (err) {
     return res.status(500).json({ message: "Gagal menghapus mutasi", error: err.message });
+  }
+}
+
+// File import asal mutasi yang akan dihapus: [{ id, name, n }]. Dibaca SEBELUM mutasinya dihapus.
+async function importFilesOf(ids) {
+  const [rows] = await pool.query(
+    `SELECT f.id, f.original_name AS name, COUNT(*) AS n
+     FROM tr_bank_statement_meta m JOIN tr_bank_import_file f ON f.id = m.import_file_id
+     WHERE m.statement_id IN (?) GROUP BY f.id, f.original_name`, [ids]);
+  return rows;
+}
+
+// Catat di Riwayat siapa yang menghapus mutasi dari sebuah file (catatan impornya sendiri tetap ada).
+async function logFileDeletion(files, userId) {
+  try {
+    for (const f of files) {
+      await pool.query(`INSERT INTO tr_recon_history (action, ref_type, ref_key, detail, user_id) VALUES ('DELETE', 'BANK_FILE', ?, ?, ?)`,
+        [String(f.id), `${f.name} · ${f.n} mutasi dihapus`, userId]);
+    }
+  } catch (err) {
+    console.error('[rekon delete log]', err.message); // riwayat tidak menggagalkan penghapusan
   }
 }
 
@@ -396,7 +419,7 @@ export async function deleteStatements(req, res) {
   try {
     const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
     if (!ids.length) return res.status(422).json({ message: "Pilih mutasi yang akan dihapus." });
-    if (ids.length > 500) return res.status(422).json({ message: "Maksimal 500 mutasi sekali hapus." });
+    if (ids.length > 1000) return res.status(422).json({ message: "Maksimal 1000 mutasi sekali hapus." });
     const [have] = await pool.query(`SELECT id FROM tr_bank_statement WHERE id IN (?)`, [ids]);
     if (have.length !== ids.length) return res.status(404).json({ message: "Sebagian mutasi tidak ditemukan (mungkin sudah dihapus). Muat ulang halaman." });
     const [old] = await pool.query(`SELECT DISTINCT statement_id FROM tr_bank_match WHERE statement_id IN (?)`, [ids]);
@@ -404,7 +427,9 @@ export async function deleteStatements(req, res) {
     // Pencocokan baru (Rekonsiliasi transaksi) yang memakai mutasi ini ikut dibatalkan; ditolak bila sudah masuk General Ledger.
     const c = await cancelMatchesOfStatements(ids, req.user?.id || null);
     if (!c.ok) return res.status(422).json({ message: c.message });
+    const files = await importFilesOf(ids);
     await pool.query(`DELETE FROM tr_bank_statement WHERE id IN (?)`, [ids]);
+    await logFileDeletion(files, req.user?.id || null);
     return res.json({ message: `${ids.length} mutasi dihapus.${c.matches.length ? ` ${c.matches.length} pencocokan (#${c.matches.join(", #")}) ikut dibatalkan.` : ""}`, deleted: ids.length });
   } catch (err) {
     return res.status(500).json({ message: "Gagal menghapus mutasi", error: err.message });

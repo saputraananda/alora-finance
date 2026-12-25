@@ -3,8 +3,9 @@ import { CheckList, CheckOne, FilterSection } from "../../../components/ui/Filte
 import { methodLabel } from "../../../lib/methodLabel";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
-import { HiOutlineArrowUpTray, HiOutlineBanknotes, HiOutlineCheckCircle, HiOutlineChevronDown, HiOutlineChevronRight, HiOutlineClock, HiOutlineDocumentText, HiOutlineExclamationTriangle, HiOutlineMagnifyingGlass, HiOutlinePhoto, HiOutlineScale, HiOutlineSparkles, HiOutlineXMark } from "react-icons/hi2";
+import { HiOutlineArrowUpTray, HiOutlineBanknotes, HiOutlineCheckCircle, HiOutlineChevronDown, HiOutlineChevronRight, HiOutlineClock, HiOutlineDocumentText, HiOutlineExclamationTriangle, HiOutlineMagnifyingGlass, HiOutlinePhoto, HiOutlineScale, HiOutlineSparkles, HiOutlineXMark, HiOutlineDocumentArrowUp } from "react-icons/hi2";
 import { api } from "../../../lib/api";
+import useReloadOnReturn from "../../../lib/useReloadOnReturn";
 import { hasMemberDeposit, hasOutlets } from "../../../lib/business";
 import PeriodPicker from "../../../components/ui/PeriodPicker";
 import { defaultPeriod, periodChanged, periodLabel, periodRange, yesterdayWib } from "../../../lib/period";
@@ -190,7 +191,7 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
                   <div className="grid gap-3 md:grid-cols-2">
                     <label className="text-[11px] font-semibold text-slate-600">{short ? "Dibebankan ke *" : "Dialokasikan ke *"}
                       <select value={alloc.type} onChange={(e) => setAlloc({ type: e.target.value, party: "", ref: "" })} className={cn(inputCls, "mt-1 w-full")}>
-                        <option value="">Pilih...</option>
+                        <option value="" disabled hidden>Pilih...</option>
                         {short ? (
                           <>
                             <option value="BANK_CHARGE">Bank Charge — biaya admin / MDR</option>
@@ -409,7 +410,7 @@ function Detail({ target, onClose, onChanged }) {
   );
 }
 
-export default function Workspace() {
+export default function Workspace({ focus }) {
   const [period, setPeriod] = useState(() => defaultPeriod({ mode: "date", from: yesterdayWib(), to: yesterdayWib() }));
   const range = periodRange(period);
   const [bankId, setBankId] = useState("ALL"); // ALL = Semua rekening
@@ -472,6 +473,33 @@ export default function Workspace() {
     }
   }, [range.from, range.to, bankId, outlet, methods, statusF, allocF]);
   useEffect(() => { load(); }, [load]);
+  useReloadOnReturn(load);
+
+  // Datang dari Riwayat: atur filter supaya mutasinya tampil, lalu centang setelah datanya termuat
+  const pending = useRef(null);
+  useEffect(() => {
+    if (!focus) return;
+    const before = new Date(`${focus.date}T00:00:00Z`);
+    before.setUTCDate(before.getUTCDate() - 1); // pemasukan biasanya sehari sebelum uangnya masuk bank
+    pending.current = focus.id;
+    setSelL(new Set()); setSelR(new Set());
+    setDepMode(false); setStatusF("belum"); setAllocF(""); setOutlet(""); setMethods([]); setQL(""); setQR("");
+    setBankId(String(focus.bankId));
+    setPeriod(defaultPeriod({ mode: "date", from: before.toISOString().slice(0, 10), to: focus.date }));
+  }, [focus]);
+  useEffect(() => {
+    const id = pending.current;
+    if (!id || loading) return;
+    const row = (data?.bank_rows || []).find((b) => b.id === id);
+    if (!row) return;
+    pending.current = null;
+    setSelR(new Set([id]));
+    setPane("R");
+    setLimitR((n) => Math.max(n, data.bank_rows.length));
+    const best = (data.suggestions?.[id] || [])[0];
+    if (best && best.score >= 60) setSelL(new Set(best.items.map((i) => `${i.ref_type}:${i.ref_key}`)));
+    setTimeout(() => document.getElementById(`R-${id}`)?.scrollIntoView({ block: "center" }), 80);
+  }, [data, loading]);
 
   const internal = data?.internal || [];
   const bankRows = data?.bank_rows || [];
@@ -660,7 +688,7 @@ export default function Workspace() {
               <div><h3 className="text-base font-bold text-slate-800">Import Excel/CSV</h3><p className="mt-0.5 text-[11px] text-slate-400">Periksa isi rekening koran, lalu konfirmasi.</p></div>
               <button type="button" onClick={() => setShowImport(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100" aria-label="Tutup"><HiOutlineXMark className="h-5 w-5" /></button>
             </div>
-            <div className="overflow-y-auto p-6"><ImportMutasi key={importFile?.name + importFile?.size + importFile?.lastModified} initialFile={importFile} onClose={() => setShowImport(false)} onDone={(r) => { setShowImport(false); showToast({ msg: r?.message || "Mutasi diimpor." }); load(); }} /></div>
+            <div className="overflow-y-auto px-6 pt-6"><ImportMutasi key={importFile?.name + importFile?.size + importFile?.lastModified} initialFile={importFile} onClose={() => setShowImport(false)} onDone={(r) => { setShowImport(false); showToast({ msg: r?.message || "Mutasi diimpor." }); load(); }} /></div>
           </div>
         </div>
       )}
@@ -790,7 +818,7 @@ export default function Workspace() {
         </section>
 
         {/* Panel kanan */}
-        <section className={cn("overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:block", pane !== "R" && "hidden")}>
+        <section className={cn("flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:flex", pane === "R" ? "flex" : "hidden")}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
             <div><h2 className="text-sm font-extrabold text-slate-900">Mutasi Bank</h2><p className="text-[11px] text-slate-400">{data?.bank ? `${data.bank.bank_name} ${data.bank.account_no}` : data?.all_banks ? "Semua rekening" : "Dari impor rekening koran"} · {s ? `${rp(s.bank_unmatched)} tersisa` : ""}</p></div>
             <div className="flex items-center gap-2">
@@ -803,16 +831,29 @@ export default function Workspace() {
             total={totals.bank}
             onRemove={(k) => setSelR((st) => { const n = new Set(st); n.delete(k); return n; })}
           />
+          {!loading && R.length === 0 ? (
+            // Kosong: tanpa kepala tabel; ajakan import mengisi tinggi panel di tengah
+            <div className="flex min-h-[280px] flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+              <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><HiOutlineDocumentArrowUp className="h-7 w-7" /></span>
+              {bankRows.length === 0 && !s?.bank_unmatched && statusF !== "all" ? (
+                <>
+                  <p className="mt-4 text-sm font-bold text-slate-800">Belum ada mutasi bank</p>
+                  <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">Unggah rekening koran (Excel atau CSV) untuk mulai mencocokkan dengan transaksi internal.</p>
+                </>
+              ) : (
+                <>
+                  <p className="mt-4 text-sm font-bold text-slate-800">Tidak ada mutasi pada filter ini</p>
+                  <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">Ubah tanggal, rekening, atau pencarian, atau unggah rekening koran lain.</p>
+                </>
+              )}
+              <button type="button" onClick={() => importInput.current?.click()} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700"><HiOutlineArrowUpTray className="h-4 w-4" /> Import rekening koran</button>
+            </div>
+          ) : (<>
           <div className="max-h-[440px] overflow-auto">
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 z-10 bg-slate-50"><tr><th className="w-8 px-3 py-2.5" /><th className={thCls}>Tanggal</th><th className={thCls}>Keterangan</th><th className={cn(thCls, "text-right")}>Debit</th><th className={cn(thCls, "text-right")}>Kredit</th><th className={cn(thCls, "text-right")}>Saldo</th><th className={thCls}>Metode Pembayaran</th><th className={thCls}>Status</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
-                {loading ? <Skeleton cols={8} /> : R.length === 0 ? (
-                  <tr><td colSpan={8} className="px-4 py-14 text-center">
-                    <p className="text-xs text-slate-400">{bankRows.length === 0 && !s?.bank_unmatched && statusF !== "all" ? "Belum ada mutasi bank yang perlu dicocokkan." : "Tidak ada mutasi pada filter ini."}</p>
-                    <button type="button" onClick={() => importInput.current?.click()} className="mt-3 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white hover:bg-brand-700">⬆ Import rekening koran</button>
-                  </td></tr>
-                ) : R.slice(0, limitR).map((x) => {
+                {loading ? <Skeleton cols={8} /> : R.slice(0, limitR).map((x) => {
                   const best = (sg[x.id] || [])[0];
                   return (
                     <tr key={x.id} id={`R-${x.id}`} onClick={() => setDetail({ side: "R", row: x })} className={cn("cursor-pointer hover:bg-slate-50", selR.has(x.id) && "bg-brand-50")}>
@@ -843,6 +884,7 @@ export default function Workspace() {
             <span>Menampilkan {Math.min(R.length, limitR)} dari {R.length} mutasi</span>
             {R.length > limitR && <button type="button" onClick={() => setLimitR((n) => n + 200)} className="font-bold text-brand-700">Tampilkan lebih banyak</button>}
           </div>
+          </>)}
         </section>
       </div>
 

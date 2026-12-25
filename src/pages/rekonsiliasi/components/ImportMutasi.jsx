@@ -124,6 +124,12 @@ export default function ImportMutasi({ onDone, onClose, initialFile = null }) {
   const s = preview?.summary;
   const blocking = s && s.invalid > 0 && !skipInvalid;
   const canConfirm = preview && bankId && s.new > 0 && !blocking && !confirming;
+  // Alasan tombol konfirmasi mati (kosong = bisa diimpor)
+  const whyBlocked = !s ? ""
+    : !bankId ? "Pilih rekening tujuan dulu."
+    : s.new === 0 ? (s.duplicate ? "Semua baris duplikat, sudah pernah diimpor." : s.invalid ? "Semua baris invalid." : "File tidak berisi transaksi.")
+    : blocking ? `${s.invalid} baris invalid, centang "Lewati" untuk lanjut.`
+    : "";
 
   const confirm = async () => {
     setConfirming(true);
@@ -149,7 +155,8 @@ export default function ImportMutasi({ onDone, onClose, initialFile = null }) {
   const matchNote = { AMBIGUOUS: "Nomor rekening cocok dengan lebih dari satu rekening. Pilih yang benar.", NOT_FOUND: "Nomor rekening di file tidak ada di Master Rekening Bank. Pilih rekening secara manual.", NO_INFO: "File tidak memuat nomor rekening. Pilih rekening secara manual." }[matchState];
 
   return (
-    <div className="space-y-4">
+    // tanpa pratinjau butuh jarak bawah; dengan pratinjau, bilah konfirmasi menempel rata di dasar modal
+    <div className={cn("space-y-4", !preview && "pb-6")}>
       {error && (
         <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-medium text-rose-700">
           <HiOutlineExclamationTriangle className="mt-0.5 h-4 w-4 shrink-0" /> <span>{error}</span>
@@ -177,6 +184,13 @@ export default function ImportMutasi({ onDone, onClose, initialFile = null }) {
           <input type="file" accept=".csv,.xlsx" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; pickFile(f); }} />
         </label>
       </div>
+
+      {preview?.duplicate_file && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+          <HiOutlineExclamationTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>File yang sama pernah diimpor ({preview.duplicate_file.original_name}, {preview.duplicate_file.at}). Baris yang sudah ada akan dilewati.</span>
+        </div>
+      )}
 
       {needMap && (
         <div className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50/70 p-5">
@@ -213,9 +227,6 @@ export default function ImportMutasi({ onDone, onClose, initialFile = null }) {
               </select>
             </label>
             {matchNote && <p className="mt-2 text-[11px] text-amber-700">{matchNote}</p>}
-            {preview.duplicate_file && (
-              <p className="mt-2 text-[11px] text-amber-700">File yang sama pernah diimpor ({preview.duplicate_file.original_name}, {preview.duplicate_file.at}). Baris yang sudah ada akan dilewati.</p>
-            )}
           </div>
 
           {/* Pemetaan kolom (ringkas) */}
@@ -303,9 +314,9 @@ export default function ImportMutasi({ onDone, onClose, initialFile = null }) {
           </div>
 
           {/* Konfirmasi: menempel di bawah supaya selalu terlihat */}
-          <div className="sticky bottom-0 -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white/95 px-6 py-3 backdrop-blur">
-            <p className="text-[11px] text-slate-500">
-              {!bankId ? "Pilih rekening tujuan terlebih dulu." : blocking ? "Putuskan baris invalid agar konfirmasi aktif." : s.new === 0 ? "Tidak ada baris baru untuk diimpor." : `${s.new} transaksi akan dibuat. File asli diarsipkan.`}
+          <div className="sticky bottom-0 -mx-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white/95 px-6 py-3 backdrop-blur">
+            <p role="status" className={cn("min-w-0 flex-1 text-[11px]", whyBlocked ? "font-semibold text-amber-700" : "text-slate-500")}>
+              {whyBlocked || `${s.new} transaksi akan dibuat. File asli diarsipkan.`}
             </p>
             <div className="flex gap-2">
               <button type="button" onClick={onClose || reset} className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>

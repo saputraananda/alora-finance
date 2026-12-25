@@ -1,3 +1,4 @@
+import { ACTIVE_MATCH, lockedReason } from "./reconWorkspace.controller.js";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
@@ -300,13 +301,37 @@ export async function listImportFiles(req, res) {
   }
 }
 
+// Status rekon tiap mutasi: GL (sudah di Buku Besar) > JURNAL (dicocokkan di Aktivitas Bank) > SEBAGIAN/SUDAH (Rekonsiliasi transaksi) > BELUM
+async function reconStatusOf(rows) {
+  const status = new Map(rows.map((r) => [r.id, "BELUM"]));
+  if (!rows.length) return status;
+  const ids = rows.map((r) => r.id);
+  const [items] = await pool.query(
+    `SELECT CAST(i.ref_key AS UNSIGNED) AS sid, i.match_id, i.amount FROM tr_recon_match_item i
+     JOIN tr_recon_match m ON m.id = i.match_id AND ${ACTIVE_MATCH} WHERE i.side = 'BANK' AND i.ref_key IN (?)`,
+    [ids.map(String)]
+  );
+  const locked = new Set();
+  for (const mid of new Set(items.map((x) => Number(x.match_id)))) if (await lockedReason(mid)) locked.add(mid);
+  const [journal] = await pool.query(`SELECT DISTINCT statement_id FROM tr_bank_match WHERE statement_id IN (?)`, [ids]);
+  const inJournal = new Set(journal.map((x) => Number(x.statement_id)));
+  for (const r of rows) {
+    const mine = items.filter((x) => Number(x.sid) === r.id);
+    const used = mine.reduce((a, x) => a + Number(x.amount), 0);
+    if (mine.some((x) => locked.has(Number(x.match_id)))) status.set(r.id, "GL");
+    else if (inJournal.has(r.id)) status.set(r.id, "JURNAL");
+    else if (used > 0) status.set(r.id, used >= Math.abs(Number(r.amount)) - 1 ? "SUDAH" : "SEBAGIAN");
+  }
+  return status;
+}
+
 // GET /rekon/bank/import/files/:id — detail satu file: info, rentang tanggal mutasi, total, dan daftar mutasi yang masih tersimpan
 export async function getImportFile(req, res) {
   try {
     const id = Number(req.params.id);
     const [fr] = await pool.query(
       `SELECT f.id, f.original_name, f.adapter, f.account_number, f.account_holder, f.currency,
-              f.total_rows, f.imported_rows, f.duplicate_rows, f.invalid_rows, f.created_by,
+              f.total_rows, f.imported_rows, f.duplicate_rows, f.invalid_rows, f.created_by, f.bank_account_id,
               DATE_FORMAT(f.created_at,'%Y-%m-%d %H:%i:%s') AS created_at,
               b.bank_name, b.account_no AS bank_account_no
        FROM tr_bank_import_file f LEFT JOIN mst_bank_account b ON b.id = f.bank_account_id WHERE f.id = ?`,
@@ -315,7 +340,7 @@ export async function getImportFile(req, res) {
     const file = fr[0];
     if (!file) return res.status(404).json({ message: "File import tidak ditemukan." });
     const [rows] = await pool.query(
-      `SELECT m.excel_row, m.recon_code, DATE_FORMAT(s.trx_date,'%Y-%m-%d') AS trx_date, s.description, s.amount, s.balance
+      `SELECT s.id, m.excel_row, m.recon_code, DATE_FORMAT(s.trx_date,'%Y-%m-%d') AS trx_date, s.description, s.amount, s.balance
        FROM tr_bank_statement_meta m JOIN tr_bank_statement s ON s.id = m.statement_id
        WHERE m.import_file_id = ? ORDER BY m.excel_row LIMIT 1000`,
       [id]
@@ -329,11 +354,27 @@ export async function getImportFile(req, res) {
         /* nama pengguna opsional */
       }
     }
+    // Penghapusan terakhir (bila tercatat; penghapusan sebelum fitur ini tidak punya catatan)
+    const [[del]] = await pool.query(
+      `SELECT user_id, DATE_FORMAT(created_at,'%Y-%m-%d %H:%i') AS at FROM tr_recon_history
+       WHERE action = 'DELETE' AND ref_type = 'BANK_FILE' AND ref_key = ? ORDER BY id DESC LIMIT 1`, [String(id)]);
+    let deletedBy = null;
+    if (del?.user_id) {
+      try {
+        const [u] = await mainPool.query(`SELECT name FROM users WHERE id = ?`, [del.user_id]);
+        deletedBy = u[0]?.name || null;
+      } catch {
+        /* nama pengguna opsional */
+      }
+    }
     const amt = (r) => Number(r.amount) || 0;
+    const status = await reconStatusOf(rows);
+    rows.forEach((r) => { r.recon_status = status.get(r.id); });
     const dates = rows.map((r) => r.trx_date).sort();
     return res.json({
       file: { ...file, user_name: userName },
       stored_rows: rows.length,
+      deleted: del ? { at: del.at, by: deletedBy } : null,
       date_from: dates[0] || null,
       date_to: dates[dates.length - 1] || null,
       total_credit: Math.round(rows.filter((r) => amt(r) > 0).reduce((a, r) => a + amt(r), 0)),

@@ -36,6 +36,9 @@ export default function Rekonsiliasi() {
   const [opened, setOpened] = useState(() => new Set([tab]));
   useEffect(() => { setOpened((o) => (o.has(tab) ? o : new Set(o).add(tab))); }, [tab]);
   const goto = (t) => setTab(t);
+  // Dari Riwayat: buka tab transaksi dengan mutasi tertentu sudah tercentang
+  const [focus, setFocus] = useState(null);
+  const gotoMutasi = (f) => { setFocus({ ...f, ts: Date.now() }); setTab("transaksi"); };
 
   const active = TABS.find((t) => t.id === tab);
 
@@ -53,9 +56,9 @@ export default function Rekonsiliasi() {
         />
 
         {[
-          ["transaksi", () => <Workspace />],
+          ["transaksi", () => <Workspace focus={focus} />],
           ["harian", () => <HasilRekon onGoto={goto} initialDate={qd && /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(qd) ? qd : null} initialOutlet={focusOutlet} />],
-          ["riwayat", () => <Riwayat />],
+          ["riwayat", () => <Riwayat onGoRecon={gotoMutasi} />],
           ["bank", () => <BankRekon />],
         ].map(([id, render]) => opened.has(id) && (
           <TabActiveContext.Provider key={id} value={tab === id}>
