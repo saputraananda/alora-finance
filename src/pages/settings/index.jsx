@@ -277,7 +277,7 @@ export default function Pengaturan() {
           )}
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <p className="border-b border-slate-100 bg-slate-50 px-4 py-2.5 text-xs font-extrabold text-slate-700">Layanan → akun pendapatan</p>
-            <table className="w-full text-left text-xs">
+            <table className="w-full table-fixed text-left text-xs">
               <thead className="border-b border-slate-100">
                 <tr><th className={cn(th, "w-[40%]")}>Kategori layanan POS</th><th className={cn(th, "w-[14%] text-center")}>Layanan</th><th className={th}>Akun pendapatan</th></tr>
               </thead>
@@ -312,9 +312,9 @@ export default function Pengaturan() {
       {tab === "akun" && (
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
           <p className="border-b border-slate-100 bg-slate-50 px-4 py-2.5 text-xs font-extrabold text-slate-700">Peran akun (kas, piutang, metode bayar, selisih)</p>
-          <table className="w-full text-left text-xs">
+          <table className="w-full table-fixed text-left text-xs">
             <thead className="border-b border-slate-100 bg-slate-50">
-              <tr><th className={th}>Peran akun</th><th className={cn(th, "w-[380px]")}>Akun COA yang dipakai</th></tr>
+              <tr><th className={cn(th, "w-[54%]")}>Peran akun</th><th className={cn(th, "w-[46%]")}>Akun COA yang dipakai</th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {data.account_map.map((r) => (

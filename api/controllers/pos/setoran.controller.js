@@ -20,7 +20,7 @@ import { activeNota } from "../../utils/notaActive.js";
 // POS hanya menyimpan bukti setor, bukan nominal yang disetor, jadi Finance mengoreksi lewat "Edit" bila setoran aktual berbeda.
 // ════════════════════════════════════════════════════════════════════════════
 
-export const SETORAN_ROLES = { KAS_SENTRAL: { label: "Kas Sentral (dipegang Finance)", code: "1-1101" } };
+export const SETORAN_ROLES = { KAS_SENTRAL: { label: "Kas Sentral", code: "1-1101" } };
 const SOURCE = "SETORAN_KASIR";
 const UPLOAD_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../uploads/setoran");
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
@@ -112,7 +112,7 @@ export async function syncSetoran(from, to, actorId = null) {
       await conn.commit();
       created += 1;
     } catch (err) {
-      await conn.rollback().catch(() => {});
+      await conn.rollback().catch(() => { });
       skipped.push({ shift_id: s.id, reason: `Gagal: ${err.message}` });
     } finally {
       conn.release();
@@ -344,7 +344,7 @@ export async function koreksiSetoran(req, res) {
     await conn.commit();
     return res.json({ message: `Setoran dikoreksi. Jurnal baru ${newNo}.`, id: nw.insertId, entry_no: newNo });
   } catch (err) {
-    await conn.rollback().catch(() => {});
+    await conn.rollback().catch(() => { });
     console.error("[koreksiSetoran]", err);
     return res.status(500).json({ message: "Gagal mengoreksi jurnal setoran", error: err.message });
   } finally {
@@ -388,7 +388,7 @@ function validContent(file) {
 
 // POST /pos/setoran/shift/:shiftId/bukti (multipart: proof, notes)
 export async function uploadSetoranBukti(req, res) {
-  const drop = () => req.file && fs.unlink(req.file.path, () => {});
+  const drop = () => req.file && fs.unlink(req.file.path, () => { });
   try {
     const id = Number(req.params.shiftId);
     if (!req.file) return res.status(422).json({ message: "File bukti setoran tidak ditemukan." });
@@ -409,7 +409,7 @@ export async function uploadSetoranBukti(req, res) {
     );
     // Hapus file lama hanya bila itu file kiriman alfi
     const old = String(sh.deposit_proof_url || "");
-    if (old.includes("/pos/setoran/bukti/")) fs.unlink(path.join(UPLOAD_DIR, path.basename(old)), () => {});
+    if (old.includes("/pos/setoran/bukti/")) fs.unlink(path.join(UPLOAD_DIR, path.basename(old)), () => { });
     return res.status(201).json({ message: sh.deposit_proof_url ? "Bukti setoran diganti." : "Bukti setoran tersimpan." });
   } catch (err) {
     drop();
