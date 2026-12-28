@@ -279,7 +279,7 @@ export default function Pengaturan() {
             <p className="border-b border-slate-100 bg-slate-50 px-4 py-2.5 text-xs font-extrabold text-slate-700">Layanan → akun pendapatan</p>
             <table className="w-full text-left text-xs">
               <thead className="border-b border-slate-100">
-                <tr><th className={th}>Kategori layanan POS</th><th className={cn(th, "text-right")}>Layanan</th><th className={cn(th, "w-[380px]")}>Akun pendapatan</th></tr>
+                <tr><th className={cn(th, "w-[40%]")}>Kategori layanan POS</th><th className={cn(th, "w-[14%] text-center")}>Layanan</th><th className={th}>Akun pendapatan</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {data.service_map.map((s) => (
@@ -288,7 +288,7 @@ export default function Pengaturan() {
                       <span className="font-bold text-slate-800">{s.category_name}</span>
                       {!s.account_id && <span className="ml-1.5 rounded bg-amber-100 px-1.5 text-[9px] font-bold text-amber-700">Belum dipetakan</span>}
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums text-slate-500">{s.services}</td>
+                    <td className="px-3 py-2.5 text-center tabular-nums text-slate-500">{s.services}</td>
                     <td className="px-3 py-2">
                       <AccountSelect
                         value={s.account_id}

@@ -147,7 +147,7 @@ export default function KategoriAset() {
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            <tr><th className="px-4 py-2.5">Urutan</th><th className="px-3 py-2.5">Nama kategori</th><th className="px-3 py-2.5 text-right">Jumlah aset</th><th className="px-3 py-2.5">Status</th><th className="px-3 py-2.5" /></tr>
+            <tr><th className="w-28 px-4 py-2.5">Urutan</th><th className="px-3 py-2.5">Nama kategori</th><th className="w-[18%] px-3 py-2.5 text-center">Jumlah aset</th><th className="w-[18%] px-3 py-2.5 text-center">Status</th><th className="w-48 px-4 py-2.5 text-center">Aksi</th></tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {!rows ? (
@@ -167,20 +167,22 @@ export default function KategoriAset() {
                     <button type="button" disabled={busy || i === rows.length - 1} onClick={() => move(i, 1)} className={arrowCls} title="Turunkan" aria-label="Turunkan"><HiOutlineArrowDown className="h-4 w-4" /></button>
                   </td>
                   <td className="px-3 py-3 font-semibold text-slate-800">{r.name}</td>
-                  <td className="px-3 py-3 text-right tabular-nums text-slate-500">{r.asset_count}</td>
-                  <td className="px-3 py-3"><span className={cn("rounded-md border px-2 py-0.5 text-[10px] font-bold", r.is_active ? "border-brand-200 bg-brand-50 text-brand-700" : "border-slate-200 bg-slate-100 text-slate-500")}>{r.is_active ? "Aktif" : "Nonaktif"}</span></td>
-                  <td className="whitespace-nowrap px-3 py-3 text-right">
+                  <td className="px-3 py-3 text-center tabular-nums text-slate-500">{r.asset_count}</td>
+                  <td className="px-3 py-3 text-center"><span className={cn("inline-block w-20 rounded-md border py-0.5 text-[10px] font-bold", r.is_active ? "border-brand-200 bg-brand-50 text-brand-700" : "border-slate-200 bg-slate-100 text-slate-500")}>{r.is_active ? "Aktif" : "Nonaktif"}</span></td>
+                  <td className="whitespace-nowrap px-4 py-2">
+                    <div className="flex items-center justify-center gap-1">
                     <button type="button" onClick={() => setModal(r)} className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" title="Ubah"><HiOutlinePencilSquare className="h-4 w-4" /></button>
-                    <button type="button" onClick={() => toggle(r)} className="ml-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-bold text-slate-600 hover:bg-slate-50">{r.is_active ? "Nonaktifkan" : "Aktifkan"}</button>
+                    <button type="button" onClick={() => toggle(r)} className="h-7 w-24 rounded-lg border border-slate-200 bg-white text-[11px] font-bold text-slate-600 hover:bg-slate-50">{r.is_active ? "Nonaktifkan" : "Aktifkan"}</button>
                     <button
                       type="button"
                       disabled={used}
                       onClick={() => setConfirm(r)}
                       title={used ? `Masih dipakai ${r.asset_count} aset, nonaktifkan saja` : "Hapus"}
-                      className="ml-1 rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400"
+                      className="rounded-md p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400"
                     >
                       <HiOutlineTrash className="h-4 w-4" />
                     </button>
+                    </div>
                   </td>
                 </tr>
               );
