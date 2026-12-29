@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import ImageDialog from "./ui/ImageDialog";
 import { createPortal } from "react-dom";
 import { HiOutlineChevronDown, HiOutlineChevronUp, HiOutlineExclamationTriangle, HiOutlinePhoto, HiOutlineReceiptPercent, HiOutlineXMark } from "react-icons/hi2";
-import { api } from "../lib/api";
+import { api, apiFileUrl } from "../lib/api";
 
 const WINE = "rgb(var(--brand-800))"; // warna tema (variabel di index.css)
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
@@ -32,7 +32,8 @@ const tone = (s) => STATUS_TONE[s] || STATUS_TONE.Antrean;
 const Label = ({ children }) => <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{children}</p>;
 const Card = ({ className = "", children }) => <div className={`min-w-0 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 ${className}`}>{children}</div>;
 
-function Proof({ p, onOpen }) {
+function Proof({ p: raw, onOpen }) {
+  const p = { ...raw, url: raw.url && raw.url.startsWith("/api/") ? apiFileUrl(raw.url) : raw.url };
   const [bad, setBad] = useState(false);
   const [open, setOpen] = useState(false);
   const isPdf = /\.pdf($|\?)/i.test(p.path || p.url || "");

@@ -1,5 +1,7 @@
 import { myWaschenPool, cleanoxPosPool, mainPool, getOutlets, usesWaschenPos } from "../../db/pool.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
+import fs from "fs";
+import path from "path";
 
 // ════════════════════════════════════════════════════════════════════════════
 // RINCIAN NOTA (read-only dari POS) — dipakai Frontliner Kasir, Customer, dan Account Receivable.
@@ -38,12 +40,35 @@ export async function employeeNames(ids) {
 }
 
 // Foto bukti bayar POS Cleanox: path /pos-transactions/payment-proof/... + CLEANOX_ASSET_BASE_URL (alamat POS Cleanox, dari .env).
+// Foto bukti bayar Cleanox ada di folder server (bukan alamat web publik). Folder dibaca langsung.
+// Isi CLEANOX_PAYMENT_PROOF_DIR, atau cukup CLEANOX_ASSET_BASE_URL berisi folder situs (diawali "/").
+const cleanoxProofDirs = () => {
+  const d = String(process.env.CLEANOX_PAYMENT_PROOF_DIR || "").trim();
+  if (d) return [d];
+  const base = String(process.env.CLEANOX_ASSET_BASE_URL || "").trim();
+  if (!(base.startsWith("/") || /^[a-z]:[\\/]/i.test(base))) return [];
+  return [path.join(base, "storage", "transaction-payment-proofs"), path.join(base, "storage", "assets", "transaction-payment-proofs")];
+};
+const cleanoxProofFile = (file) => {
+  for (const dir of cleanoxProofDirs()) { const full = path.join(dir, file); if (fs.existsSync(full)) return full; }
+  return null;
+};
 const cleanoxAssetUrl = (p) => {
   if (!p) return null;
-  if (/^https?:\/\//i.test(p)) return p;
-  const base = String(process.env.CLEANOX_ASSET_BASE_URL || "").replace(/\/+$/, "");
-  return base ? `${base}${p.startsWith("/") ? "" : "/"}${p}` : null;
+  const file = path.basename(String(p));
+  if (!file || !cleanoxProofFile(file)) return null;
+  return `/api/finance-ho/pos/bukti-cleanox/${encodeURIComponent(file)}`;
 };
+
+// Publik (dipakai <img>, nama file dari database): hanya membaca satu nama file di folder bukti.
+export async function getBuktiCleanox(req, res) {
+  const file = path.basename(String(req.params.file || ""));
+  if (!/^[\w.-]+\.(jpe?g|png|webp|gif)$/i.test(file)) return res.status(404).end();
+  const full = cleanoxProofFile(file);
+  if (!full) return res.status(404).end();
+  res.setHeader("Cache-Control", "private, max-age=3600");
+  return res.sendFile(path.resolve(full));
+}
 
 const CLX_PAY = { lunas: "Lunas", belum_lunas: "Belum Lunas", dp: "DP" };
 const CLX_WORK_PCT = { Scheduled: 10, In_Progress: 50, Completed: 100, Cancelled: 0 };

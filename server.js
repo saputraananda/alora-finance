@@ -15,6 +15,7 @@ import { getBuktiFile } from './api/controllers/pos/refund.controller.js';
 import { getRefundView } from './api/controllers/pos/refundPublic.controller.js';
 import { getSetoranBuktiFile } from './api/controllers/pos/setoran.controller.js';
 import { getReturnProofFile } from './api/controllers/purchasing/purchaseReturn.controller.js';
+import { getBuktiCleanox } from './api/controllers/pos/nota.controller.js';
 import { getAssetPhoto } from './api/controllers/assets/assetCatalog.controller.js';
 import { getAlfiAssetPhoto } from './api/controllers/assets/assetImport.controller.js';
 import financeRekonRoutes from './api/routes/rekon/rekon.routes.js';
@@ -60,6 +61,7 @@ app.get('/api/finance-ho/pos/setoran/bukti/:file', getSetoranBuktiFile);
 app.get('/api/finance-ho/purchasing/returns/bukti/:file', getReturnProofFile);
 // Foto aset tetap dipakai <img> (tanpa token, nama file acak). Harus di atas router finance-ho yang memeriksa token.
 app.get('/api/finance-ho/assets/photo/:file', getAssetPhoto);
+app.get('/api/finance-ho/pos/bukti-cleanox/:file', getBuktiCleanox);
 app.get('/api/finance-ho/assets/photo-alfi/:file', getAlfiAssetPhoto);
 
 // API Routes
