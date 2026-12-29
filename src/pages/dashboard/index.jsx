@@ -23,7 +23,7 @@ import { dashboardWidgets, hasOutlets } from "../../lib/business";
 const UNITS = [
   { key: "all", label: "Semua unit" },
   { key: "waschen", label: "Waschen" },
-  { key: "cleanox", label: "Cleanox" },
+  { key: "cleanox", label: "Cleanox by Waschen" },
 ];
 const SPAN = { 1: "", 2: "md:col-span-2", 3: "md:col-span-2 xl:col-span-3" };
 // Jendela pilih widget untuk ditambahkan
@@ -219,6 +219,11 @@ export default function DashboardFinance() {
       {editing && (
         <p className="mb-4 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-xs text-brand-800">
           Mode atur: seret widget ke posisi yang diinginkan, hapus dengan tanda silang. Perubahan tersimpan otomatis untuk akun Anda.
+        </p>
+      )}
+      {unit === "cleanox" && (
+        <p className="mb-2 text-xs text-slate-500">
+          Cleanox by Waschen = layanan "(Cleanox)" di nota POS Waschen. Laba/Rugi dan Beban berupa perkiraan.
         </p>
       )}
       {hiddenTitles.length > 0 && (

@@ -59,7 +59,7 @@ export default function LabaRugi({ unit }) {
             {sales && (
               <div className={cn("mt-4 grid gap-3", unit === "all" && !cx ? "grid-cols-2" : "grid-cols-1")}>
                 {Object.entries(UNIT_LABEL).filter(([k]) => (cx ? k === "cleanox" : unit === "all" || unit === k)).map(([k, label]) => (
-                  <Stat key={k} label={`Penjualan ${label}`} value={jt(sales.totals[k])} />
+                  <Stat key={k} label={`Penjualan ${k === "cleanox" && !cx ? "Cleanox by Waschen" : label}`} value={jt(sales.totals[k])} />
                 ))}
               </div>
             )}

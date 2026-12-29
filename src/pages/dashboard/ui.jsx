@@ -25,7 +25,7 @@ export const dMon = (d) => `${Number(d.slice(8, 10))} ${MON[Number(d.slice(5, 7)
 export const rangeLabel = (from, to) => (from === to ? `${dMon(from)} ${to.slice(0, 4)}` : `${dMon(from)} – ${dMon(to)} ${to.slice(0, 4)}`);
 
 // Label porsi unit pada widget yang angkanya dialokasikan ("Porsi Cleanox 2,7%"); kosong bila tanpa filter unit
-export const unitNote = (d) => (d?.unit ? `Porsi ${d.unit.key === "cleanox" ? "Cleanox" : "Waschen"} ${String(d.unit.share).replace(".", ",")}%` : undefined);
+export const unitNote = (d) => (d?.unit ? `Porsi ${d.unit.key === "cleanox" ? "Cleanox by Waschen" : "Waschen"} ${String(d.unit.share).replace(".", ",")}%` : undefined);
 
 // Kerangka kartu widget
 export function Card({ title, subtitle, right, note, children, className }) {
