@@ -149,7 +149,7 @@ export async function getDashboardOverview(req, res) {
       // QRIS/EDC yang sudah dicocokkan ke mutasi bank (ref_key "cabang|tanggal|metode")
       pool
         .query(
-          `SELECT DISTINCT i.outlet_id, ${onlineBaseSql("SUBSTRING_INDEX(i.ref_key, '|', -1)")} AS method, SUBSTRING_INDEX(SUBSTRING_INDEX(i.ref_key, '|', 2), '|', -1) AS d
+          `SELECT DISTINCT i.outlet_id, ${onlineBaseSql("SUBSTRING_INDEX(SUBSTRING_INDEX(i.ref_key, '|', 3), '|', -1)")} AS method, SUBSTRING_INDEX(SUBSTRING_INDEX(i.ref_key, '|', 2), '|', -1) AS d
            FROM tr_recon_match_item i JOIN tr_recon_match m ON m.id = i.match_id AND m.undone_at IS NULL
            WHERE i.side = 'INTERNAL' AND i.ref_type = 'POS_ONLINE'
              AND SUBSTRING_INDEX(SUBSTRING_INDEX(i.ref_key, '|', 2), '|', -1) BETWEEN ? AND ?`,
@@ -166,7 +166,7 @@ export async function getDashboardOverview(req, res) {
          WHERE i.side = 'INTERNAL' AND i.ref_type = 'POS_CASH'`
       )
       .catch(() => [[]]);
-    bankCashRows.forEach((r) => deposited.add(r.ref_key));
+    bankCashRows.forEach((r) => deposited.add(String(r.ref_key).split("|").slice(0, 2).join("|")));
     const settled = new Set(setRows.map((r) => `${r.outlet_id}|${r.method}|${r.d}`));
 
     // Hari berjalan dalam rentang (s/d kemarin) yang punya transaksi: berapa yang sudah dikunci & cocok

@@ -252,7 +252,7 @@ export async function getMdrReport(req, res) {
     const p = parsePeriod(req.query);
     const useOutlet = p.outletId && p.outletId !== "PUSAT";
     const [rows] = await pool.query(
-      `SELECT i.outlet_id, SUBSTRING_INDEX(i.ref_key, '|', -1) AS provider, COUNT(*) AS n, SUM(i.amount) AS gross,
+      `SELECT i.outlet_id, SUBSTRING_INDEX(SUBSTRING_INDEX(i.ref_key, '|', 3), '|', -1) AS provider, COUNT(*) AS n, SUM(i.amount) AS gross,
               SUM(IF(m.status = 'DIFF' AND m.explanation IS NOT NULL AND m.explanation <> '' AND i.amount > i.counter_amount, i.amount - i.counter_amount, 0)) AS mdr,
               SUM(IF(m.status = 'DIFF' AND m.explanation IS NOT NULL AND m.explanation <> '' AND i.amount > i.counter_amount, i.counter_amount, i.amount)) AS net
        FROM tr_recon_match_item i JOIN tr_recon_match m ON m.id = i.match_id AND m.undone_at IS NULL

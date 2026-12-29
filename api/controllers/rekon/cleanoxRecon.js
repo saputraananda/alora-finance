@@ -6,8 +6,8 @@ import { methodRole, SOURCE } from "../cleanox/cleanox.controller.js";
 // REKONSILIASI — sumber transaksi internal untuk bisnis Cleanox (cleanox_pos, hanya baca).
 // Bentuk baris sama dengan POS Waschen supaya ruang kerja, hasil, dan jurnal rekonsiliasi dipakai bersama
 // (aiAgent/cleanox.md Tahap 6). Cleanox belum punya cabang: outlet_id = 0, tampil sebagai "Cleanox".
-//   POS_CASH   : Tunai per hari (setoran ke BSI 1342)              → hasil: Dr Bank · Cr Kas Cleanox
-//   POS_ONLINE : QRIS / EDC per hari per metode (selisih = MDR)    → hasil: Dr Bank (+ Beban MDR) · Cr Piutang QRIS/EDC
+//   POS_CASH   : Tunai per nota (setoran ke BSI 1342); baris gabungan per hari hanya untuk pencocokan lama              → hasil: Dr Bank · Cr Kas Cleanox
+//   POS_ONLINE : QRIS / EDC per nota (selisih = MDR); kunci 0|tanggal|metode|id nota    → hasil: Dr Bank (+ Beban MDR) · Cr Piutang QRIS/EDC
 //   POS_TRF    : Transfer BSI per pembayaran (sudah Dr Bank lewat jurnal Transaksi Cleanox) → tanpa jurnal baru
 // Transfer BCA, Saldo E-Payment, Compensation (Piutang Afiliasi) dan Collaboration tidak ikut: uangnya tidak
 // masuk BSI 1342. Keputusan user 2026-12-11: QRIS dianggap masuk BSI 1342 (belum dipastikan), tunai disetor ke BSI 1342.
@@ -41,6 +41,13 @@ async function loadPayments(where, params) {
 // Baris internal untuk ruang kerja Rekonsiliasi transaksi
 export async function cleanoxInternal({ from, to }) {
   const pays = (await loadPayments("DATE(p.paid_date) BETWEEN ? AND ?", [from, to])).filter((p) => p.method && Number(p.amount) > 0);
+  // Satu baris per nota (beda nota/pelanggan tidak digabung). Tunai & QRIS/EDC: kunci 0|tanggal|metode|id nota.
+  // Pencocokan lama yang sudah memakai baris gabungan (0|tanggal|metode, tunai: 0|tanggal) tetap dipertahankan apa adanya.
+  const [legacyRows] = await pool.query(
+    `SELECT DISTINCT i.ref_key FROM tr_recon_match_item i JOIN tr_recon_match m ON m.id = i.match_id AND m.undone_at IS NULL
+      WHERE i.side = 'INTERNAL' AND i.ref_type IN ('POS_CASH','POS_ONLINE')`,
+  );
+  const legacy = new Set(legacyRows.map((r) => String(r.ref_key)));
   const groups = new Map();
   const items = [];
   for (const p of pays) {
@@ -52,23 +59,28 @@ export async function cleanoxInternal({ from, to }) {
       });
       continue;
     }
-    const k = `${p.d}|${p.method}`;
-    const g = groups.get(k) || { d: p.d, method: p.method, amount: 0, notes: new Set() };
+    const cash = p.method === "Tunai";
+    const oldKey = cash ? `0|${p.d}` : `0|${p.d}|${p.method}`;
+    const k = legacy.has(oldKey) ? oldKey : `${oldKey}${cash ? "|Tunai" : ""}|${p.transaction_id}`;
+    const g = groups.get(k) || { key: k, d: p.d, method: p.method, amount: 0, notes: new Set(), per: k !== oldKey, no: p.transaction_no, customer: p.customer_name || null };
     g.amount += Number(p.amount);
     g.notes.add(p.transaction_id);
     groups.set(k, g);
   }
   for (const g of groups.values()) {
     const cash = g.method === "Tunai";
+    const label = cash ? "tunai" : g.method;
     items.push({
       ref_type: cash ? "POS_CASH" : "POS_ONLINE",
-      ref_key: cash ? `0|${g.d}` : `0|${g.d}|${g.method}`,
+      ref_key: g.key,
       date: g.d,
-      ref: `CLX-${cash ? "TUNAI" : g.method}-${yymmdd(g.d)}`,
+      ref: g.per ? g.no : `CLX-${cash ? "TUNAI" : g.method}-${yymmdd(g.d)}`,
       outlet_id: 0,
       outlet_name: OUTLET_NAME,
-      desc: `Penjualan ${cash ? "tunai" : g.method} ${g.d.slice(8, 10)}/${g.d.slice(5, 7)} · ${g.notes.size} nota (POS Cleanox, hanya baca)`,
-      method: g.method, dir: "IN", amount: round2(g.amount), source: "POS Cleanox (hanya baca)", children: [], cx_notes: 0, cx_amount: 0,
+      desc: g.per
+        ? `Penjualan ${label}${g.customer ? ` — ${g.customer}` : ""} (POS Cleanox, hanya baca)`
+        : `Penjualan ${label} ${g.d.slice(8, 10)}/${g.d.slice(5, 7)} · ${g.notes.size} nota (POS Cleanox, hanya baca)`,
+      method: g.method, dir: "IN", amount: round2(g.amount), source: "POS Cleanox (hanya baca)", children: [], customer: g.customer, cx_notes: 0, cx_amount: 0,
     });
   }
   return items;
@@ -79,9 +91,10 @@ export async function cleanoxPaymentsOf(type, key) {
   let pays = [];
   if (type === "POS_TRF") pays = await loadPayments("p.id = ?", [Number(key)]);
   else if (type === "POS_CASH" || type === "POS_ONLINE") {
-    const [, d, m] = String(key).split("|");
+    const [, d, m, tx] = String(key).split("|");
     const method = type === "POS_CASH" ? "Tunai" : m;
-    pays = (await loadPayments("DATE(p.paid_date) = ?", [d])).filter((p) => p.method === method);
+    const txId = tx;
+    pays = (await loadPayments("DATE(p.paid_date) = ?", [d])).filter((p) => p.method === method && (!txId || String(p.transaction_id) === String(txId)));
   }
   return pays;
 }

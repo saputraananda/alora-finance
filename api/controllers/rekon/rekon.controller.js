@@ -90,7 +90,7 @@ async function buildDay(date) {
     // Selisih (POS lebih besar dari bank) yang sudah dijelaskan pada pencocokan DIFF dianggap potongan MDR.
     pool
       .query(
-        `SELECT i.outlet_id, ${onlineBaseSql("SUBSTRING_INDEX(i.ref_key, '|', -1)")} AS method, SUM(i.amount) AS matched_pos, SUM(i.counter_amount) AS bank_amount,
+        `SELECT i.outlet_id, ${onlineBaseSql("SUBSTRING_INDEX(SUBSTRING_INDEX(i.ref_key, '|', 3), '|', -1)")} AS method, SUM(i.amount) AS matched_pos, SUM(i.counter_amount) AS bank_amount,
                 MAX(m.status = 'DIFF' AND m.explanation IS NOT NULL AND m.explanation <> '') AS explained,
                 MAX(CASE WHEN m.status = 'DIFF' THEN m.alloc_type END) AS alloc_type, MAX(CASE WHEN m.status = 'DIFF' THEN m.alloc_party END) AS alloc_party,
                 MAX(CASE WHEN m.status = 'DIFF' THEN m.alloc_ref_match_id END) AS alloc_ref
@@ -114,9 +114,9 @@ async function buildDay(date) {
                 MAX(CASE WHEN m.status = 'DIFF' THEN m.alloc_type END) AS alloc_type, MAX(CASE WHEN m.status = 'DIFF' THEN m.alloc_party END) AS alloc_party,
                 MAX(CASE WHEN m.status = 'DIFF' THEN m.alloc_ref_match_id END) AS alloc_ref
          FROM tr_recon_match_item i JOIN tr_recon_match m ON m.id = i.match_id AND ${ACTIVE_MATCH}
-         WHERE i.side = 'INTERNAL' AND i.ref_type = 'POS_CASH' AND i.ref_key = CONCAT(i.outlet_id, '|', DATE_FORMAT(?, '%Y-%m-%d'))
+         WHERE i.side = 'INTERNAL' AND i.ref_type = 'POS_CASH' AND (i.ref_key = CONCAT(i.outlet_id, '|', DATE_FORMAT(?, '%Y-%m-%d')) OR i.ref_key LIKE CONCAT(i.outlet_id, '|', DATE_FORMAT(?, '%Y-%m-%d'), '|%'))
          GROUP BY i.outlet_id`,
-        [date]
+        [date, date]
       )
       .catch(() => [[]]), // tabel pencocokan belum ada (migrasi 004 belum dijalankan): pakai setoran lama saja
   ]);

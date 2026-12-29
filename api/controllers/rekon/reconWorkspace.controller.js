@@ -63,9 +63,9 @@ async function waschenPosItems({ from, to, outletId, outlets, items }) {
   const op = outletId ? [outletId] : [];
   const [[cashRows], [trfRows], [onlineRows]] = await Promise.all([
     myWaschenPool.query(
-      `SELECT t.outlet_id, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d, SUM(l.amount) AS amount, COUNT(DISTINCT t.id) AS notes, ${CX_NOTES} AS cx_notes, ${CX_AMOUNT} AS cx_amount
-       FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id ${CX_JOIN}
-       WHERE ${LOG_WHERE} AND l.payment_method LIKE 'Tunai%'${oc} GROUP BY t.outlet_id, d`,
+      `SELECT t.outlet_id, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d, t.id AS tx, MAX(t.order_no) AS order_no, MAX(c.name) AS customer, SUM(l.amount) AS amount, COUNT(DISTINCT t.id) AS notes, ${CX_NOTES} AS cx_notes, ${CX_AMOUNT} AS cx_amount
+       FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id ${CX_JOIN}
+       WHERE ${LOG_WHERE} AND l.payment_method LIKE 'Tunai%'${oc} GROUP BY t.outlet_id, d, t.id`,
       [from, to, ...op]
     ),
     myWaschenPool.query(
@@ -75,36 +75,55 @@ async function waschenPosItems({ from, to, outletId, outlets, items }) {
       [from, to, ...op]
     ),
     myWaschenPool.query(
-      `SELECT t.outlet_id, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d, ${onlineMethodSql()} AS method,
+      `SELECT t.outlet_id, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d, ${onlineMethodSql()} AS method, t.id AS tx, MAX(t.order_no) AS order_no, MAX(c.name) AS customer,
               SUM(l.amount) AS amount, COUNT(DISTINCT t.id) AS notes, ${CX_NOTES} AS cx_notes, ${CX_AMOUNT} AS cx_amount
-       FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id ${CX_JOIN}
-       WHERE ${LOG_WHERE} AND (l.payment_method LIKE 'QRIS%' OR l.payment_method LIKE 'EDC%')${oc} GROUP BY t.outlet_id, d, method`,
+       FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id ${CX_JOIN}
+       WHERE ${LOG_WHERE} AND (l.payment_method LIKE 'QRIS%' OR l.payment_method LIKE 'EDC%')${oc} GROUP BY t.outlet_id, d, method, t.id`,
       [from, to, ...op]
     ),
   ]);
   const oname = (id) => outlets.get(Number(id))?.name || `Outlet #${id}`;
   const ocode = (id) => outlets.get(Number(id))?.code || String(id);
 
-  cashRows.forEach((r) => {
-    items.push({
-      ref_type: "POS_CASH", ref_key: `${r.outlet_id}|${r.d}`, date: r.d, ref: `POS-TUNAI-${ocode(r.outlet_id)}-${yymmdd(r.d)}`, outlet_id: Number(r.outlet_id), outlet_name: oname(r.outlet_id),
-      desc: `Penjualan tunai ${r.d.slice(8, 10)}/${r.d.slice(5, 7)} · ${r.notes} nota (POS, hanya baca)`, method: "Tunai", dir: "IN", amount: round2(r.amount), source: "POS (hanya baca)", children: [], cx_notes: Number(r.cx_notes) || 0, cx_amount: round2(r.cx_amount),
+  // Tunai dan QRIS/EDC: satu baris per nota yang dibayar (beda nota tidak digabung). Pencocokan lama yang memakai baris gabungan
+  // per cabang per hari (kunci cabang|tanggal[|metode]) tetap dipertahankan sebagai baris gabungan.
+  const [legacyRows] = await pool.query(
+    `SELECT DISTINCT i.ref_key FROM tr_recon_match_item i JOIN tr_recon_match m ON m.id = i.match_id AND m.undone_at IS NULL
+      WHERE i.side = 'INTERNAL' AND i.ref_type IN ('POS_CASH','POS_ONLINE')`,
+  ).catch(() => [[]]);
+  const legacy = new Set(legacyRows.map((r) => String(r.ref_key)));
+  const perNota = (rows, type, methodOf) => {
+    const groups = new Map();
+    rows.forEach((r) => {
+      const method = methodOf(r);
+      const oldKey = type === "POS_CASH" ? `${r.outlet_id}|${r.d}` : `${r.outlet_id}|${r.d}|${method}`;
+      const isOld = legacy.has(oldKey);
+      const key = isOld ? oldKey : `${r.outlet_id}|${r.d}|${method}|${r.tx}`;
+      const g = groups.get(key) || { key, r, method, old: isOld, amount: 0, notes: 0, cx_notes: 0, cx_amount: 0 };
+      g.amount += Number(r.amount); g.notes += Number(r.notes) || 0; g.cx_notes += Number(r.cx_notes) || 0; g.cx_amount += Number(r.cx_amount) || 0;
+      groups.set(key, g);
     });
-  });
+    groups.forEach((g) => {
+      const r = g.r;
+      const label = type === "POS_CASH" ? "tunai" : g.method;
+      items.push({
+        ref_type: type, ref_key: g.key, date: r.d,
+        ref: g.old ? (type === "POS_CASH" ? `POS-TUNAI-${ocode(r.outlet_id)}-${yymmdd(r.d)}` : `POS-${g.method.replace(/\s+/g, "-")}-${ocode(r.outlet_id)}-${yymmdd(r.d)}`) : r.order_no,
+        outlet_id: Number(r.outlet_id), outlet_name: oname(r.outlet_id),
+        desc: g.old ? `Penjualan ${label} ${r.d.slice(8, 10)}/${r.d.slice(5, 7)} · ${g.notes} nota (POS, hanya baca)` : `Penjualan ${label}${r.customer ? ` — ${r.customer}` : ""} (POS, hanya baca)`,
+        method: type === "POS_CASH" ? "Tunai" : g.method, dir: "IN", amount: round2(g.amount), source: "POS (hanya baca)", children: [], customer: g.old ? null : r.customer || null,
+        cx_notes: g.cx_notes, cx_amount: round2(g.cx_amount),
+      });
+    });
+  };
+  perNota(cashRows, "POS_CASH", () => "Tunai");
+  perNota(onlineRows, "POS_ONLINE", (r) => r.method);
   trfRows.forEach((r) => {
     items.push({
       ref_type: "POS_TRF", ref_key: String(r.id), date: r.d, ref: r.order_no, outlet_id: Number(r.outlet_id), outlet_name: oname(r.outlet_id),
       desc: `Transfer pelanggan${r.customer ? ` — ${r.customer}` : ""}`, method: "Transfer", dir: "IN", amount: round2(r.amount), source: "POS (hanya baca)", children: [], customer: r.customer || null, cx_notes: Number(r.cx) ? 1 : 0, cx_amount: Number(r.cx) ? round2(r.amount) : 0,
     });
   });
-  // QRIS/EDC: satu baris per cabang per hari per metode. Uang bank biasanya lebih kecil (potongan MDR); selisihnya dijelaskan saat mencocokkan.
-  onlineRows.forEach((r) => {
-    items.push({
-      ref_type: "POS_ONLINE", ref_key: `${r.outlet_id}|${r.d}|${r.method}`, date: r.d, ref: `POS-${r.method.replace(/\s+/g, "-")}-${ocode(r.outlet_id)}-${yymmdd(r.d)}`, outlet_id: Number(r.outlet_id), outlet_name: oname(r.outlet_id),
-      desc: `Penjualan ${r.method} ${r.d.slice(8, 10)}/${r.d.slice(5, 7)} · ${r.notes} transaksi (POS, hanya baca)`, method: r.method, dir: "IN", amount: round2(r.amount), source: "POS (hanya baca)", children: [], cx_notes: Number(r.cx_notes) || 0, cx_amount: round2(r.cx_amount),
-    });
-  });
-
 }
 
 async function journalItems({ from, to, outletId, bankAccountId, oname, items, cleanox }) {
@@ -536,13 +555,13 @@ export async function getInternalDetail(req, res) {
         [Number(key)]
       );
     } else if (type === "POS_CASH" || type === "POS_ONLINE") {
-      const [oid, d, m] = String(key).split("|");
+      const [oid, d, m, tx] = String(key).split("|");
       const methodSql = type === "POS_CASH" ? "l.payment_method LIKE 'Tunai%'" : onlineMethodWhere(m);
       [rows] = await myWaschenPool.query(
         `SELECT l.id, t.id AS transaction_id, t.order_no, l.amount, l.payment_method, l.payment_proof_url, t.payment_proof_url AS nota_proof, DATE_FORMAT(l.created_at, '%H:%i') AS jam, c.name AS customer, fx.has_cleanox, fx.has_karpet
          FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id ${CX_JOIN}
-         WHERE t.outlet_id = ? AND ${LOG_WHERE} AND ${methodSql} ORDER BY l.created_at LIMIT 300`,
-        [Number(oid), d, d]
+         WHERE t.outlet_id = ? AND ${LOG_WHERE} AND ${methodSql}${tx ? " AND t.id = ?" : ""} ORDER BY l.created_at LIMIT 300`,
+        [Number(oid), d, d, ...(tx ? [Number(tx)] : [])]
       );
     } else {
       return res.json({ payments: [], truncated: false });

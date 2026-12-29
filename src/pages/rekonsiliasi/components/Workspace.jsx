@@ -775,7 +775,7 @@ export default function Workspace({ focus }) {
               <tbody className="divide-y divide-slate-100">
                 {loading ? <Skeleton cols={7} /> : L.length === 0 ? (
                   <tr><td colSpan={7} className="px-4 py-14 text-center text-xs text-slate-400">{noBanks ? "Belum ada data." : "Tidak ada transaksi pada filter ini."}</td></tr>
-                ) : L.slice(0, limitL).map((x) => {
+                ) : (() => { const anyKids = L.some((r) => r.children?.length > 0); return L.slice(0, limitL).map((x) => {
                   const k = keyOf(x);
                   const c = cand.get(k);
                   const exp = open.has(k);
@@ -784,9 +784,9 @@ export default function Workspace({ focus }) {
                       <tr id={`L-${x.ref_type}-${x.ref_key}`} onClick={() => setDetail({ side: "L", row: x })} className={cn("cursor-pointer hover:bg-slate-50", selL.has(k) && "bg-brand-50", c && "bg-brand-50/40 shadow-[inset_3px_0_0_rgb(var(--gold-400))]")}>
                         <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="h-4 w-4 accent-brand-600" aria-label={`Pilih ${x.ref}`} checked={selL.has(k)} disabled={!x.matchable || x.remaining <= TOL} onChange={() => toggleL(x)} /></td>
                         <td className="whitespace-nowrap px-2 py-2.5 align-top text-slate-500">{dm(x.date)}</td>
-                        <td className="max-w-[240px] px-2 py-2.5">
-                          <div className="font-mono text-[11px] font-semibold text-slate-700">
-                            {x.children?.length > 0 ? <button type="button" className="mr-1 text-slate-400" aria-label="Buka tahap sebelumnya" onClick={(e) => { e.stopPropagation(); setOpen((o) => { const n = new Set(o); n.has(k) ? n.delete(k) : n.add(k); return n; }); }}>{exp ? <HiOutlineChevronDown className="inline h-3 w-3" /> : <HiOutlineChevronRight className="inline h-3 w-3" />}</button> : <span className="mr-1 inline-block w-3" />}
+                        <td className="min-w-[190px] max-w-[260px] px-2 py-2.5">
+                          <div className="whitespace-nowrap font-mono text-[11px] font-semibold leading-4 text-slate-700">
+                            {x.children?.length > 0 ? <button type="button" className="mr-1 text-slate-400" aria-label="Buka tahap sebelumnya" onClick={(e) => { e.stopPropagation(); setOpen((o) => { const n = new Set(o); n.has(k) ? n.delete(k) : n.add(k); return n; }); }}>{exp ? <HiOutlineChevronDown className="inline h-3 w-3" /> : <HiOutlineChevronRight className="inline h-3 w-3" />}</button> : anyKids ? <span className="mr-1 inline-block w-3" /> : null}
                             {x.ref}
                             {x.cx_notes > 0 && <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-fuchsia-100 px-1.5 py-0.5 align-middle text-[10px] font-bold text-fuchsia-700" title={x.ref_type === "POS_TRF" ? "Nota ini mengandung item Cleanox / Karpet. Klik baris untuk melihat." : `${x.cx_notes} nota mengandung item Cleanox / Karpet. Klik baris untuk melihat nota mana.`}><HiOutlineSparkles className="h-3 w-3" />{x.ref_type === "POS_TRF" ? "" : x.cx_notes}</span>}
                           </div>
@@ -807,7 +807,7 @@ export default function Workspace({ focus }) {
                       {exp && <tr className="bg-slate-50/70"><td /><td colSpan={6} className="px-2 py-2 text-[11px] text-slate-500">{x.children.map((ch, i) => <div key={i}>↳ {ch}</div>)}</td></tr>}
                     </Fragment>
                   );
-                })}
+                }); })()}
               </tbody>
             </table>
           </div>
