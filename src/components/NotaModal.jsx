@@ -134,8 +134,10 @@ export default function NotaModal({ transactionId, orderNo, onClose }) {
                     <p className="mt-0.5 text-sm font-black text-slate-800">{[n.order_category, n.speed_name].filter(Boolean).join(" - ") || "-"}</p>
                     {n.parfume_name && <p className="text-[11px] font-bold text-pink-700">Aroma: {n.parfume_name}</p>}
                     <div className="mt-1.5 flex flex-wrap gap-1.5">
-                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${n.is_delivery ? "border-orange-200 bg-orange-50 text-orange-700" : "border-slate-200 bg-slate-100 text-slate-600"}`}>{n.is_delivery ? "Diantar" : "Ambil di outlet"}</span>
-                      <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-500">{n.total_weight_kg} kg / {n.total_pcs} pcs</span>
+                      <span className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${n.is_delivery ? "border-orange-200 bg-orange-50 text-orange-700" : "border-slate-200 bg-slate-100 text-slate-600"}`}>{n.service_label || (n.is_delivery ? "Diantar" : "Ambil di outlet")}</span>
+                      {(n.detail_pill !== undefined ? n.detail_pill : `${n.total_weight_kg} kg / ${n.total_pcs} pcs`) && (
+                        <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold text-slate-500">{n.detail_pill !== undefined ? n.detail_pill : `${n.total_weight_kg} kg / ${n.total_pcs} pcs`}</span>
+                      )}
                     </div>
                   </Card>
 
@@ -146,7 +148,7 @@ export default function NotaModal({ transactionId, orderNo, onClose }) {
                     {status !== "Lunas" && <p className="text-[10px] text-slate-500">Dibayar: Rp {rp(n.paid_amount)} · Sisa: Rp {rp(remaining)}</p>}
                     {(n.speed_surcharge > 0 || n.discount_amount > 0) && (
                       <p className="mt-0.5 text-[10px] text-slate-500">
-                        {n.speed_surcharge > 0 && <>Biaya kecepatan Rp {rp(n.speed_surcharge)}</>}
+                        {n.speed_surcharge > 0 && <>{n.surcharge_label || "Biaya kecepatan"} Rp {rp(n.speed_surcharge)}</>}
                         {n.speed_surcharge > 0 && n.discount_amount > 0 && " · "}
                         {n.discount_amount > 0 && <>Diskon -Rp {rp(n.discount_amount)}{n.discount_notes ? ` (${n.discount_notes})` : ""}</>}
                       </p>

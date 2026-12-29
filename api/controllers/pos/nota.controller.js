@@ -1,4 +1,4 @@
-import { myWaschenPool, mainPool, getOutlets } from "../../db/pool.js";
+import { myWaschenPool, cleanoxPosPool, mainPool, getOutlets, usesWaschenPos } from "../../db/pool.js";
 import { toFixed2 } from "../../utils/currencyHelpers.js";
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -37,9 +37,117 @@ export async function employeeNames(ids) {
   return map;
 }
 
+// Foto bukti bayar POS Cleanox: path /pos-transactions/payment-proof/... + CLEANOX_ASSET_BASE_URL (alamat POS Cleanox, dari .env).
+const cleanoxAssetUrl = (p) => {
+  if (!p) return null;
+  if (/^https?:\/\//i.test(p)) return p;
+  const base = String(process.env.CLEANOX_ASSET_BASE_URL || "").replace(/\/+$/, "");
+  return base ? `${base}${p.startsWith("/") ? "" : "/"}${p}` : null;
+};
+
+const CLX_PAY = { lunas: "Lunas", belum_lunas: "Belum Lunas", dp: "DP" };
+const CLX_WORK_PCT = { Scheduled: 10, In_Progress: 50, Completed: 100, Cancelled: 0 };
+const CLX_MODE = { home_service: "Home service", take_home: "Take home" };
+
+// Rincian nota POS Cleanox (hanya baca). Bentuk jawabannya sama dengan nota Waschen supaya NotaModal dipakai bersama.
+async function getNotaCleanox(req, res) {
+  const byNo = String(req.query.order_no || "").trim();
+  const id = Number(req.params.id) || 0;
+  const [tx] = await cleanoxPosPool.query(
+    byNo ? "SELECT * FROM tr_transactions WHERE transaction_no = ? LIMIT 1" : "SELECT * FROM tr_transactions WHERE id = ? LIMIT 1",
+    [byNo || id]
+  );
+  const t = tx[0];
+  if (!t) return res.status(404).json({ message: "Nota tidak ditemukan." });
+
+  const [items] = await cleanoxPosPool.query(
+    `SELECT i.id, i.service_id, s.name AS service_name, i.qty, COALESCE(NULLIF(i.unit_label, ''), s.satuan_name) AS unit,
+            i.final_price_snapshot AS unit_price, i.line_total AS subtotal, i.promo_name_snapshot, i.item_source
+     FROM tr_transaction_items i LEFT JOIN mst_services s ON s.id = i.service_id WHERE i.transaction_id = ? ORDER BY i.id`,
+    [t.id]
+  );
+  const [pays] = await cleanoxPosPool.query(
+    `SELECT p.id, p.payment_kind AS log_type, p.amount, p.created_by, DATE_FORMAT(COALESCE(p.created_at, p.paid_date), '%Y-%m-%d %H:%i') AS at,
+            COALESCE(NULLIF(m.label, ''), m.name) AS payment_method
+     FROM tr_transaction_payments p LEFT JOIN mst_payment_method m ON m.id = p.payment_method_id
+     WHERE p.transaction_id = ? AND p.voided_at IS NULL ORDER BY p.id`,
+    [t.id]
+  );
+  const [pm] = t.payment_method_id ? await cleanoxPosPool.query("SELECT COALESCE(NULLIF(label, ''), name) AS name FROM mst_payment_method WHERE id = ?", [t.payment_method_id]) : [[]];
+  const [prf] = await cleanoxPosPool.query(
+    "SELECT id, photo_path, payment_id FROM tr_transaction_payment_proofs WHERE transaction_id = ? ORDER BY sort_order, id",
+    [t.id]
+  );
+  const names = await employeeNames([t.created_by, ...pays.map((p) => p.created_by)]);
+  const payAt = new Map(pays.map((p) => [Number(p.id), p]));
+  const proofs = prf.map((x) => {
+    const p = payAt.get(Number(x.payment_id));
+    return { label: p ? `${p.payment_method || "Pembayaran"} · ${p.at}` : "Pembayaran", path: x.photo_path, url: cleanoxAssetUrl(x.photo_path) };
+  });
+  const cancelled = t.status === "Cancelled";
+
+  return res.json({
+    nota: {
+      id: Number(t.id),
+      order_no: t.transaction_no,
+      outlet_name: "Cleanox",
+      outlet_full_name: "Cleanox",
+      customer_address: t.customer_address || null,
+      access_code: null,
+      parfume_name: null,
+      is_delivery: false,
+      service_label: CLX_MODE[t.service_mode] || t.service_mode || null,
+      detail_pill: t.total_people ? `${t.total_people} orang` : null,
+      surcharge_label: "Biaya transport",
+      delivery_address: null,
+      settled_by: null,
+      settled_at: t.payment_settled_date || null,
+      change_amount: 0,
+      tracking_url: null,
+      customer_name: t.customer_name || "-",
+      customer_phone: t.customer_phone || null,
+      cashier: names.get(Number(t.created_by)) || null,
+      order_date: t.service_date,
+      paid_at: t.payment_settled_date || null,
+      order_category: CLX_MODE[t.service_mode] || "Cleanox",
+      speed_name: null,
+      total_weight_kg: 0,
+      total_pcs: 0,
+      subtotal: toFixed2(t.subtotal_amount),
+      speed_surcharge: toFixed2(t.transport_fee),
+      discount_amount: toFixed2(t.discount_amount),
+      discount_notes: t.discount_name_snapshot || null,
+      grand_total: toFixed2(t.final_amount),
+      paid_amount: toFixed2(t.paid_amount),
+      payment_status: CLX_PAY[t.payment_status] || "Belum Lunas",
+      payment_method: pm[0]?.name || null,
+      work_status: String(cancelled ? 0 : CLX_WORK_PCT[t.status] ?? 10),
+      special_notes: t.notes || null,
+      is_void: cancelled,
+      refund_nota: false,
+    },
+    items: items.map((i) => ({
+      ...i,
+      qty: Number(i.qty),
+      unit: i.unit || "",
+      unit_price: toFixed2(i.unit_price),
+      subtotal: toFixed2(i.subtotal),
+      is_cleanox: false,
+      service_code: null,
+      item_work_status: null,
+      pickup: null,
+      condition_notes: i.promo_name_snapshot ? `Promo: ${i.promo_name_snapshot}` : null,
+    })),
+    payments: pays.map((p) => ({ ...p, amount: toFixed2(p.amount), cashier: names.get(Number(p.created_by)) || null })),
+    proofs,
+    proof_base_configured: Boolean(process.env.CLEANOX_ASSET_BASE_URL),
+  });
+}
+
 // GET /pos/nota/:id  (id transaksi POS) atau ?order_no=
 export async function getNota(req, res) {
   try {
+    if (!usesWaschenPos()) return await getNotaCleanox(req, res);
     const byNo = String(req.query.order_no || "").trim();
     const id = Number(req.params.id) || 0;
     const [tx] = await myWaschenPool.query(
