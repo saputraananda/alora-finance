@@ -383,7 +383,7 @@ function Detail({ target, onClose, onChanged }) {
           ))}
           {err && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 font-semibold text-rose-700">{err}</p>}
           {x.legacy_matched && <p className="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">Mutasi ini dicocokkan lewat pencocokan jurnal (tab Jurnal bank).</p>}
-          <p className="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">Pencocokan tidak mengubah jurnal atau nominal sumber dan tidak membuat pendapatan baru. Membatalkan tidak menghapus data sumber.</p>
+          <p className="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">Mencocokkan belum membuat jurnal. Jurnal dibuat saat Transfer to GL di Hasil Rekonsiliasi. Kalau dibatalkan, data tidak hilang.</p>
         </div>
         <div className="flex justify-end border-t border-slate-100 bg-slate-50/50 px-6 py-4">
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50">Tutup</button>
@@ -423,7 +423,7 @@ export default function Workspace({ focus }) {
   const [importFile, setImportFile] = useState(null); // file yang baru dipilih; modal import terbuka setelah file dipilih
   const importInput = useRef(null);
   const leftRef = useRef(null);
-  const [statusF, setStatusF] = useState("belum");
+  const [statusF, setStatusF] = useState("PendingBank");
   const [allocF, setAllocF] = useState(""); // khusus Difference: BANK_CHARGE | PIUTANG | OTHER
   const [qL, setQL] = useState("");
   const [qR, setQR] = useState("");
@@ -483,7 +483,7 @@ export default function Workspace({ focus }) {
     before.setUTCDate(before.getUTCDate() - 1); // pemasukan biasanya sehari sebelum uangnya masuk bank
     pending.current = focus.id;
     setSelL(new Set()); setSelR(new Set());
-    setDepMode(false); setStatusF("belum"); setAllocF(""); setOutlet(""); setMethods([]); setQL(""); setQR("");
+    setDepMode(false); setStatusF("PendingBank"); setAllocF(""); setOutlet(""); setMethods([]); setQL(""); setQR("");
     setBankId(String(focus.bankId));
     setPeriod(defaultPeriod({ mode: "date", from: before.toISOString().slice(0, 10), to: focus.date }));
   }, [focus]);
@@ -653,9 +653,9 @@ export default function Workspace({ focus }) {
       <HeaderActions>
         <MoreFilters
           accordion
-          count={(outlet ? 1 : 0) + (bankId !== "ALL" ? 1 : 0) + (methods.length ? 1 : 0) + (statusF !== "belum" ? 1 : 0) + (periodChanged(period, defaultPeriod({ mode: "date", from: yesterdayWib(), to: yesterdayWib() })) ? 1 : 0)}
+          count={(outlet ? 1 : 0) + (bankId !== "ALL" ? 1 : 0) + (methods.length ? 1 : 0) + (statusF !== "PendingBank" ? 1 : 0) + (periodChanged(period, defaultPeriod({ mode: "date", from: yesterdayWib(), to: yesterdayWib() })) ? 1 : 0)}
           summary={periodLabel(period)}
-          onReset={() => { setOutlet(""); setBankId("ALL"); clear(); setMethods([]); setStatusF("belum"); setAllocF(""); setPeriod(defaultPeriod({ mode: "date", from: yesterdayWib(), to: yesterdayWib() })); }}
+          onReset={() => { setOutlet(""); setBankId("ALL"); clear(); setMethods([]); setStatusF("PendingBank"); setAllocF(""); setPeriod(defaultPeriod({ mode: "date", from: yesterdayWib(), to: yesterdayWib() })); }}
         >
           <FilterSection title="Periode" defaultOpen badge={periodChanged(period, defaultPeriod({ mode: "date", from: yesterdayWib(), to: yesterdayWib() })) ? "Diterapkan" : null}>
             <PeriodPicker value={period} onChange={setPeriod} maxDate={todayWib()} label="Jenis periode" />
@@ -671,8 +671,8 @@ export default function Workspace({ focus }) {
           <FilterSection title="Metode" badge={methods.length || null}>
             <CheckList options={hasOutlets() ? [["Tunai", "Tunai"], ["Transfer", "Transfer bank"], ["EDC BCA", "EDC BCA"], ["EDC BSI", "EDC BSI"], ["EDC BRI", "EDC BRI"], ["QRIS Statis BCA", "QRIS Statis BCA"], ["QRIS Statis BSI", "QRIS Statis BSI"]] : [["Tunai", "Tunai"], ["Transfer", "Transfer bank"], ["QRIS", "QRIS Statis"], ["EDC", "EDC"]]} value={methods} onChange={setMethods} />
           </FilterSection>
-          <FilterSection title="Status" badge={statusF !== "belum" ? 1 : null}>
-            <CheckOne value={statusF} emptyValue="belum" onChange={setStatusF} options={[["belum", "Belum selesai"], ["all", "Semua"], ["Matched", "Matched"], ...Object.entries(STATUS).filter(([k]) => !["Matched"].includes(k)).map(([k, v]) => [k, v[0].replace(/^\S+ /, "")])]} />
+          <FilterSection title="Status" badge={statusF !== "PendingBank" ? 1 : null}>
+            <CheckOne value={statusF} emptyValue="PendingBank" onChange={setStatusF} options={[["belum", "Belum selesai"], ["all", "Semua"], ["Matched", "Matched"], ...Object.entries(STATUS).filter(([k]) => !["Matched"].includes(k)).map(([k, v]) => [k, v[0].replace(/^\S+ /, "")])]} />
           </FilterSection>
         </MoreFilters>
         <button type="button" onClick={() => importInput.current?.click()} className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700 hover:border-brand-400 hover:text-brand-700"><HiOutlineArrowUpTray className="h-4 w-4" /> Import Excel/CSV</button>
@@ -774,7 +774,14 @@ export default function Workspace({ focus }) {
               <thead className="sticky top-0 z-10 bg-slate-50"><tr><th className="w-8 px-3 py-2.5" /><th className={thCls}>Tanggal</th><th className={thCls}>Referensi / Keterangan</th><th className={thCls}>Metode</th><th className={cn(thCls, "text-right")}>Debit</th><th className={cn(thCls, "text-right")}>Kredit</th><th className={thCls}>Status</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {loading ? <Skeleton cols={7} /> : L.length === 0 ? (
-                  <tr><td colSpan={7} className="px-4 py-14 text-center text-xs text-slate-400">{noBanks ? "Belum ada data." : "Tidak ada transaksi pada filter ini."}</td></tr>
+                  <tr><td colSpan={7} className="p-0">
+                    <div className="flex min-h-[280px] flex-col items-center justify-center px-6 py-10 text-center">
+                      <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-brand-50 text-brand-700"><HiOutlineDocumentText className="h-7 w-7" /></span>
+                      <p className="mt-4 text-sm font-bold text-slate-800">{noBanks ? "Belum ada data" : "Tidak ada transaksi pada filter ini"}</p>
+                      <p className="mt-1 max-w-xs text-xs leading-relaxed text-slate-500">{noBanks ? "Tambahkan rekening bank terlebih dahulu." : statusF === "all" ? "Ubah tanggal, cabang, atau pencarian." : "Filter status sedang aktif. Ubah tanggal atau cabang, atau tampilkan semua status."}</p>
+                      {!noBanks && statusF !== "all" && <button type="button" onClick={() => setStatusF("all")} className="mt-3 text-xs font-medium text-brand-700 underline decoration-brand-300 underline-offset-4 transition hover:decoration-brand-600">Lihat semua status</button>}
+                    </div>
+                  </td></tr>
                 ) : (() => { const anyKids = L.some((r) => r.children?.length > 0); return L.slice(0, limitL).map((x) => {
                   const k = keyOf(x);
                   const c = cand.get(k);

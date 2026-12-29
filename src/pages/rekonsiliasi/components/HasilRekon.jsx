@@ -82,7 +82,11 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
   const toggle = (id) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const toggleOpen = (id) => setOpen((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
-  const openTransfer = () => { setPickDate(iso(new Date())); setAsk(true); };
+  // Tanggal jurnal bawaan = tanggal revenue (tanggal nota dibayar). Bila yang dipilih berbeda-beda, pakai yang terbaru.
+  const revDates = picked.map((r) => r.revenue_date_to || r.revenue_date || r.date).filter(Boolean).sort();
+  const revDefault = revDates.length ? revDates[revDates.length - 1] : iso(new Date());
+  const revMixed = new Set(picked.map((r) => r.revenue_date || r.date)).size > 1;
+  const openTransfer = () => { setPickDate(revDefault > iso(new Date()) ? iso(new Date()) : revDefault); setAsk(true); };
   useEffect(() => {
     if (!ask) return undefined;
     const esc = (e) => { if (e.key === "Escape" && !busy) setAsk(false); };
@@ -126,6 +130,7 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
                 Tanggal jurnal
                 <input type="date" aria-label="Tanggal jurnal" value={pickDate} max={iso(new Date())} onChange={(e) => e.target.value && setPickDate(e.target.value)} className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-500/10" />
               </label>
+              {revMixed && <p className="-mt-1 text-[11px] text-slate-500">Tanggal revenue yang dipilih berbeda-beda, jadi dipakai yang terbaru. Silakan ubah bila perlu.</p>}
             </div>
             <div className="flex justify-end gap-2 border-t border-slate-100 px-4 py-3">
               <button type="button" onClick={() => setAsk(false)} disabled={busy} className="h-9 rounded-lg px-3 text-xs font-bold text-slate-500 hover:text-slate-800 disabled:opacity-40">Batal</button>
@@ -192,7 +197,7 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
             <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="w-10 px-4 py-2.5"><input type="checkbox" aria-label="Pilih semua yang siap" checked={allChecked} disabled={!ready.length} onChange={() => setSel(allChecked ? new Set() : new Set(ready.map((r) => r.match_id)))} className="h-3.5 w-3.5 accent-brand-600" /></th>
-                <th className={th}>Tanggal bank</th><th className={th}>Cabang</th><th className={th}>Metode</th><th className={th}>Transaksi internal</th><th className={th}>Mutasi bank</th>
+                <th className={th}>Tanggal revenue</th><th className={th}>Cabang</th><th className={th}>Metode</th><th className={th}>Transaksi internal</th><th className={th}>Mutasi bank</th>
                 <th className={cn(th, "text-right")}>Internal</th><th className={cn(th, "text-right")}>Bank</th><th className={cn(th, "text-right")}>Selisih</th><th className={th}>Status</th><th className={cn(th, "text-right")}>Buku Besar</th><th className="w-8" />
               </tr>
             </thead>
@@ -205,7 +210,7 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
                 <Fragment key={r.match_id}>
                   <tr className={cn(sel.has(r.match_id) && "bg-brand-50/40")}>
                     <td className="px-4 py-3">{r.state === "READY" && <input type="checkbox" aria-label={`Pilih pencocokan ${r.match_id}`} checked={sel.has(r.match_id)} onChange={() => toggle(r.match_id)} className="h-3.5 w-3.5 accent-success-600" />}</td>
-                    <td className="whitespace-nowrap px-3 py-3 tabular-nums text-slate-600">{dmy(r.date)}</td>
+                    <td className="whitespace-nowrap px-3 py-3 tabular-nums text-slate-600">{dmy(r.revenue_date || r.date)}{r.revenue_date_to && r.revenue_date_to !== r.revenue_date ? ` – ${dmy(r.revenue_date_to)}` : ""}</td>
                     <td className="px-3 py-3 font-bold text-slate-800">{r.outlet_name}</td>
                     <td className="px-3 py-3">{r.methods.map((m) => <span key={m} className={cn("mr-1 rounded-md px-2 py-0.5 text-[10px] font-bold", METHOD_TONE[m] || METHOD_TONE[/^QRIS/i.test(m) ? "QRIS" : /^EDC/i.test(m) ? "EDC" : m] || "bg-slate-100 text-slate-600")}>{methodLabel(m)}</span>)}</td>
                     <td className="max-w-[220px] px-3 py-3 text-slate-700"><span className="block truncate" title={r.internal.map((i) => i.label).join(", ")}>{r.internal.map((i) => i.label).join(", ")}</span></td>

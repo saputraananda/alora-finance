@@ -387,9 +387,14 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
     const srcNo = viaSource
       ? internal.map((i) => (i.type === "POS_TRF" ? posNo.get(`${i.outlet_id}|${i.date}`) : i.type === "JOURNAL" ? i.journal : null)).filter(Boolean)
       : [];
+    // Tanggal revenue = tanggal nota dibayar / pembayarannya masuk (dari transaksi internal), bukan tanggal mutasi bank
+    const revDates = internal.filter((i) => i.type !== "JOURNAL").map((i) => i.date).filter(Boolean).sort();
+    const revAll = revDates.length ? revDates : internal.map((i) => i.date).filter(Boolean).sort();
     out.push({
       match_id: m.id,
       date: bankDate,
+      revenue_date: revAll[0] || bankDate,
+      revenue_date_to: revAll[revAll.length - 1] || bankDate,
       outlet_id: firstOutlet,
       outlet_name: firstOutlet ? oname.get(Number(firstOutlet)) || `Outlet #${firstOutlet}` : cleanox ? oname.get(0) : "Pusat",
       method: methods.join(", "),
@@ -410,7 +415,7 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
       lines: lines.map((l) => ({ account_id: l.account?.account_id || null, account_code: l.account?.code || null, account_name: l.account?.name || l.role, debit: l.debit, credit: l.credit, memo: l.memo, outlet_id: l.outlet_id })),
     });
   }
-  return out.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.match_id - a.match_id);
+  return out.sort((a, b) => String(b.revenue_date).localeCompare(String(a.revenue_date)) || b.match_id - a.match_id);
 }
 
 // ── GET /rekon/results?from=&to=&outlet=&method=&status=&gl= ─────────────
