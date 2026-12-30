@@ -1,6 +1,6 @@
-import { pool, mainPool, myWaschenPool, getOutlets, usesWaschenPos } from "../../db/pool.js";
+import { pool, mainPool, myWaschenPool, cleanoxPosPool, getOutlets, usesWaschenPos } from "../../db/pool.js";
 import { usesCleanoxPos, cleanoxInternal, cleanoxPaymentsOf, OUTLET_NAME as CLEANOX_NAME } from "./cleanoxRecon.js";
-import { employeeNames } from "../pos/nota.controller.js";
+import { employeeNames, cleanoxAssetUrl } from "../pos/nota.controller.js";
 import { depositRemainingTotal } from "./reconDeposit.controller.js";
 import { onlineMethodSql, onlineMethodWhere, baseMethod } from "../../utils/payMethod.js";
 import { activeNota } from "../../utils/notaActive.js";
@@ -54,7 +54,8 @@ export async function buildInternal({ from, to, outletId = null, bankAccountId =
   const items = cleanox ? await cleanoxInternal({ from, to }) : [];
   if (!cleanox) await waschenPosItems({ from, to, outletId, outlets, items });
   const oname = (id) => outlets.get(Number(id))?.name || `Outlet #${id}`;
-  await journalItems({ from, to, outletId, bankAccountId, oname, items, cleanox });
+  // Transaksi internal = penjualan POS saja (keputusan user 2026-12-29). Mutasi bank non-POS (uang keluar/masuk lain)
+  // tetap tampil di panel Mutasi Bank dengan kolom Debit/Kredit; jurnal manual dicocokkan di tab Aktivitas Bank.
   return items;
 }
 
@@ -110,8 +111,8 @@ async function waschenPosItems({ from, to, outletId, outlets, items }) {
         ref_type: type, ref_key: g.key, date: r.d,
         ref: g.old ? (type === "POS_CASH" ? `POS-TUNAI-${ocode(r.outlet_id)}-${yymmdd(r.d)}` : `POS-${g.method.replace(/\s+/g, "-")}-${ocode(r.outlet_id)}-${yymmdd(r.d)}`) : r.order_no,
         outlet_id: Number(r.outlet_id), outlet_name: oname(r.outlet_id),
-        desc: g.old ? `Penjualan ${label} ${r.d.slice(8, 10)}/${r.d.slice(5, 7)} · ${g.notes} nota (POS, hanya baca)` : `Penjualan ${label}${r.customer ? ` — ${r.customer}` : ""} (POS, hanya baca)`,
-        method: type === "POS_CASH" ? "Tunai" : g.method, dir: "IN", amount: round2(g.amount), source: "POS (hanya baca)", children: [], customer: g.old ? null : r.customer || null,
+        desc: g.old ? `Penjualan ${label} ${r.d.slice(8, 10)}/${r.d.slice(5, 7)} · ${g.notes} nota POS` : `Penjualan ${label}${r.customer ? ` — ${r.customer}` : ""} POS`,
+        method: type === "POS_CASH" ? "Tunai" : g.method, dir: "IN", amount: round2(g.amount), source: "POS", children: [], customer: g.old ? null : r.customer || null,
         cx_notes: g.cx_notes, cx_amount: round2(g.cx_amount),
       });
     });
@@ -121,7 +122,7 @@ async function waschenPosItems({ from, to, outletId, outlets, items }) {
   trfRows.forEach((r) => {
     items.push({
       ref_type: "POS_TRF", ref_key: String(r.id), date: r.d, ref: r.order_no, outlet_id: Number(r.outlet_id), outlet_name: oname(r.outlet_id),
-      desc: `Transfer pelanggan${r.customer ? ` — ${r.customer}` : ""}`, method: "Transfer", dir: "IN", amount: round2(r.amount), source: "POS (hanya baca)", children: [], customer: r.customer || null, cx_notes: Number(r.cx) ? 1 : 0, cx_amount: Number(r.cx) ? round2(r.amount) : 0,
+      desc: `Transfer pelanggan${r.customer ? ` — ${r.customer}` : ""}`, method: "Transfer", dir: "IN", amount: round2(r.amount), source: "POS", children: [], customer: r.customer || null, cx_notes: Number(r.cx) ? 1 : 0, cx_amount: Number(r.cx) ? round2(r.amount) : 0,
     });
   });
 }
@@ -543,8 +544,12 @@ export async function getInternalDetail(req, res) {
     let rows = [];
     if (usesCleanoxPos()) {
       const pays = await cleanoxPaymentsOf(type, key);
+      // Foto bukti bayar Cleanox: per pembayaran, atau (bila tak terikat pembayaran) per nota
+      const txIds = [...new Set(pays.map((p) => Number(p.transaction_id)))];
+      const [prf] = txIds.length ? await cleanoxPosPool.query("SELECT transaction_id, payment_id, photo_path FROM tr_transaction_payment_proofs WHERE transaction_id IN (?) ORDER BY sort_order, id", [txIds]) : [[]];
+      const proofOf = (p) => prf.find((x) => Number(x.payment_id) === Number(p.id)) || prf.find((x) => Number(x.transaction_id) === Number(p.transaction_id) && !x.payment_id) || null;
       return res.json({
-        payments: pays.map((p) => ({ id: Number(p.id), transaction_id: Number(p.transaction_id), order_no: p.transaction_no, amount: round2(p.amount), method: p.method_label, time: p.jam, customer: p.customer_name || null, proof: null, has_proof: false, label: null })),
+        payments: pays.map((p) => { const f = proofOf(p); return { id: Number(p.id), transaction_id: Number(p.transaction_id), order_no: p.transaction_no, amount: round2(p.amount), method: p.method_label, time: p.jam, customer: p.customer_name || null, proof: f ? cleanoxAssetUrl(f.photo_path) : null, has_proof: Boolean(f), label: null }; }),
         truncated: false,
       });
     }
@@ -741,7 +746,7 @@ export async function createMatch(req, res) {
     await conn.commit();
     return res.status(201).json({ message: status === "MATCHED" ? "Dicocokkan." : status === "PARTIAL" ? "Dicocokkan sebagian." : explanation ? "Dicocokkan dengan selisih (sudah dijelaskan)." : "Dicocokkan dengan selisih. Jelaskan selisihnya.", match_id: mh.insertId, status });
   } catch (err) {
-    await conn.rollback().catch(() => {});
+    await conn.rollback().catch(() => { });
     console.error("[createMatch]", err);
     return res.status(500).json({ message: "Gagal mencocokkan", error: err.message });
   } finally {

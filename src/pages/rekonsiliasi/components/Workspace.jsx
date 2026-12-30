@@ -4,7 +4,8 @@ import { methodLabel } from "../../../lib/methodLabel";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { HiOutlineArrowUpTray, HiOutlineBanknotes, HiOutlineCheckCircle, HiOutlineChevronDown, HiOutlineChevronRight, HiOutlineClock, HiOutlineDocumentText, HiOutlineExclamationTriangle, HiOutlineMagnifyingGlass, HiOutlinePhoto, HiOutlineScale, HiOutlineSparkles, HiOutlineXMark, HiOutlineDocumentArrowUp } from "react-icons/hi2";
-import { api } from "../../../lib/api";
+import { api, apiFileUrl } from "../../../lib/api";
+import ImageDialog from "../../../components/ui/ImageDialog";
 import useReloadOnReturn from "../../../lib/useReloadOnReturn";
 import { hasMemberDeposit, hasOutlets } from "../../../lib/business";
 import PeriodPicker from "../../../components/ui/PeriodPicker";
@@ -268,6 +269,7 @@ function Detail({ target, onClose, onChanged }) {
   const [pays, setPays] = useState(null); // nota di balik baris internal (+ foto bukti)
   const [nota, setNota] = useState(null);
   const [photo, setPhoto] = useState(null);
+  const proofSrc = (u) => (u && u.startsWith("/api/") ? apiFileUrl(u) : u);
   const x = target.row;
   useEffect(() => {
     if (target.side !== "L" || !["POS_CASH", "POS_TRF", "POS_ONLINE"].includes(x.ref_type)) return undefined;
@@ -349,7 +351,7 @@ function Detail({ target, onClose, onChanged }) {
                 {pays.payments.map((p) => (
                   <li key={p.id} className="flex items-center gap-2 px-3 py-2">
                     {p.has_proof && p.proof ? (
-                      <button type="button" onClick={() => setPhoto(p.proof)} className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-200" title="Lihat bukti pembayaran"><img src={p.proof} alt="" className="h-full w-full object-cover" loading="lazy" /></button>
+                      <button type="button" onClick={() => setPhoto(proofSrc(p.proof))} className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-slate-200" title="Lihat bukti pembayaran"><img src={proofSrc(p.proof)} alt="" className="h-full w-full object-cover" loading="lazy" /></button>
                     ) : (
                       <span className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-dashed", p.has_proof ? "border-brand-300 text-brand-600" : "border-slate-200 text-slate-300")} title={p.has_proof ? "Ada foto bukti (alamat server foto belum diatur)" : "Tidak ada foto bukti"}><HiOutlinePhoto className="h-4 w-4" /></span>
                     )}
@@ -389,9 +391,7 @@ function Detail({ target, onClose, onChanged }) {
           <button type="button" onClick={onClose} className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50">Tutup</button>
         </div>
         {nota && <NotaModal transactionId={nota} onClose={() => setNota(null)} />}
-        {photo && (
-          <div className="fixed inset-0 z-[10100] flex items-center justify-center bg-black/80 p-4" onClick={() => setPhoto(null)}><img src={photo} alt="Bukti pembayaran" className="max-h-full max-w-full rounded-xl" /></div>
-        )}
+        {photo && <ImageDialog src={photo} alt="Bukti pembayaran" onClose={() => setPhoto(null)} />}
         {confirmUndo && (
           <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/90 p-6">
             <div className="max-w-sm text-center">
@@ -753,7 +753,7 @@ export default function Workspace({ focus }) {
 
       <div className="grid gap-4 xl:grid-cols-2">
         {/* Panel kiri */}
-        <section className={cn("overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:block", pane !== "L" && "hidden")}>
+        <section className={cn("flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:flex", pane !== "L" && "hidden")}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
             <div><h2 className="text-sm font-extrabold text-slate-900">Transaksi Internal</h2><p className="text-[11px] text-slate-400">Satu baris per transaksi · tahap sebelumnya di dalam baris ▸</p></div>
             <div className="flex items-center gap-2">
@@ -818,7 +818,7 @@ export default function Workspace({ focus }) {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-400">
+          <div className="mt-auto flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-400">
             <span>Menampilkan {Math.min(L.length, limitL)} dari {L.length} transaksi</span>
             {L.length > limitL && <button type="button" onClick={() => setLimitL((n) => n + 200)} className="font-bold text-brand-700">Tampilkan lebih banyak</button>}
           </div>
@@ -887,7 +887,7 @@ export default function Workspace({ focus }) {
               </tbody>
             </table>
           </div>
-          <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-400">
+          <div className="mt-auto flex items-center justify-between border-t border-slate-100 bg-slate-50/60 px-4 py-2 text-[11px] text-slate-400">
             <span>Menampilkan {Math.min(R.length, limitR)} dari {R.length} mutasi</span>
             {R.length > limitR && <button type="button" onClick={() => setLimitR((n) => n + 200)} className="font-bold text-brand-700">Tampilkan lebih banyak</button>}
           </div>

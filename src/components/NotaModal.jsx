@@ -41,7 +41,7 @@ function Proof({ p: raw, onOpen }) {
   return (
     <figure className="overflow-hidden rounded-xl border border-slate-200 bg-white">
       {showImg ? (
-        <button type="button" onClick={() => setOpen(true)} className="block w-full"><img src={p.url} alt={p.label} onError={() => setBad(true)} className="h-32 w-full object-cover" loading="lazy" /></button>
+        <button type="button" onClick={() => setOpen(true)} className="block w-full"><img src={p.url} alt={p.label} onError={() => setBad(true)} className="mx-auto block max-h-64 w-full bg-slate-50 object-contain" loading="lazy" /></button>
       ) : p.url && isPdf ? (
         <a href={p.url} target="_blank" rel="noreferrer" className="flex h-32 flex-col items-center justify-center gap-1 bg-slate-50 p-2 text-center text-[11px] font-bold underline" style={{ color: WINE }}>Lihat PDF bukti bayar</a>
       ) : (
@@ -196,7 +196,7 @@ export default function NotaModal({ transactionId, orderNo, onClose }) {
                 {proofs.length === 0 ? (
                   <p className="mt-2 rounded-xl border border-dashed border-slate-200 bg-white p-4 text-center text-slate-400">Tidak ada foto bukti pembayaran pada nota ini.</p>
                 ) : (
-                  <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                  <div className="mt-2 grid items-start gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))]">
                     {proofs.map((p, k) => <Proof key={k} p={p} />)}
                   </div>
                 )}

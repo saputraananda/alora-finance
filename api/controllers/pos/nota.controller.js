@@ -53,7 +53,7 @@ const cleanoxProofFile = (file) => {
   for (const dir of cleanoxProofDirs()) { const full = path.join(dir, file); if (fs.existsSync(full)) return full; }
   return null;
 };
-const cleanoxAssetUrl = (p) => {
+export const cleanoxAssetUrl = (p) => {
   if (!p) return null;
   const file = path.basename(String(p));
   if (!file || !cleanoxProofFile(file)) return null;
@@ -74,7 +74,7 @@ const CLX_PAY = { lunas: "Lunas", belum_lunas: "Belum Lunas", dp: "DP" };
 const CLX_WORK_PCT = { Scheduled: 10, In_Progress: 50, Completed: 100, Cancelled: 0 };
 const CLX_MODE = { home_service: "Home service", take_home: "Take home" };
 
-// Rincian nota POS Cleanox (hanya baca). Bentuk jawabannya sama dengan nota Waschen supaya NotaModal dipakai bersama.
+// Rincian nota POS Cleanox. Bentuk jawabannya sama dengan nota Waschen supaya NotaModal dipakai bersama.
 async function getNotaCleanox(req, res) {
   const byNo = String(req.query.order_no || "").trim();
   const id = Number(req.params.id) || 0;
