@@ -51,6 +51,7 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
   const [journalId, setJournalId] = useState(null);
   const [ask, setAsk] = useState(false);
   const [pickDate, setPickDate] = useState("");
+  const [unmatch, setUnmatch] = useState(null); // baris yang akan dibatalkan pencocokannya
   const active = useContext(TabActiveContext);
 
   useEffect(() => { api("/finance-ho/journals/meta").then((r) => setOutlets(r.outlets || [])).catch(() => {}); }, []);
@@ -113,10 +114,44 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
     }
   };
 
+  const doUnmatch = async () => {
+    if (!unmatch) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await api("/finance-ho/rekon/workspace/unmatch", { method: "POST", body: JSON.stringify({ match_id: unmatch.match_id }) });
+      setMsg({ type: "ok", text: res.message || "Pencocokan dibatalkan." });
+      setSel((st) => { const n = new Set(st); n.delete(unmatch.match_id); return n; });
+    } catch (e) {
+      setMsg({ type: "error", text: e.message });
+    } finally {
+      setBusy(false);
+      setUnmatch(null);
+      load();
+    }
+  };
+
   const s = data?.summary || {};
   return (
     <div className="space-y-4">
       {journalId && <DetailJurnalModal open journalId={journalId} onClose={() => setJournalId(null)} onReversed={() => { setJournalId(null); load(); }} />}
+      {unmatch && createPortal(
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/30 p-4" onMouseDown={(e) => e.target === e.currentTarget && !busy && setUnmatch(null)}>
+          <div role="dialog" aria-label="Batalkan pencocokan" className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="border-b border-slate-100 px-4 py-3"><p className="text-sm font-extrabold text-slate-800">Batalkan pencocokan?</p></div>
+            <div className="space-y-2 p-4 text-xs text-slate-700">
+              <p className="rounded-lg bg-slate-50 p-2.5 font-semibold">{unmatch.internal.map((i) => i.label).join(", ")} <span className="text-slate-400">↔</span> {unmatch.bank.map((b) => b.recon_code || b.description).join(", ")} · Rp {rupiah(unmatch.bank_total)}</p>
+              <p>Transaksi internal dan mutasi bank kembali berstatus belum dicocokkan, dan bisa dicocokkan ulang di Rekonsiliasi transaksi.</p>
+              <p className="text-slate-500">Belum ada jurnal yang dibuat, jadi buku besar tidak berubah.</p>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-slate-100 px-4 py-3">
+              <button type="button" onClick={() => setUnmatch(null)} disabled={busy} className="h-9 rounded-lg px-3 text-xs font-bold text-slate-500 hover:text-slate-800 disabled:opacity-40">Kembali</button>
+              <button type="button" onClick={doUnmatch} disabled={busy} className="h-9 rounded-lg bg-rose-600 px-4 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50">{busy ? "Membatalkan..." : "Batalkan pencocokan"}</button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
       {ask && createPortal(
         <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/30 p-4" onMouseDown={(e) => e.target === e.currentTarget && !busy && setAsk(false)}>
           <div role="dialog" aria-label="Transfer ke Buku Besar" className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
@@ -229,6 +264,11 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
                     <tr className="bg-slate-50/70">
                       <td />
                       <td colSpan={11} className="px-3 py-3">
+                        {r.state !== "DONE" && (
+                          <div className="mb-2 flex justify-end">
+                            <button type="button" onClick={() => setUnmatch(r)} className="inline-flex h-8 items-center rounded-lg border border-rose-200 bg-white px-3 text-[11px] font-bold text-rose-600 hover:bg-rose-50">Batalkan pencocokan</button>
+                          </div>
+                        )}
                         {r.blockers.length > 0 && (
                           <div className="mb-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900">
                             <p className="font-bold">Belum bisa ditransfer:</p>
