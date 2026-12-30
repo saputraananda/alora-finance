@@ -55,7 +55,7 @@ export async function cleanoxInternal({ from, to }) {
       items.push({
         ref_type: "POS_TRF", ref_key: String(p.id), date: p.d, ref: p.transaction_no, outlet_id: 0, outlet_name: OUTLET_NAME,
         desc: `Transfer pelanggan${p.customer_name ? ` — ${p.customer_name}` : ""}`, method: "Transfer", dir: "IN", amount: round2(p.amount),
-        source: "POS Cleanox (hanya baca)", children: [], customer: p.customer_name || null, cx_notes: 0, cx_amount: 0,
+        source: "POS Cleanox", children: [], customer: p.customer_name || null, cx_notes: 0, cx_amount: 0,
       });
       continue;
     }
@@ -80,7 +80,7 @@ export async function cleanoxInternal({ from, to }) {
       desc: g.per
         ? `Penjualan ${label}${g.customer ? ` — ${g.customer}` : ""} (POS Cleanox, hanya baca)`
         : `Penjualan ${label} ${g.d.slice(8, 10)}/${g.d.slice(5, 7)} · ${g.notes.size} nota (POS Cleanox, hanya baca)`,
-      method: g.method, dir: "IN", amount: round2(g.amount), source: "POS Cleanox (hanya baca)", children: [], customer: g.customer, cx_notes: 0, cx_amount: 0,
+      method: g.method, dir: "IN", amount: round2(g.amount), source: "POS Cleanox", children: [], customer: g.customer, cx_notes: 0, cx_amount: 0,
     });
   }
   return items;
