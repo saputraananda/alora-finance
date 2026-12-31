@@ -18,8 +18,8 @@ function SceneDashboard() {
     <svg viewBox="0 0 640 420" className="h-full w-full" role="img" aria-label="Ilustrasi grafik pendapatan">
       <defs>
         <linearGradient id="hf-bar" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#a7f3d0" />
-          <stop offset="1" stopColor="#34d399" />
+          <stop offset="0" stopColor="#e6c777" />
+          <stop offset="1" stopColor="#d8b45a" />
         </linearGradient>
       </defs>
       <rect x="56" y="36" width="528" height="348" rx="28" fill="#fff" fillOpacity=".1" stroke="#fff" strokeOpacity=".28" />
@@ -28,7 +28,7 @@ function SceneDashboard() {
       ))}
       {[0, 1, 2].map((i) => (
         <g key={i}>
-          <circle cx={108 + i * 168} cy="90" r="11" fill={i === 0 ? '#6ee7b7' : '#fff'} fillOpacity={i === 0 ? 1 : 0.5} />
+          <circle cx={108 + i * 168} cy="90" r="11" fill={i === 0 ? '#d8b45a' : '#fff'} fillOpacity={i === 0 ? 1 : 0.5} />
           <rect x={130 + i * 168} y="80" width="64" height="8" rx="4" fill="#fff" fillOpacity=".55" />
           <rect x={130 + i * 168} y="95" width="40" height="8" rx="4" fill="#fff" fillOpacity=".3" />
         </g>
@@ -48,9 +48,9 @@ function SceneDashboard() {
           fillOpacity={i === heights.length - 1 ? 1 : 0.32}
         />
       ))}
-      <polyline points={line} fill="none" stroke="#fde68a" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={xs[5] + 22} cy={tops[5] - 18} r="9" fill="#fde68a" />
-      <circle cx={xs[5] + 22} cy={tops[5] - 18} r="16" fill="#fde68a" fillOpacity=".25" />
+      <polyline points={line} fill="none" stroke="#8fb4ff" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={xs[5] + 22} cy={tops[5] - 18} r="9" fill="#8fb4ff" />
+      <circle cx={xs[5] + 22} cy={tops[5] - 18} r="16" fill="#8fb4ff" fillOpacity=".25" />
     </svg>
   );
 }
@@ -82,12 +82,12 @@ function SceneLedger() {
         );
       })}
       <line x1="320" x2="320" y1="64" y2="332" stroke="#fff" strokeOpacity=".2" />
-      <rect x="86" y="338" width="212" height="34" rx="10" fill="#6ee7b7" fillOpacity=".9" />
-      <rect x="342" y="338" width="212" height="34" rx="10" fill="#6ee7b7" fillOpacity=".9" />
-      <rect x="170" y="351" width="128" height="9" rx="4.5" fill="#064e3b" fillOpacity=".6" />
-      <rect x="342" y="351" width="128" height="9" rx="4.5" fill="#064e3b" fillOpacity=".6" />
+      <rect x="86" y="338" width="212" height="34" rx="10" fill="#d8b45a" fillOpacity=".9" />
+      <rect x="342" y="338" width="212" height="34" rx="10" fill="#d8b45a" fillOpacity=".9" />
+      <rect x="170" y="351" width="128" height="9" rx="4.5" fill="#0f1630" fillOpacity=".6" />
+      <rect x="342" y="351" width="128" height="9" rx="4.5" fill="#0f1630" fillOpacity=".6" />
       <circle cx="320" cy="355" r="24" fill="#fff" />
-      <path d="M309 355l8 8 15-17" fill="none" stroke="#059669" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M309 355l8 8 15-17" fill="none" stroke="#0f1630" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -98,10 +98,10 @@ function SceneBudget() {
   const c = 2 * Math.PI * r;
   const pct = 0.72;
   const bars = [
-    [0.8, '#6ee7b7'],
-    [0.55, '#6ee7b7'],
-    [0.96, '#fcd34d'],
-    [0.38, '#6ee7b7'],
+    [0.8, '#d8b45a'],
+    [0.55, '#d8b45a'],
+    [0.96, '#8fb4ff'],
+    [0.38, '#d8b45a'],
   ];
   return (
     <svg viewBox="0 0 640 420" className="h-full w-full" role="img" aria-label="Ilustrasi anggaran dan realisasi">
@@ -111,7 +111,7 @@ function SceneBudget() {
         <circle
           r={r}
           fill="none"
-          stroke="#6ee7b7"
+          stroke="#d8b45a"
           strokeWidth="30"
           strokeLinecap="round"
           strokeDasharray={`${c * pct} ${c}`}
@@ -131,8 +131,8 @@ function SceneBudget() {
           </g>
         );
       })}
-      <circle cx="540" cy="98" r="9" fill="#fcd34d" />
-      <circle cx="540" cy="98" r="17" fill="#fcd34d" fillOpacity=".25" />
+      <circle cx="540" cy="98" r="9" fill="#8fb4ff" />
+      <circle cx="540" cy="98" r="17" fill="#8fb4ff" fillOpacity=".25" />
     </svg>
   );
 }
@@ -164,13 +164,13 @@ export default function LoginHero() {
   }, []);
 
   return (
-    <div className="relative hidden w-[55%] flex-shrink-0 select-none overflow-hidden bg-gradient-to-br from-[#022c22] via-[#064e3b] to-[#059669] lg:flex">
+    <div className="relative hidden w-[55%] flex-shrink-0 select-none overflow-hidden bg-gradient-to-br from-[#070a14] via-[#0f1630] to-[#1f2e60] shadow-[1px_0_0_rgba(255,255,255,0.08)] lg:flex">
       {/* Grid overlay */}
       <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.04)_1px,transparent_1px)] bg-[size:48px_48px]" />
       {/* Dekorasi lingkaran */}
       <div className="pointer-events-none absolute -left-20 -top-20 h-72 w-72 rounded-full bg-white/[0.05]" />
-      <div className="pointer-events-none absolute -right-16 top-1/3 h-56 w-56 rounded-full bg-emerald-300/10 blur-2xl" />
-      <div className="pointer-events-none absolute -bottom-24 left-1/4 h-72 w-72 rounded-full bg-emerald-200/10 blur-3xl" />
+      <div className="pointer-events-none absolute -right-16 top-1/3 h-56 w-56 rounded-full bg-[#8fb4ff]/15 blur-2xl" />
+      <div className="pointer-events-none absolute -bottom-24 left-1/4 h-72 w-72 rounded-full bg-[#d8b45a]/10 blur-3xl" />
 
       {/* Ilustrasi (crossfade) */}
       <div className="absolute inset-x-12 bottom-48 top-28">
@@ -203,10 +203,10 @@ export default function LoginHero() {
         {/* Bawah: caption + indikator */}
         <div className="space-y-5">
           <div>
-            <span className="mb-3 inline-block text-xs font-semibold uppercase tracking-[0.25em] text-emerald-200/70">
+            <span className="mb-3 inline-block text-xs font-semibold uppercase tracking-[0.25em] text-[#d8b45a]">
               {SLIDES[current].accent}
             </span>
-            <h2 className="max-w-[340px] text-2xl font-bold leading-snug text-white drop-shadow-sm xl:text-3xl">
+            <h2 className="max-w-[420px] text-3xl font-normal leading-tight text-white drop-shadow-sm xl:text-[34px]" style={{ fontFamily: "'DM Serif Display', serif" }}>
               {SLIDES[current].caption}
             </h2>
           </div>

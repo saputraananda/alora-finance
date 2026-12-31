@@ -45,62 +45,62 @@ export default function Login() {
   };
 
   return (
-    <div className="auth-scope relative flex h-dvh flex-col items-center justify-center overflow-y-auto overflow-x-hidden bg-gradient-to-br from-[#059669] via-[#10b981] to-[#34d399] font-sans lg:flex-row lg:items-stretch lg:justify-start lg:bg-none lg:bg-white">
+    <div className="auth-scope relative flex h-dvh flex-col items-center justify-center overflow-y-auto overflow-x-hidden bg-[radial-gradient(circle_at_70%_0,#1b2440,#0a0e1a_60%)] bg-[#0a0e1a] font-sans lg:flex-row lg:items-stretch lg:justify-start">
       {/* Mobile: dekorasi */}
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(255,255,255,0.18)_0%,transparent_60%)] lg:hidden" />
-      <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-white/10 lg:hidden" />
-      <div className="pointer-events-none absolute -bottom-28 -left-24 h-80 w-80 rounded-full bg-white/10 lg:hidden" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(143,180,255,0.14)_0%,transparent_60%)] lg:hidden" />
+      <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-[#8fb4ff]/10 blur-2xl lg:hidden" />
+      <div className="pointer-events-none absolute -bottom-28 -left-24 h-80 w-80 rounded-full bg-[#8fb4ff]/10 blur-2xl lg:hidden" />
 
       {/* ── KIRI: gambar (desktop) ── */}
       <LoginHero />
 
       {/* ── KANAN: form ── */}
       <div className="relative flex w-full items-center justify-center overflow-hidden p-4 lg:flex-1 lg:p-10">
-        <div className="pointer-events-none absolute right-0 top-0 hidden h-96 w-96 -translate-y-1/2 translate-x-1/2 rounded-full bg-emerald-500/5 blur-3xl lg:block" />
-        <div className="pointer-events-none absolute bottom-0 left-0 hidden h-80 w-80 -translate-x-1/2 translate-y-1/2 rounded-full bg-emerald-500/5 blur-3xl lg:block" />
+        <div className="pointer-events-none absolute right-0 top-0 hidden h-96 w-96 -translate-y-1/2 translate-x-1/2 rounded-full bg-[#8fb4ff]/10 blur-3xl lg:block" />
+        <div className="pointer-events-none absolute bottom-0 left-0 hidden h-80 w-80 -translate-x-1/2 translate-y-1/2 rounded-full bg-[#8fb4ff]/10 blur-3xl lg:block" />
 
         <div className="relative w-full max-w-sm">
           {/* Mobile: brand bar */}
           <div className="mb-6 flex items-center gap-2.5 lg:hidden">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white/20 ring-1 ring-white/30">
-              <Banknote className="h-4 w-4 text-white" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#d8b45a] to-[#f0d58a]">
+              <Banknote className="h-4 w-4 text-[#141414]" />
             </div>
             <div>
-              <p className="text-sm font-bold leading-none tracking-tight text-white">Alora Finance</p>
-              <p className="mt-0.5 text-xs font-bold uppercase tracking-wider text-white/80">Alora SuperApp</p>
+              <p className="text-sm font-bold leading-none tracking-tight text-[#f3f4f6]">Alora Finance</p>
+              <p className="mt-0.5 text-xs font-bold uppercase tracking-wider text-[#8b93a7]">Alora SuperApp</p>
             </div>
           </div>
 
           {/* Desktop: brand */}
           <div className="mb-6 hidden items-center gap-3 lg:flex">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-500 shadow-md shadow-emerald-600/20">
-              <Banknote className="h-5 w-5 text-white" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#d8b45a] to-[#f0d58a] shadow-md shadow-[#d8b45a]/20">
+              <Banknote className="h-5 w-5 text-[#141414]" />
             </div>
             <div>
-              <p className="text-sm font-bold leading-tight text-slate-800">Alora Finance</p>
-              <p className="text-xs font-semibold tracking-wider text-slate-400">Alora SuperApp</p>
+              <p className="text-sm font-bold leading-tight text-[#f3f4f6]">Alora Finance</p>
+              <p className="text-xs font-semibold tracking-wider text-[#8b93a7]">Alora SuperApp</p>
             </div>
           </div>
 
           {/* Judul */}
           <div className="mb-5">
             <div className="mb-1 flex items-center gap-2">
-              <h2 className="text-xl font-bold tracking-tight text-white sm:text-2xl lg:text-slate-800">Selamat Datang</h2>
-              <Sparkles className="h-4 w-4 text-white lg:text-emerald-500" />
+              <h2 className="text-2xl font-normal tracking-tight text-[#f3f4f6] sm:text-[32px]" style={{ fontFamily: "'DM Serif Display', serif" }}>Selamat Datang</h2>
+              <Sparkles className="h-4 w-4 text-[#8fb4ff]" />
             </div>
-            <p className="text-xs text-white/90 sm:text-sm lg:text-slate-500">Masuk dengan akun Alora SuperApp Anda.</p>
+            <p className="text-xs text-[#8b93a7] sm:text-sm">Masuk dengan akun Alora SuperApp Anda.</p>
           </div>
 
           {errorMsg && (
-            <div className="animate-shake mb-4 flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/15 p-3 text-xs font-medium text-rose-100 lg:border-rose-100 lg:bg-rose-50 lg:text-rose-700">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-200 lg:text-rose-500" />
+            <div className="animate-shake mb-4 flex items-start gap-2.5 rounded-xl border border-rose-500/30 bg-rose-500/15 p-3 text-xs font-medium text-rose-200">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-300" />
               <div>{errorMsg}</div>
             </div>
           )}
 
           <form onSubmit={handleLogin} className="space-y-3.5">
             <div className="space-y-1">
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/90 lg:text-slate-400" htmlFor="username">
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#8b93a7]" htmlFor="username">
                 Username / Email
               </label>
               <div className="group relative">
@@ -112,16 +112,16 @@ export default function Login() {
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
                   placeholder="Masukkan username atau email"
-                  className="block w-full rounded-xl border border-white/30 bg-white/20 py-2.5 pl-10 pr-4 text-sm font-medium text-white placeholder-white/70 backdrop-blur-sm transition-all duration-300 hover:border-white/30 focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-500/20 lg:border-slate-200 lg:bg-white lg:py-3 lg:text-slate-800 lg:placeholder-slate-400/80 lg:hover:border-slate-300 lg:focus:ring-emerald-500/10"
+                  className="block w-full rounded-xl border border-[#2b3347] bg-[#121826] py-3 pl-10 pr-4 text-sm font-medium text-[#f3f4f6] placeholder-[#8b93a7]/70 transition-all duration-300 hover:border-[#3a4560] focus:border-[#d8b45a] focus:outline-none focus:ring-4 focus:ring-[#d8b45a]/15"
                 />
                 <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-                  <User className="h-4 w-4 text-white/90 transition-all duration-300 group-focus-within:text-white lg:text-slate-400 lg:group-focus-within:text-emerald-500" />
+                  <User className="h-4 w-4 text-[#8b93a7] transition-all duration-300 group-focus-within:text-[#d8b45a]" />
                 </div>
               </div>
             </div>
 
             <div className="space-y-1">
-              <label className="block text-xs font-bold uppercase tracking-wider text-white/90 lg:text-slate-400" htmlFor="password">
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#8b93a7]" htmlFor="password">
                 Kata Sandi
               </label>
               <div className="group relative">
@@ -132,16 +132,16 @@ export default function Login() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Masukkan kata sandi"
-                  className="block w-full rounded-xl border border-white/30 bg-white/20 py-2.5 pl-10 pr-10 text-sm font-medium text-white placeholder-white/70 backdrop-blur-sm transition-all duration-300 hover:border-white/30 focus:border-emerald-500 focus:outline-none focus:ring-4 focus:ring-emerald-500/20 lg:border-slate-200 lg:bg-white lg:py-3 lg:text-slate-800 lg:placeholder-slate-400/80 lg:hover:border-slate-300 lg:focus:ring-emerald-500/10"
+                  className="block w-full rounded-xl border border-[#2b3347] bg-[#121826] py-3 pl-10 pr-10 text-sm font-medium text-[#f3f4f6] placeholder-[#8b93a7]/70 transition-all duration-300 hover:border-[#3a4560] focus:border-[#d8b45a] focus:outline-none focus:ring-4 focus:ring-[#d8b45a]/15"
                 />
                 <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
-                  <Lock className="h-4 w-4 text-white/90 transition-all duration-300 group-focus-within:text-white lg:text-slate-400 lg:group-focus-within:text-emerald-500" />
+                  <Lock className="h-4 w-4 text-[#8b93a7] transition-all duration-300 group-focus-within:text-[#d8b45a]" />
                 </div>
                 <div className="absolute inset-y-0 right-0 flex items-center pr-3">
                   <button
                     type="button"
                     onClick={() => setShowPassword((v) => !v)}
-                    className="p-1 text-white/90 transition-colors hover:text-white lg:text-slate-400 lg:hover:text-slate-600"
+                    className="p-1 text-[#8b93a7] transition-colors hover:text-[#f3f4f6]"
                     aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -153,7 +153,7 @@ export default function Login() {
             <button
               type="submit"
               disabled={isLoading}
-              className="group relative mt-2 flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-emerald-700 shadow-md shadow-emerald-900/20 transition-all duration-200 hover:shadow-lg active:scale-[0.98] disabled:opacity-60 lg:bg-gradient-to-r lg:from-emerald-700 lg:to-emerald-500 lg:py-3 lg:text-white lg:shadow-emerald-600/25 lg:hover:from-emerald-800 lg:hover:to-emerald-600"
+              className="group relative mt-2 flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-[#d8b45a] px-4 py-3 text-sm font-bold text-[#141414] shadow-[0_14px_28px_-12px_rgba(216,180,90,0.6)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#e2c26e] hover:shadow-[0_20px_34px_-12px_rgba(216,180,90,0.7)] active:scale-[0.98] disabled:opacity-60"
             >
               <div className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/20 to-transparent transition-transform duration-1000 group-hover:translate-x-full" />
               {isLoading ? (
@@ -170,7 +170,7 @@ export default function Login() {
             </button>
           </form>
 
-          <p className="mt-8 text-center text-xs font-medium text-white/80 lg:text-slate-400">
+          <p className="mt-8 text-center text-xs font-medium text-[#8b93a7]">
             &copy; 2026 Alora Group Indonesia. All rights reserved.
           </p>
         </div>
