@@ -7,6 +7,7 @@ import { ACTIVE_MATCH, outletMap } from "./reconWorkspace.controller.js";
 import { usesCleanoxPos, cleanoxTrfRefs, cleanoxUnjournaled } from "./cleanoxRecon.js";
 import { baseMethod } from "../../utils/payMethod.js";
 import { loadDeposits, depositCode } from "./reconDeposit.controller.js";
+import { revenueOnRecon, loadNoteRevenue, splitRevenue } from "../../utils/revenueOnRecon.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // HASIL REKONSILIASI (Account Receivable › Hasil Rekonsiliasi)
@@ -98,7 +99,7 @@ async function loadRefs(matches) {
     for (const [k, v] of await cleanoxTrfRefs(trfIds)) trf.set(k, v);
   } else if (trfIds.length) {
     const [r] = await myWaschenPool.query(
-      `SELECT l.id, t.order_no, t.outlet_id, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id WHERE l.id IN (?)`,
+      `SELECT l.id, t.id AS tx_id, t.order_no, t.outlet_id, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id WHERE l.id IN (?)`,
       [trfIds]
     );
     r.forEach((x) => trf.set(Number(x.id), x));
@@ -214,6 +215,16 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
   }
   const setoranLeft = new Map(setoran);
   const out = [];
+  // Aturan baru (pendapatan dijurnal saat Transfer to GL): rincian nota yang dibayar
+  const newRuleTx = new Set();
+  if (!cleanox) {
+    matches.forEach((m) => m.internal.forEach((i) => {
+      const p = String(i.ref_key).split("|");
+      if ((i.ref_type === "POS_CASH" || i.ref_type === "POS_ONLINE") && p.length >= 4 && revenueOnRecon(p[1])) newRuleTx.add(Number(p[3]));
+      if (i.ref_type === "POS_TRF") { const t = refs.trf.get(Number(i.ref_key)); if (t?.tx_id && revenueOnRecon(t.d)) newRuleTx.add(Number(t.tx_id)); }
+    }));
+  }
+  const noteRev = newRuleTx.size ? await loadNoteRevenue([...newRuleTx]) : new Map();
 
   // Pemakaian deposit: baris tanpa mutasi bank, sisi bank berupa deposit sumber
   const depIds = [...new Set(matches.flatMap((m) => m.uses.map((u) => u.deposit_match_id)))];
@@ -295,12 +306,20 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
       if (i.ref_type === "JOURNAL") { const j = refs.jl.get(Number(i.ref_key)); return { type: i.ref_type, journal: j ? { id: j.jid, no: j.entry_no } : null, label: `Jurnal ${j?.entry_no || i.ref_key}`, method: "Jurnal", date: j?.d || null, outlet_id: Number(i.outlet_id) || null, amount: toFixed2(i.amount) }; }
       return { type: i.ref_type, label: `${i.ref_type} ${i.ref_key}`, method: "-", date: null, outlet_id: Number(i.outlet_id) || null, amount: toFixed2(i.amount) };
     });
+    // Aturan baru: item pembayaran tunai/QRIS/EDC/transfer pada hari berlaku dijurnal pendapatannya di sini
+    internal.forEach((it, n) => {
+      const src = m.internal[n];
+      const p = String(src.ref_key).split("|");
+      if (cleanox || !it.date || !revenueOnRecon(it.date)) return;
+      if ((it.type === "POS_CASH" || it.type === "POS_ONLINE")) { it.newRule = true; it.tx_id = p.length >= 4 ? Number(p[3]) : null; }
+      else if (it.type === "POS_TRF") { it.newRule = true; it.tx_id = Number(refs.trf.get(Number(src.ref_key))?.tx_id) || null; }
+    });
     const internalTotal = toFixed2(internal.reduce((s, i) => s + i.amount, 0));
     const diff = toFixed2(bankTotal - internalTotal); // + bank lebih, − bank kurang
     const methods = [...new Set(internal.map((i) => i.method))];
     const onlineOnly = internal.length && internal.every((i) => i.type === "POS_ONLINE");
     const cashOnly = internal.length && internal.every((i) => i.type === "POS_CASH");
-    const viaSource = internal.every((i) => i.type === "POS_TRF" || i.type === "JOURNAL");
+    const viaSource = internal.every((i) => (i.type === "POS_TRF" && !i.newRule) || i.type === "JOURNAL");
     const statusLabel = m.status === "DIFF" || Math.abs(diff) > TOL ? "Difference" : "Matched";
 
     const blockers = [];
@@ -332,6 +351,10 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
     }
     // Jurnal penjualan POS harus sudah ada
     for (const i of internal) {
+      if (i.newRule) {
+        if (!i.tx_id || !noteRev.has(Number(i.tx_id))) { blockers.push(`Pencocokan ${i.label} dibuat dengan format lama (tanpa nomor nota). Batalkan lalu cocokkan ulang.`); break; }
+        continue;
+      }
       if ((i.type === "POS_CASH" || i.type === "POS_ONLINE" || i.type === "POS_TRF") && i.date && i.outlet_id && !posted.has(`${i.outlet_id}|${i.date}`)) {
         blockers.push(`Jurnal penjualan POS ${oname.get(i.outlet_id) || ""} ${i.date} belum terbentuk. Cek di Frontliner Kasir › Status Sinkron POS.`);
         break;
@@ -339,13 +362,27 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
     }
 
     if (!blockers.length && !outDir) {
-      const viaTotal = toFixed2(internal.filter((i) => i.type === "POS_TRF" || i.type === "JOURNAL").reduce((s, i) => s + i.amount, 0));
+      const viaTotal = toFixed2(internal.filter((i) => (i.type === "POS_TRF" && !i.newRule) || i.type === "JOURNAL").reduce((s, i) => s + i.amount, 0));
       add("BANK", toFixed2(bankTotal - viaTotal), 0, "Uang masuk rekening");
       if (diff < -TOL) {
         const role = alloc === "BANK_CHARGE" ? (onlineOnly ? "BEBAN_MDR" : "BEBAN_ADMIN_BANK") : cashOnly ? "PIUTANG_KARYAWAN" : "PIUTANG_USAHA";
         add(role, -diff, 0, alloc === "BANK_CHARGE" ? (onlineOnly ? "MDR / biaya bank" : "Biaya bank") : `Kekurangan${m.alloc_party ? `, piutang ${m.alloc_party}` : ""}`);
       }
       for (const i of internal) {
+        if (i.newRule) {
+          // Debit Bank sudah di atas. Kredit: pendapatan nota yang dibuat di hari bayar yang sama, atau Piutang Usaha bila nota dari hari lain
+          const note = noteRev.get(Number(i.tx_id));
+          if (!note) continue;
+          const outlet = note.outlet_id || i.outlet_id;
+          if (note.date === i.date) {
+            const sp = splitRevenue(note, i.amount, acc);
+            sp.missing.forEach((r) => { if (!blockers.some((b) => b.includes(r))) blockers.push(r === "KATEGORI_LAYANAN" ? `Kategori layanan nota ${i.label} belum dipetakan ke akun pendapatan.` : `Pemetaan akun belum lengkap: ${r}.`); });
+            sp.lines.forEach((l) => lines.push({ role: "PENDAPATAN", account: l.account, debit: l.debit, credit: l.credit, memo: `${l.memo} · ${i.label}`, outlet_id: outlet || null }));
+          } else {
+            add("PIUTANG_USAHA", 0, i.amount, `Pelunasan piutang ${i.label}`, outlet);
+          }
+          continue;
+        }
         if (i.type === "POS_CASH") {
           const k = `${i.outlet_id}|${i.date}`;
           const viaSet = Math.min(setoranLeft.get(k) || 0, i.amount);
@@ -364,7 +401,7 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
       // Pindah bank: nota transfer satu cabang yang uangnya masuk rekening cabang lain. Pendapatan tetap milik cabang nota;
       // yang dipindah hanya posisi banknya (jurnal POS sudah mendebit bank cabang nota).
       for (const mv of cleanox ? [] : parseMoves(m.move_bank_json)) {
-        const amt = toFixed2(internal.filter((i) => i.type === "POS_TRF" && Number(i.outlet_id) === mv.outlet_id).reduce((s, i) => s + i.amount, 0));
+        const amt = toFixed2(internal.filter((i) => i.type === "POS_TRF" && !i.newRule && Number(i.outlet_id) === mv.outlet_id).reduce((s, i) => s + i.amount, 0));
         if (amt <= TOL) continue;
         const dr = coaOf.get(mv.debit_account_id);
         const cr = coaOf.get(mv.credit_account_id);

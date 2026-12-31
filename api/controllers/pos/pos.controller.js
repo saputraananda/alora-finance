@@ -5,6 +5,7 @@ import { loadOutletOverrides } from "../../utils/accountResolver.js";
 import crypto from "crypto";
 import { loadStartDates, beforeStart, startMessage } from "../../utils/outletStart.js";
 import { activeNota, voidNota } from "../../utils/notaActive.js";
+import { revenueOnRecon, RECON_ROLES } from "../../utils/revenueOnRecon.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // INTEGRASI POS (my-waschen → Jurnal alfi)
@@ -151,6 +152,57 @@ export async function computeDay(date) {
     pushIssue(r.outlet_id, { type: "NO_METHOD", order_no: r.order_no, text: `Nota ${r.order_no} senilai ${rp(r.amount)} tidak punya metode bayar` })
   );
 
+  // Aturan baru (pendapatan dijurnal setelah rekon): jurnal POS hanya memuat bagian nota yang belum dibayar pada hari nota dibuat
+  const unpaidBy = new Map();
+  if (revenueOnRecon(date)) {
+    const [notes] = await myWaschenPool.query(
+      `SELECT id, outlet_id, grand_total, speed_surcharge, discount_amount FROM tr_transaction
+       WHERE order_date >= ? AND order_date < DATE_ADD(?, INTERVAL 1 DAY) AND ${activeNota("")}`,
+      [date, date]
+    );
+    const ids = notes.map((n) => Number(n.id));
+    const [paidRows] = ids.length
+      ? await myWaschenPool.query(
+          `SELECT transaction_id AS tx, payment_method, COALESCE(SUM(amount), 0) AS amount FROM tr_payment_log
+           WHERE transaction_id IN (?) AND created_at >= ? AND created_at < DATE_ADD(?, INTERVAL 1 DAY) AND log_type IN ('DP', 'Lunas', 'Pelunasan')
+           GROUP BY transaction_id, payment_method`,
+          [ids, date, date]
+        )
+      : [[]];
+    const paidTx = new Map();
+    paidRows.forEach((p) => {
+      if (RECON_ROLES.includes(methodToRole(p.payment_method))) paidTx.set(Number(p.tx), toFixed2((paidTx.get(Number(p.tx)) || 0) + Number(p.amount)));
+    });
+    const [dRows] = ids.length
+      ? await myWaschenPool.query(
+          `SELECT d.transaction_id AS tx, sv.category_id, COALESCE(sc.name, 'Tanpa kategori') AS category_name, SUM(d.subtotal) AS amount
+           FROM tr_transaction_detail d LEFT JOIN mst_service sv ON sv.id = d.service_id LEFT JOIN mst_service_category sc ON sc.id = sv.category_id
+           WHERE d.transaction_id IN (?) GROUP BY d.transaction_id, sv.category_id, sc.name`,
+          [ids]
+        )
+      : [[]];
+    const detBy = new Map();
+    dRows.forEach((r) => { const k = Number(r.tx); if (!detBy.has(k)) detBy.set(k, []); detBy.get(k).push(r); });
+    for (const n of notes) {
+      const gt = toFixed2(n.grand_total);
+      if (!(gt > 0)) continue;
+      const u = Math.max(0, gt - (paidTx.get(Number(n.id)) || 0)) / gt;
+      const o = Number(n.outlet_id);
+      if (!unpaidBy.has(o)) unpaidBy.set(o, { revenue: 0, surcharge: 0, discount: 0, notes: 0, parts: new Map() });
+      const g = unpaidBy.get(o);
+      if (u > 0) g.notes += 1;
+      g.revenue = toFixed2(g.revenue + gt * u);
+      g.surcharge = toFixed2(g.surcharge + toFixed2(n.speed_surcharge) * u);
+      g.discount = toFixed2(g.discount + toFixed2(n.discount_amount) * u);
+      for (const p of detBy.get(Number(n.id)) || []) {
+        const key = p.category_id == null ? "null" : String(p.category_id);
+        const cur = g.parts.get(key) || { category_id: p.category_id == null ? null : Number(p.category_id), category_name: p.category_name, amount: 0 };
+        cur.amount = toFixed2(cur.amount + Number(p.amount) * u);
+        g.parts.set(key, cur);
+      }
+    }
+  }
+
   const revByOutlet = new Map(revRows.map((r) => [Number(r.outlet_id), r]));
   const payByOutlet = new Map();
   payRows.forEach((r) => {
@@ -192,7 +244,22 @@ export async function computeDay(date) {
           })
         );
     }
+    let unpaid = null;
+    if (revenueOnRecon(date)) {
+      const g = unpaidBy.get(Number(o.id));
+      unpaid = {
+        revenue: toFixed2(g?.revenue || 0),
+        surcharge: toFixed2(g?.surcharge || 0),
+        discount: toFixed2(g?.discount || 0),
+        notes_count: g?.notes || 0,
+        revenue_parts: [...(g?.parts.values() || [])].filter((p) => p.amount > 0.004).map((p) => {
+          const m = p.category_id != null ? svcMap.get(Number(p.category_id)) : null;
+          return { ...p, account: m && m.code ? { account_id: m.account_id, code: m.code, name: m.name } : null };
+        }),
+      };
+    }
     return {
+      unpaid,
       outlet_id: Number(o.id),
       outlet_name: o.name,
       outlet_code: o.outlet_code,
@@ -224,16 +291,18 @@ function buildLines(row, accMap) {
     return a;
   };
 
-  if (row.revenue > 0) {
-    lines.push({ account: need("PIUTANG_USAHA"), debit: row.revenue, credit: 0, memo: `Nota dibuat ${row.notes_count} transaksi` });
+  // Aturan baru: pendapatan bagian yang sudah dibayar dijurnal saat rekonsiliasi, jadi yang dijurnal di sini hanya bagian belum dibayar
+  const src = row.unpaid ? { ...row, ...row.unpaid } : row;
+  if (src.revenue > 0) {
+    lines.push({ account: need("PIUTANG_USAHA"), debit: src.revenue, credit: 0, memo: `Nota dibuat ${src.notes_count} transaksi${row.unpaid ? " (belum dibayar)" : ""}` });
     if (row.is_event) {
       // Outlet Event/B2B: seluruh pendapatan ke akun B2B
-      lines.push({ account: need("PENDAPATAN_B2B"), debit: 0, credit: row.revenue, memo: `Pendapatan ${row.outlet_name}` });
+      lines.push({ account: need("PENDAPATAN_B2B"), debit: 0, credit: src.revenue, memo: `Pendapatan ${row.outlet_name}` });
     } else {
       // Pendapatan dipecah per akun hasil pemetaan kategori layanan
       const byAcc = new Map();
       let partsTotal = 0;
-      for (const p of row.revenue_parts || []) {
+      for (const p of src.revenue_parts || []) {
         partsTotal += p.amount;
         if (!p.account) continue; // sudah jadi isu "belum dipetakan"
         const k = p.account.account_id;
@@ -246,17 +315,22 @@ function buildLines(row, accMap) {
         const memo = g.names.length > 3 ? `${g.names.slice(0, 3).join(", ")} +${g.names.length - 3} kategori` : g.names.join(", ");
         lines.push({ account: g.account, debit: 0, credit: g.amount, memo: `Pendapatan: ${memo}` });
       }
-      if (row.surcharge > 0) lines.push({ account: need("PENDAPATAN_KECEPATAN"), debit: 0, credit: row.surcharge, memo: "Biaya kecepatan / ekspres" });
-      if (row.discount > 0) lines.push({ account: need("DISKON_PENJUALAN"), debit: row.discount, credit: 0, memo: "Diskon penjualan" });
+      if (src.surcharge > 0) lines.push({ account: need("PENDAPATAN_KECEPATAN"), debit: 0, credit: src.surcharge, memo: "Biaya kecepatan / ekspres" });
+      if (src.discount > 0) lines.push({ account: need("DISKON_PENJUALAN"), debit: src.discount, credit: 0, memo: "Diskon penjualan" });
       // Sisa pembulatan (seharusnya 0) agar jurnal tetap seimbang dengan total nota
-      const residual = toFixed2(row.revenue - (partsTotal + row.surcharge - row.discount));
+      const residual = toFixed2(src.revenue - (partsTotal + src.surcharge - src.discount));
       if (Math.abs(residual) > 0.004) {
         lines.push({ account: need("PENDAPATAN"), debit: residual < 0 ? -residual : 0, credit: residual > 0 ? residual : 0, memo: "Selisih pembulatan nota" });
       }
     }
   }
-  if (row.payments_total > 0) {
+  // Aturan baru: tunai/transfer/QRIS/EDC dijurnal saat rekonsiliasi; di sini hanya pembayaran lain (potong saldo/deposit)
+  const payTotal = row.unpaid
+    ? toFixed2(PAYMENT_ROLES.filter((r) => !RECON_ROLES.includes(r)).reduce((s, r) => s + row.payments[r], 0))
+    : row.payments_total;
+  if (payTotal > 0) {
     for (const role of PAYMENT_ROLES) {
+      if (row.unpaid && RECON_ROLES.includes(role)) continue;
       if (row.payments[role] > 0) {
         lines.push({ account: need(role), debit: row.payments[role], credit: 0, memo: ROLES[role].label });
       }
@@ -264,7 +338,7 @@ function buildLines(row, accMap) {
     lines.push({
       account: need("PIUTANG_USAHA"),
       debit: 0,
-      credit: row.payments_total,
+      credit: payTotal,
       memo: "Pelunasan / pembayaran nota",
     });
   }
