@@ -7,19 +7,12 @@ import { pool, myWaschenPool } from "../db/pool.js";
 //   · Jurnal POS harian hanya memuat bagian nota yang BELUM dibayar pada hari nota dibuat (Debit Piutang Usaha, Kredit Pendapatan).
 //   · Pembayaran nota yang dibuat di hari lain (pelunasan piutang): Debit Bank, Kredit Piutang Usaha.
 //   · Pembayaran memakai saldo/deposit tetap dijurnal POS seperti biasa (tidak lewat bank).
-// Aturan baru hanya berlaku mulai tanggal batas (bawaan 2026-12-30, lihat revenueCutover); hari sebelumnya memakai cara lama
-// supaya tidak tercatat dobel.
+// Aturan ini berlaku untuk semua tanggal.
 // ═════════════════════════════════════════════════════════════════════
 
-// Batas data lama: jurnal POS sampai 28 Des 2026 sudah diposting dengan cara lama (data uji coba). Mulai 2026-12-30 aturan baru
-// SELALU berlaku. Sengaja tidak ada sakelar on/off dan tidak bisa ditimpa lewat .env, supaya tidak kembali ke aturan lama.
-// Tanggal ini hanya melindungi hari lama agar tidak tercatat dobel; di production semua hari sudah di atas batas ini.
-export const REVENUE_CUTOVER = "2026-12-30";
-export const revenueCutover = () => REVENUE_CUTOVER;
-export const revenueOnRecon = (date) => {
-  const c = revenueCutover();
-  return !!c && /^\d{4}-\d{2}-\d{2}$/.test(String(date || "")) && String(date) >= c;
-};
+// Aturan ini SELALU berlaku untuk semua tanggal (tanpa sakelar on/off dan tanpa batas tanggal). Histori lama dengan aturan
+// sebelumnya sudah dibersihkan (2026-12-31) dan diposting ulang memakai aturan ini.
+export const revenueOnRecon = (date) => /^\d{4}-\d{2}-\d{2}$/.test(String(date || ""));
 
 // Peran pembayaran yang dijurnal lewat rekonsiliasi (bukan jurnal POS)
 export const RECON_ROLES = ["KAS", "BANK", "PIUTANG_QRIS", "PIUTANG_EDC"];
