@@ -29,11 +29,13 @@ export function useOutlets() {
   return { outlets, outlet, setOutlet };
 }
 
-export const OutletSelect = ({ outlets, outlet, setOutlet }) => (
+export const CENTRAL = "central";
+export const OutletSelect = ({ outlets, outlet, setOutlet, withCentral = false }) => (
   <div className="relative min-w-[220px]">
     <HiOutlineBuildingStorefront className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
     <select value={outlet} onChange={(e) => setOutlet(e.target.value)} aria-label="Pilih outlet" className="w-full cursor-pointer rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-sm font-semibold text-slate-700 outline-none focus:border-brand-500">
       {outlets.map((o) => <option key={o.id} value={o.id}>{o.full_name || o.name} ({o.outlet_code})</option>)}
+      {withCentral && <option value={CENTRAL}>Gudang Sentral</option>}
     </select>
   </div>
 );

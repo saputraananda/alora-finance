@@ -31,7 +31,6 @@ import StockOpname from './pages/inventory/StockOpname';
 import InventoryVersion from './pages/inventory/v2/VersionSwitch';
 import StokOutletV2 from './pages/inventory/v2/StokOutlet';
 import LaporanPeriodeV2 from './pages/inventory/v2/LaporanPeriode';
-import WarehouseAloraV2 from './pages/inventory/v2/WarehouseAlora';
 import DashboardInventoryV2 from './pages/inventory/v2/Dashboard';
 import AntarPerusahaan from './pages/antar-perusahaan';
 
@@ -55,7 +54,7 @@ const FINANCE_ROUTES = [
   { path: 'inventory/dashboard', element: <InventoryVersion current={<DashboardInventory />} next={<DashboardInventoryV2 />} /> },
   { path: 'inventory/manajemen', element: <InventoryVersion current={<ManajemenInventory />} next={<LaporanPeriodeV2 />} /> },
   { path: 'inventory/stock-opname', element: <InventoryVersion current={<StockOpname />} next={<StokOutletV2 />} /> },
-  { path: 'inventory/store-request', element: <InventoryVersion current={<StoreRequest />} next={<WarehouseAloraV2 />} /> },
+  { path: 'inventory/store-request', element: <StoreRequest /> }, // memakai versi sekarang (bukan versi SuperApp)
   { path: 'aset-tetap', element: <AsetTetap /> },
   { path: 'rekonsiliasi', element: <Rekonsiliasi /> },
   { path: 'antar-perusahaan', element: <AntarPerusahaan /> },

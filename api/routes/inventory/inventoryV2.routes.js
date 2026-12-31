@@ -4,9 +4,16 @@ import { authenticateToken } from '../../middleware/auth.js';
 import * as v2 from '../../controllers/inventory/inventoryV2.controller.js';
 import * as w from '../../controllers/inventory/inventoryV2Write.controller.js';
 import { warehousePhoto } from '../../utils/wms/upload.js';
+import { posStockWriteOn, POS_STOCK_HOLD_MSG } from '../../utils/posStockGuard.js';
 
 const router = express.Router();
 router.use('/inventory/v2', authenticateToken);
+// Penulisan ke POS/SuperApp dihentikan sementara (keputusan user 2026-12-31): semua aksi tulis v2 ditolak sebelum menyentuh data.
+// Dihidupkan lagi bersama saklar stok v1 dengan ALFI_POS_STOCK_WRITE=true di .env. Aksi baca tidak terpengaruh.
+router.use('/inventory/v2', (req, res, next) => {
+  if (req.method === 'GET' || req.method === 'HEAD' || posStockWriteOn()) return next();
+  return res.status(409).json({ message: POS_STOCK_HOLD_MSG });
+});
 router.get('/inventory/v2/dashboard', v2.dashboard);
 router.get('/inventory/v2/stock', v2.outletStock);
 router.get('/inventory/v2/stock/:outletId/:itemId/history', v2.outletItemHistory);

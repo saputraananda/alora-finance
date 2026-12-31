@@ -3,8 +3,8 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import { HiOutlineXMark } from "react-icons/hi2";
 import { fmtDate, fmtQty } from "../utils";
-import { ActionButton, OutletCountModal } from "./actions";
-import { Chips, ItemCell, OutletSelect, Page, Search, Table, match, useData, useOutlets } from "./ui";
+import { ActionButton, OutletCountModal, WarehouseCountModal } from "./actions";
+import { CENTRAL, Chips, ItemCell, OutletSelect, Page, Search, Table, match, useData, useOutlets } from "./ui";
 
 const SOURCE = { outlet: "Set outlet", management: "SO Management", migrasi: "Saldo awal" };
 
@@ -59,17 +59,34 @@ export default function StokOutlet() {
   const [row, setRow] = useState(null);
   const [counting, setCounting] = useState(null);
   const [notice, setNotice] = useState("");
-  const state = useData(o.outlet ? `/finance-ho/inventory/v2/stock?outlet_id=${o.outlet}` : null);
+  const central = o.outlet === CENTRAL;
+  const outletState = useData(o.outlet && !central ? `/finance-ho/inventory/v2/stock?outlet_id=${o.outlet}` : null);
+  // Gudang Sentral (Warehouse Alora): stok terkini dan SO Gudang memakai data/aksi gudang yang sudah ada di tab Store Request
+  const gudangState = useData(central ? "/finance-ho/inventory/v2/warehouse/stock" : null);
+  const state = central ? gudangState : outletState;
   const all = state.res?.data || [];
-  const rows = all.filter((r) => (filter === "low" ? r.is_low : filter === "transit" ? r.in_transit > 0 : true) && match(q, r.item_name, r.item_code));
+  const rows = central
+    ? all.filter((r) => match(q, r.name, r.code))
+    : all.filter((r) => (filter === "low" ? r.is_low : filter === "transit" ? r.in_transit > 0 : true) && match(q, r.item_name, r.item_code));
   return (
-    <Page title="Stok Outlet" subtitle="Stok terkini, Set outlet & SO Management" state={state} notice={notice}
+    <Page title="Stok Outlet" subtitle={central ? "Stok terkini Gudang Sentral & SO Gudang" : "Stok terkini, Set outlet & SO Management"} state={state} notice={notice}
       toolbar={<>
-        <OutletSelect {...o} /><Search value={q} onChange={setQ} />
-        <Chips value={filter} onChange={setFilter} options={[["all", "Semua"], ["low", `Di Bawah Min (${all.filter((r) => r.is_low).length})`], ["transit", "Dikirim"]]} />
+        <OutletSelect {...o} withCentral /><Search value={q} onChange={setQ} />
+        {!central && <Chips value={filter} onChange={setFilter} options={[["all", "Semua"], ["low", `Di Bawah Min (${all.filter((r) => r.is_low).length})`], ["transit", "Dikirim"]]} />}
       </>}>
-      {counting && <OutletCountModal outletId={o.outlet} row={counting} onClose={() => setCounting(null)} onDone={(m) => { setCounting(null); setNotice(m); state.reload(); }} />}
-      {row && <History outlet={o.outlet} row={row} onClose={() => setRow(null)} />}
+      {counting && central && <WarehouseCountModal row={counting} onClose={() => setCounting(null)} onDone={(m) => { setCounting(null); setNotice(m); state.reload(); }} />}
+      {counting && !central && <OutletCountModal outletId={o.outlet} row={counting} onClose={() => setCounting(null)} onDone={(m) => { setCounting(null); setNotice(m); state.reload(); }} />}
+      {row && !central && <History outlet={o.outlet} row={row} onClose={() => setRow(null)} />}
+      {central ? (
+        <Table loading={state.loading} rows={rows} empty="Tidak ada item" columns={[
+          { label: "No", align: "center", width: "5%", render: (_r, i) => <span className="tabular-nums text-slate-400">{i + 1}</span> },
+          { label: "Item", width: "35%", render: (r) => <ItemCell name={r.name} sub={r.unit} /> },
+          { label: "Stok", align: "center", width: "15%", render: (r) => <b className="tabular-nums">{fmtQty(r.qty_current)}</b> },
+          { label: "Dikirim", align: "center", width: "15%", render: (r) => (r.in_transit > 0 ? <span className="tabular-nums text-amber-600">{fmtQty(r.in_transit)}</span> : "-") },
+          { label: "Tersedia", align: "center", width: "15%", render: (r) => <span className="tabular-nums">{fmtQty(r.available)}</span> },
+          { label: "Aksi", align: "center", width: "15%", render: (r) => <ActionButton onClick={() => { setNotice(""); setCounting(r); }}>SO</ActionButton> },
+        ]} />
+      ) : (
       <Table loading={state.loading} rows={rows} onRow={setRow} empty="Tidak ada item" columns={[
         { label: "No", align: "center", width: "5%", render: (_r, i) => <span className="tabular-nums text-slate-400">{i + 1}</span> },
         { label: "Item", width: "27%", render: (r) => <ItemCell name={r.item_name} sub={r.unit} /> },
@@ -79,6 +96,7 @@ export default function StokOutlet() {
         { label: "SO Management Terakhir", width: "20%", render: (r) => <Count c={r.last_management} /> },
         { label: "Aksi", align: "center", width: "8%", render: (r) => <ActionButton onClick={() => { setNotice(""); setCounting(r); }}>SO</ActionButton> },
       ]} />
+      )}
     </Page>
   );
 }
