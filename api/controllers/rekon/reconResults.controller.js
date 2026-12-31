@@ -8,6 +8,8 @@ import { usesCleanoxPos, cleanoxTrfRefs, cleanoxUnjournaled } from "./cleanoxRec
 import { baseMethod } from "../../utils/payMethod.js";
 import { loadDeposits, depositCode } from "./reconDeposit.controller.js";
 import { revenueOnRecon, loadNoteRevenue, splitRevenue } from "../../utils/revenueOnRecon.js";
+import { loadMemberTopups } from "./reconMembership.controller.js";
+import { loadPosTopups, topupCode } from "../../utils/memberTopup.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // HASIL REKONSILIASI (Account Receivable › Hasil Rekonsiliasi)
@@ -31,13 +33,14 @@ const ALLOC_LABEL = { BANK_CHARGE: "Bank Charge", PIUTANG: "Piutang", DEPOSIT: "
 // Muat pencocokan aktif + itemnya. filter: {from,to} (tanggal mutasi bank) atau {ids}
 async function loadMatches({ from, to, ids }) {
   const where = ids ? `m.id IN (?)` : `(EXISTS (SELECT 1 FROM tr_recon_match_item b JOIN tr_bank_statement s ON s.id = CAST(b.ref_key AS UNSIGNED) WHERE b.match_id = m.id AND b.side = 'BANK' AND s.trx_date BETWEEN ? AND ?)
-      OR (EXISTS (SELECT 1 FROM tr_recon_deposit_use du WHERE du.match_id = m.id) AND DATE_FORMAT(m.created_at,'%Y-%m-%d') BETWEEN ? AND ?))`;
+      OR (EXISTS (SELECT 1 FROM tr_recon_deposit_use du WHERE du.match_id = m.id) AND DATE_FORMAT(m.created_at,'%Y-%m-%d') BETWEEN ? AND ?)
+      OR EXISTS (SELECT 1 FROM tr_recon_member_match mm WHERE mm.match_id = m.id AND mm.use_date BETWEEN ? AND ?))`;
   const [ms] = await pool.query(
     `SELECT m.id, m.bank_account_id, m.status, m.difference, m.explanation, m.alloc_type, m.alloc_party, m.alloc_ref_match_id, m.gl_journal_id,
             m.move_bank_json, gj.entry_no AS gl_entry_no, gj.status AS gl_status, DATE_FORMAT(m.created_at,'%Y-%m-%d') AS created_date
      FROM tr_recon_match m LEFT JOIN tr_journal_entries gj ON gj.id = m.gl_journal_id
      WHERE ${ACTIVE_MATCH} AND ${where} ORDER BY m.id DESC`,
-    ids ? [ids] : [from, to, from, to]
+    ids ? [ids] : [from, to, from, to, from, to]
   );
   if (!ms.length) return [];
   const [items] = await pool.query(
@@ -59,7 +62,12 @@ async function loadMatches({ from, to, ids }) {
       [ms.map((m) => m.id)]
     );
   });
-  const by = new Map(ms.map((m) => [m.id, { ...m, bank: [], internal: [], uses: [] }]));
+  const by = new Map(ms.map((m) => [m.id, { ...m, bank: [], internal: [], uses: [], member: null }]));
+  // Pemakaian saldo membership (Step 2): tanggal pemakaian, akun Debit/Kredit pilihan Finance, dan top up sumber saldo
+  const [mmRows] = await pool.query(`SELECT match_id, DATE_FORMAT(use_date,'%Y-%m-%d') AS use_date, outlet_id, debit_account_id, credit_account_id FROM tr_recon_member_match WHERE match_id IN (?)`, [ms.map((m) => m.id)]);
+  mmRows.forEach((r) => { const m = by.get(Number(r.match_id)); if (m) m.member = { use_date: r.use_date, outlet_id: Number(r.outlet_id) || null, debit_account_id: Number(r.debit_account_id), credit_account_id: Number(r.credit_account_id), uses: [] }; });
+  const [muRows] = await pool.query(`SELECT match_id, topup_ref_key, amount FROM tr_recon_member_use WHERE match_id IN (?) ORDER BY id`, [ms.map((m) => m.id)]);
+  muRows.forEach((r) => by.get(Number(r.match_id))?.member?.uses.push({ topup_ref_key: String(r.topup_ref_key), amount: Number(r.amount) }));
   // Pemakaian deposit (pencocokan tanpa mutasi bank): tautan ke deposit sumber
   const [uses] = await pool.query(`SELECT match_id, deposit_match_id, amount FROM tr_recon_deposit_use WHERE match_id IN (?) ORDER BY id`, [ms.map((m) => m.id)]);
   uses.forEach((u) => by.get(u.match_id)?.uses.push({ deposit_match_id: Number(u.deposit_match_id), amount: Number(u.amount) }));
@@ -75,7 +83,9 @@ async function loadMatches({ from, to, ids }) {
 async function loadRefs(matches) {
   const trfIds = [...new Set(matches.flatMap((m) => m.internal.filter((i) => i.ref_type === "POS_TRF").map((i) => Number(i.ref_key))))];
   const jlIds = [...new Set(matches.flatMap((m) => m.internal.filter((i) => i.ref_type === "JOURNAL").map((i) => Number(i.ref_key))))];
-  const payIds = [...new Set(matches.flatMap((m) => m.internal.filter((i) => i.ref_type === "POS_DEPOSIT").map((i) => Number(i.ref_key))))];
+  const payIds = [...new Set(matches.flatMap((m) => m.internal.filter((i) => i.ref_type === "POS_DEPOSIT" || i.ref_type === "POS_MEMBER_PAY").map((i) => Number(i.ref_key))))];
+  const topIds = [...new Set(matches.flatMap((m) => m.internal.filter((i) => i.ref_type === "POS_TOPUP").map((i) => Number(i.ref_key))))];
+  const topup = new Map((topIds.length ? await loadPosTopups({ ids: topIds }) : []).map((t) => [t.id, t]));
   const notaIds = [...new Set(matches.flatMap((m) => m.internal.filter((i) => i.ref_type === "POS_NOTA").map((i) => Number(i.ref_key))))];
   const pay = new Map();
   const nota = new Map();
@@ -83,7 +93,7 @@ async function loadRefs(matches) {
   const jl = new Map();
   if (payIds.length) {
     const [r] = await myWaschenPool.query(
-      `SELECT l.id, t.order_no, t.outlet_id, c.name AS customer, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id WHERE l.id IN (?)`,
+      `SELECT l.id, t.order_no, t.outlet_id, c.name AS customer, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d, DATE_FORMAT(t.order_date,'%Y-%m-%d') AS od FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id WHERE l.id IN (?)`,
       [payIds]
     );
     r.forEach((x) => pay.set(Number(x.id), x));
@@ -108,7 +118,7 @@ async function loadRefs(matches) {
     const [r] = await pool.query(`SELECT jl.id, je.id AS jid, je.entry_no, DATE_FORMAT(je.entry_date,'%Y-%m-%d') AS d FROM tr_journal_lines jl JOIN tr_journal_entries je ON je.id = jl.entry_id WHERE jl.id IN (?)`, [jlIds]);
     r.forEach((x) => jl.set(Number(x.id), x));
   }
-  return { trf, jl, pay, nota };
+  return { trf, jl, pay, nota, topup };
 }
 
 // Pilihan "pindah bank" tersimpan sebagai JSON: [{outlet_id, debit_account_id, credit_account_id}]
@@ -291,7 +301,61 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
     };
   };
 
+  // Pemakaian saldo membership (Step 2): tanpa mutasi bank. Dr akun Deposit · Cr akun Pendapatan sebesar total nota (akun dipilih Finance saat mencocokkan).
+  const memKeys = [...new Set(matches.flatMap((m) => (m.member ? m.member.uses.map((u) => u.topup_ref_key) : [])))];
+  const memTops = new Map((memKeys.length ? await loadMemberTopups({ ids: memKeys }) : []).map((t) => [t.ref_key, t]));
+  const memAccIds = [...new Set(matches.flatMap((m) => (m.member ? [m.member.debit_account_id, m.member.credit_account_id] : [])))];
+  const memAcc = new Map();
+  if (memAccIds.length) {
+    const [ar] = await pool.query(`SELECT id, code, name FROM mst_coa WHERE id IN (?) AND is_active = 1`, [memAccIds]);
+    ar.forEach((x) => memAcc.set(Number(x.id), { account_id: Number(x.id), code: x.code, name: x.name }));
+  }
+  const buildMemberRow = async (m) => {
+    const mem = m.member;
+    const internal = m.internal.map((i) => {
+      const p = refs.pay.get(Number(i.ref_key));
+      return { type: i.ref_type, label: `Nota ${p?.order_no || i.ref_key} · ${p?.customer || "-"}`, method: "Saldo Member", date: p?.d || mem.use_date, outlet_id: Number(p?.outlet_id || i.outlet_id) || null, amount: toFixed2(i.amount), nota: p?.order_no || null, customer: p?.customer || null, piutang: Boolean(p?.od) && p.od !== p.d };
+    });
+    const total = toFixed2(internal.reduce((s, i) => s + i.amount, 0));
+    const tops = mem.uses.map((u) => ({ use: u, top: memTops.get(u.topup_ref_key) }));
+    const bank = tops.map(({ use, top }) => ({ date: top?.date || null, description: `Top up ${top?.code || use.topup_ref_key} · ${top?.customer || "-"}`, amount: toFixed2(use.amount), recon_code: null }));
+    const dr = memAcc.get(mem.debit_account_id);
+    const cr = memAcc.get(mem.credit_account_id);
+    const blockers = [];
+    if (!dr || !cr) blockers.push("Akun Debit/Kredit pemakaian saldo tidak ditemukan atau sudah nonaktif.");
+    const outletId = mem.outlet_id || internal[0]?.outlet_id || null;
+    // Nota yang dibuat di hari sebelum saldo dipakai = pelunasan piutang → Kredit Piutang Usaha (pendapatannya sudah diakui saat nota dibuat)
+    const piutangAmt = toFixed2(internal.filter((i) => i.piutang).reduce((s, i) => s + i.amount, 0));
+    const revAmt = toFixed2(total - piutangAmt);
+    const piutangAcc = ov.forOutlet(outletId, accMap).PIUTANG_USAHA;
+    if (piutangAmt > 0 && !piutangAcc?.account_id) blockers.push("Pemetaan akun belum lengkap: PIUTANG_USAHA.");
+    const lines = dr && cr && total > 0
+      ? [
+          { account: dr, debit: total, credit: 0, memo: `Saldo member terpakai ${mem.use_date}`, outlet_id: outletId },
+          ...(revAmt > 0 ? [{ account: cr, debit: 0, credit: revAmt, memo: `Pendapatan dari nota potong saldo ${mem.use_date}`, outlet_id: outletId }] : []),
+          ...(piutangAmt > 0 && piutangAcc?.account_id ? [{ account: piutangAcc, debit: 0, credit: piutangAmt, memo: `Pelunasan piutang nota dari saldo member ${mem.use_date}`, outlet_id: outletId }] : []),
+        ]
+      : [];
+    if (!blockers.length && !skipBankLock) {
+      const lockMsg = await lockDateMessage(mem.use_date);
+      if (lockMsg) blockers.push(lockMsg);
+    }
+    const done = m.gl_journal_id && m.gl_status === "POSTED";
+    const state = done ? "DONE" : blockers.length ? "BLOCKED" : lines.length ? "READY" : "VIA_SOURCE";
+    return {
+      match_id: m.id, kind: "MEMBERSHIP", category: "Membership", date: mem.use_date, revenue_date: mem.use_date, revenue_date_to: mem.use_date,
+      outlet_id: outletId, outlet_name: outletId ? oname.get(Number(outletId)) || `Outlet #${outletId}` : "Pusat",
+      method: "Saldo Member", methods: ["Saldo Member"], internal, bank, bank_label: null, internal_total: total, bank_total: total, diff: 0, alloc: null, status: "Matched", state,
+      journal_no: done ? m.gl_entry_no : null, journal_id: done ? m.gl_journal_id : null, source_journals: [], blockers: done ? [] : blockers,
+      lines: lines.map((l) => ({ account_id: l.account.account_id, account_code: l.account.code, account_name: l.account.name, debit: l.debit, credit: l.credit, memo: l.memo, outlet_id: l.outlet_id })),
+      nota_count: internal.length, customers: [...new Set(internal.map((i) => i.customer).filter(Boolean))],
+      topups: tops.map(({ use, top }) => ({ ref_key: use.topup_ref_key, code: top?.code || use.topup_ref_key, customer: top?.customer || null, used: toFixed2(use.amount), saldo: top?.saldo ?? null, remaining: top?.remaining ?? null, status: top?.status || null })),
+      saldo_remaining: toFixed2(tops.reduce((s, { top }) => s + (top?.remaining || 0), 0)),
+    };
+  };
+
   for (const m of [...matches].sort((a, b) => a.id - b.id)) {
+    if (m.member) { out.push(await buildMemberRow(m)); continue; }
     if (m.uses.length) { out.push(await buildDepositRow(m)); continue; }
     const bankDate = m.bank.map((b) => b.bank_date).filter(Boolean).sort().pop() || null;
     const bankTotal = toFixed2(m.bank.reduce((s, b) => s + Math.abs(Number(b.amount)), 0));
@@ -303,6 +367,7 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
       if (i.ref_type === "POS_CASH") return { type: i.ref_type, label: `Penjualan tunai ${parts[1]}`, method: "Tunai", date: parts[1], outlet_id: Number(parts[0]), amount: toFixed2(i.amount) };
       if (i.ref_type === "POS_ONLINE") return { type: i.ref_type, label: `Penjualan ${parts[2]} ${parts[1]}`, method: parts[2], date: parts[1], outlet_id: Number(parts[0]), amount: toFixed2(i.amount) };
       if (i.ref_type === "POS_TRF") { const t = refs.trf.get(Number(i.ref_key)); return { type: i.ref_type, label: `Nota ${t?.order_no || i.ref_key}`, method: "Transfer", date: t?.d || null, outlet_id: Number(t?.outlet_id || i.outlet_id) || null, amount: toFixed2(i.amount) }; }
+      if (i.ref_type === "POS_TOPUP") { const t = refs.topup.get(Number(i.ref_key)); return { type: i.ref_type, label: `Top up ${topupCode(om.get(Number(t?.outlet_id || i.outlet_id))?.code || i.outlet_id, t?.date, i.ref_key)} · ${t?.customer || "-"}`, method: t?.method || "Top Up Membership", date: t?.date || null, outlet_id: Number(t?.outlet_id || i.outlet_id) || null, amount: toFixed2(i.amount), saldo: t?.saldo || 0, bonus: t?.bonus || 0 }; }
       if (i.ref_type === "JOURNAL") { const j = refs.jl.get(Number(i.ref_key)); return { type: i.ref_type, journal: j ? { id: j.jid, no: j.entry_no } : null, label: `Jurnal ${j?.entry_no || i.ref_key}`, method: "Jurnal", date: j?.d || null, outlet_id: Number(i.outlet_id) || null, amount: toFixed2(i.amount) }; }
       return { type: i.ref_type, label: `${i.ref_type} ${i.ref_key}`, method: "-", date: null, outlet_id: Number(i.outlet_id) || null, amount: toFixed2(i.amount) };
     });
@@ -344,6 +409,9 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
       else if (diff > 0 && !["DEPOSIT", "PELUNASAN"].includes(alloc)) blockers.push("Alokasi tidak sesuai: bank menerima lebih banyak.");
     }
     if (outDir && Math.abs(diff) > TOL) blockers.push("Selisih pada pengeluaran bank: koreksi lewat jurnal manual.");
+    // Top up yang mendapat bonus: jurnal bonus belum diputuskan Finance, jadi belum boleh ditransfer ke GL (nominal bonus ditandai di layar)
+    const bonusTop = internal.filter((i) => i.type === "POS_TOPUP" && i.bonus > TOL);
+    if (bonusTop.length) blockers.push(`Top up ini mendapat bonus Rp ${toFixed2(bonusTop.reduce((s, i) => s + i.bonus, 0)).toLocaleString("id-ID")} (saldo member lebih besar dari uang masuk). Jurnal bonus menunggu keputusan Finance, belum bisa ditransfer ke General Ledger.`);
     // Cleanox: pembayaran di baris internal harus sudah dijurnal lewat Transaksi Pendapatan
     if (cleanox) {
       const miss = await cleanoxUnjournaled(internal.map((i, n) => ({ ...i, ref_key: m.internal[n].ref_key })));
@@ -391,6 +459,8 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
           add("KAS", 0, toFixed2(i.amount - viaSet), `Kas penjualan tunai ${i.date}`, i.outlet_id);
         } else if (i.type === "POS_ONLINE") {
           add(baseMethod(i.method) === "QRIS" ? "PIUTANG_QRIS" : "PIUTANG_EDC", 0, i.amount, `Pelunasan piutang ${i.method} ${i.date}`, i.outlet_id);
+        } else if (i.type === "POS_TOPUP") {
+          add("DEPOSIT_MEMBER", 0, i.amount, `Top up membership ${i.label}`, i.outlet_id);
         }
       }
       if (diff > TOL) {
@@ -427,8 +497,11 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
     // Tanggal revenue = tanggal nota dibayar / pembayarannya masuk (dari transaksi internal), bukan tanggal mutasi bank
     const revDates = internal.filter((i) => i.type !== "JOURNAL").map((i) => i.date).filter(Boolean).sort();
     const revAll = revDates.length ? revDates : internal.map((i) => i.date).filter(Boolean).sort();
+    const isTopup = internal.length > 0 && internal.every((i) => i.type === "POS_TOPUP");
     out.push({
       match_id: m.id,
+      kind: isTopup ? "TOPUP" : "SALES",
+      category: isTopup ? "Top Up Membership" : "Penjualan",
       date: bankDate,
       revenue_date: revAll[0] || bankDate,
       revenue_date_to: revAll[revAll.length - 1] || bankDate,
@@ -472,7 +545,9 @@ export async function getResults(req, res) {
       }
       if (posted) rows = await buildResults(matches);
     }
-    const all = rows;
+    // Pemakaian saldo membership (Step 2) punya tampilan sendiri: tidak ikut hitungan kartu Mutasi Bank
+    const memRows = rows.filter((r) => r.kind === "MEMBERSHIP");
+    const all = rows.filter((r) => r.kind !== "MEMBERSHIP");
     const outlet = req.query.outlet ? Number(req.query.outlet) : null;
     const methods = String(req.query.method || "").split(",").filter(Boolean);
     const status = String(req.query.status || "");
@@ -483,7 +558,19 @@ export async function getResults(req, res) {
     if (gl === "BELUM") rows = rows.filter((r) => r.state === "READY" || r.state === "BLOCKED");
     else if (gl === "SUDAH") rows = rows.filter((r) => r.state === "DONE" || r.state === "VIA_SOURCE");
     const count = (st) => all.filter((r) => st.includes(r.state)).length;
-    return res.json({ data: rows, summary: { total: all.length, ready: count(["READY"]), blocked: count(["BLOCKED"]), done: count(["DONE", "VIA_SOURCE"]) } });
+    const topRows = all.filter((r) => r.kind === "TOPUP");
+    const memCount = (st) => memRows.filter((r) => st.includes(r.state)).length;
+    const memTops = await loadMemberTopups();
+    return res.json({
+      data: rows,
+      summary: { total: all.length, ready: count(["READY"]), blocked: count(["BLOCKED"]), done: count(["DONE", "VIA_SOURCE"]) },
+      kind_summary: { sales: all.length - topRows.length, topup: topRows.length, topup_amount: toFixed2(topRows.reduce((s, r) => s + r.bank_total, 0)) },
+      membership_summary: {
+        total: memRows.length, revenue: toFixed2(memRows.reduce((s, r) => s + r.internal_total, 0)), ready: memCount(["READY"]), blocked: memCount(["BLOCKED"]), done: memCount(["DONE"]),
+        saldo_remaining: toFixed2(memTops.reduce((s, t) => s + t.remaining, 0)), partial: memTops.filter((t) => t.status === "Sebagian terpakai").length,
+      },
+      member_topups: memTops,
+    });
   } catch (err) {
     console.error("[getResults]", err);
     return res.status(500).json({ message: "Gagal memuat hasil rekonsiliasi", error: err.message });

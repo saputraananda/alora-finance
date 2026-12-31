@@ -12,7 +12,7 @@ const th = "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-slat
 
 // Riwayat deposit satu customer (dompet member, atau non-member bila nonMember). Klik baris "Keluar" (pakai saldo) → rincian nota + foto bukti;
 // klik baris "Masuk" (top-up) → foto bukti top-up bila ada.
-export default function DepositHistoryDialog({ id, nonMember = false, onClose }) {
+export default function DepositHistoryDialog({ id, nonMember = false, label = "deposit", onClose }) {
   const [d, setD] = useState(null);
   const [q, setQ] = useState("");
   const [tipe, setTipe] = useState("");
@@ -43,7 +43,7 @@ export default function DepositHistoryDialog({ id, nonMember = false, onClose })
               <HiOutlineArrowLeft className="h-3.5 w-3.5" /> Kembali
             </button>
             <div>
-            <h3 className="text-base font-bold text-slate-800">Riwayat deposit {d?.member?.name}</h3>
+            <h3 className="text-base font-bold text-slate-800">Riwayat {label} {d?.member?.name}</h3>
             <p className="text-xs text-slate-500">Saldo saat ini Rp {rp(d?.member?.balance)}{d?.member?.phone ? ` · ${d.member.phone}` : ""}</p>
             </div>
           </div>
@@ -64,7 +64,7 @@ export default function DepositHistoryDialog({ id, nonMember = false, onClose })
           {!d ? (
             <p className="p-10 text-center text-xs text-slate-400">Memuat...</p>
           ) : rows.length === 0 ? (
-            <p className="p-10 text-center text-xs text-slate-400">Belum ada riwayat deposit.</p>
+            <p className="p-10 text-center text-xs text-slate-400">Belum ada riwayat {label}.</p>
           ) : (
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 bg-slate-50">

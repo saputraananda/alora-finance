@@ -6,7 +6,8 @@ import { pool, myWaschenPool } from "../db/pool.js";
 //     Jurnalnya dibuat saat Transfer to GL: Debit Bank, Kredit Pendapatan (rincian kategori nota yang dibayar).
 //   · Jurnal POS harian hanya memuat bagian nota yang BELUM dibayar pada hari nota dibuat (Debit Piutang Usaha, Kredit Pendapatan).
 //   · Pembayaran nota yang dibuat di hari lain (pelunasan piutang): Debit Bank, Kredit Piutang Usaha.
-//   · Pembayaran memakai saldo/deposit tetap dijurnal POS seperti biasa (tidak lewat bank).
+//   · Nota dibayar "Potong Saldo Member" TIDAK dijurnal POS (supaya pendapatan tidak dobel): pendapatannya diakui di Rekonsiliasi Top Up
+//     Membership Step 2 (Dr Deposit Member · Cr Pendapatan). Potong saldo Kompensasi/Partnership/KOL/Deposit tetap dijurnal POS.
 // Aturan ini berlaku untuk semua tanggal.
 // ═════════════════════════════════════════════════════════════════════
 
@@ -14,8 +15,8 @@ import { pool, myWaschenPool } from "../db/pool.js";
 // sebelumnya sudah dibersihkan (2026-12-31) dan diposting ulang memakai aturan ini.
 export const revenueOnRecon = (date) => /^\d{4}-\d{2}-\d{2}$/.test(String(date || ""));
 
-// Peran pembayaran yang dijurnal lewat rekonsiliasi (bukan jurnal POS)
-export const RECON_ROLES = ["KAS", "BANK", "PIUTANG_QRIS", "PIUTANG_EDC"];
+// Peran pembayaran yang dijurnal lewat rekonsiliasi (bukan jurnal POS). DEPOSIT_MEMBER = Potong Saldo Member (Step 2 rekon top up membership).
+export const RECON_ROLES = ["KAS", "BANK", "PIUTANG_QRIS", "PIUTANG_EDC", "DEPOSIT_MEMBER"];
 
 const r2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 

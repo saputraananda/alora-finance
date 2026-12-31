@@ -15,6 +15,7 @@ import NotaModal from "../../../components/NotaModal";
 import { FieldMultiSelect, FieldSelect, HeaderActions, MoreFilters, PrimaryButton, RefreshButton } from "../../../components/ui/PageHeader";
 import ImportMutasi from "./ImportMutasi";
 import DepositMode from "./DepositMode";
+import MembershipMode from "./MembershipMode";
 
 const cn = (...c) => c.filter(Boolean).join(" ");
 const rp = (n) => new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(n) || 0);
@@ -95,6 +96,8 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
   const picked = openPiutang.find((p) => p.match_id === Number(alloc.ref));
   const allocOk = !canAlloc || (alloc.type && (alloc.type !== "PIUTANG" || alloc.party.trim()) && (alloc.type !== "PELUNASAN" || (picked && gap <= picked.remaining + TOL)));
   const piutangLabel = onlineOnly ? "pelanggan / pihak terkait" : "kasir / pelanggan";
+  const topupOnly = internal.length > 0 && internal.every((i) => i.ref_type === "POS_TOPUP"); // kategori rekonsiliasi: Top Up Membership
+  const topBonus = internal.reduce((s, i) => s + (Number(i.topup?.bonus) || 0), 0);
   return createPortal(
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={onClose} />
@@ -123,13 +126,34 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
                     <div className="flex justify-between gap-2"><span className="truncate font-mono text-[11px]">{b.recon_code || `#${b.id}`}</span><span className="tabular-nums font-semibold">Rp {rp(b.remaining)}</span></div>
                     <select value={picks[b.id] || ""} onChange={(e) => setPicks((p) => ({ ...p, [b.id]: e.target.value }))} className={cn(inputCls, "mt-1 w-full")} aria-label={`Metode Pembayaran ${b.recon_code || b.id}`}>
                       <option value="">{catsLoading ? "Memuat metode..." : "Pilih Metode Pembayaran *"}</option>
-                      {categories.map((c) => <option key={c.code} value={c.code}>{c.label}</option>)}
+                      {categories.map((c) => <option key={c.code} value={c.code}>{topupOnly && /potong saldo/i.test(c.label) ? "Membership" : c.label}</option>)}
                     </select>
                   </li>
                 ))}
               </ul>
             </div>
           </div>
+
+          {topupOnly && (
+            <div className="space-y-2">
+              <div className="rounded-xl border border-brand-200 bg-brand-50/60 p-3">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-brand-800">Kategori rekonsiliasi</p>
+                <p className="mt-0.5 text-sm font-extrabold text-slate-800">Top Up Membership</p>
+                <p className="mt-0.5 text-[10px] text-slate-500">Setelah dikonfirmasi, top up ini masuk ke daftar Mutasi Saldo Membership untuk Step 2 (pemakaian saldo).</p>
+              </div>
+              <div className="overflow-hidden rounded-xl border border-slate-200">
+                <p className="bg-slate-50 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Jurnal yang akan dibuat (saat Transfer to GL)</p>
+                <table className="w-full text-left text-[11px]">
+                  <thead><tr className="border-b border-slate-100"><th className={thCls}>Akun</th><th className={cn(thCls, "text-right")}>Debit</th><th className={cn(thCls, "text-right")}>Kredit</th></tr></thead>
+                  <tbody className="divide-y divide-slate-100">
+                    <tr><td className="px-2 py-1.5 font-semibold text-slate-700">Bank (rekening mutasi)</td><td className="px-2 py-1.5 text-right tabular-nums">Rp {rp(totals.bank)}</td><td className="px-2 py-1.5 text-right text-slate-300">—</td></tr>
+                    <tr><td className="px-2 py-1.5 pl-5 font-semibold text-slate-700">2-1200 Deposit Member (saldo member)</td><td className="px-2 py-1.5 text-right text-slate-300">—</td><td className="px-2 py-1.5 text-right tabular-nums">Rp {rp(totals.internal)}</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              {topBonus > 0 && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] font-semibold text-amber-900">Top up ini mendapat bonus Rp {rp(topBonus)} (saldo member lebih besar dari uang masuk). Jurnal bonus menunggu keputusan Finance, jadi hasilnya belum bisa ditransfer ke General Ledger. Pencocokannya tetap bisa dikonfirmasi.</p>}
+            </div>
+          )}
 
           {/* Ringkasan: total nota, total uang masuk, selisih (minus bila uang masuk kurang) */}
           <div className="overflow-hidden rounded-xl border border-slate-200">
@@ -272,7 +296,7 @@ function Detail({ target, onClose, onChanged }) {
   const proofSrc = (u) => (u && u.startsWith("/api/") ? apiFileUrl(u) : u);
   const x = target.row;
   useEffect(() => {
-    if (target.side !== "L" || !["POS_CASH", "POS_TRF", "POS_ONLINE"].includes(x.ref_type)) return undefined;
+    if (target.side !== "L" || !["POS_CASH", "POS_TRF", "POS_ONLINE", "POS_TOPUP"].includes(x.ref_type)) return undefined;
     let alive = true;
     setPays(null);
     api(`/finance-ho/rekon/workspace/internal-detail?ref_type=${encodeURIComponent(x.ref_type)}&ref_key=${encodeURIComponent(x.ref_key)}`).then((r) => alive && setPays(r)).catch(() => alive && setPays({ payments: [] }));
@@ -327,7 +351,7 @@ function Detail({ target, onClose, onChanged }) {
               {x.used > 0 && kv("Sudah dicocokkan", `Rp ${rp(x.used)} (sisa Rp ${rp(x.remaining)})`)}
             </div>
           )}
-          {target.side === "L" && !pays && ["POS_CASH", "POS_TRF", "POS_ONLINE"].includes(x.ref_type) && (
+          {target.side === "L" && !pays && ["POS_CASH", "POS_TRF", "POS_ONLINE", "POS_TOPUP"].includes(x.ref_type) && (
             <div role="status" aria-live="polite">
               <p className="mb-1.5 flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 <span className="h-3 w-3 animate-spin rounded-full border-2 border-brand-500 border-t-transparent" />
@@ -439,6 +463,8 @@ export default function Workspace({ focus }) {
   const [limitR, setLimitR] = useState(200);
   const [pane, setPane] = useState("L");
   const [depMode, setDepMode] = useState(false); // mode Deposit: nota ↔ deposit (bukan mutasi bank)
+  const [memMode, setMemMode] = useState(false); // sisi kanan = Membership: pemakaian saldo top up (Step 2)
+  const [jenis, setJenis] = useState(""); // Jenis: "" semua | SALES penjualan | TOPUP top up membership
   const [detail, setDetail] = useState(null);
   const [dlg, setDlg] = useState(null); // {mode}
   const [categories, setCategories] = useState([]);
@@ -461,6 +487,7 @@ export default function Workspace({ focus }) {
       if (bankId) qs.set("bank_account_id", bankId);
       if (outlet) qs.set("outlet", outlet);
       if (methods.length) qs.set("method", methods.join(","));
+      if (jenis) qs.set("jenis", jenis);
       if (statusF === "Difference" && allocF) qs.set("alloc", allocF);
       const res = await api(`/finance-ho/rekon/workspace?${qs}`);
       if (my !== seq.current) return;
@@ -471,7 +498,7 @@ export default function Workspace({ focus }) {
     } finally {
       if (my === seq.current) setLoading(false);
     }
-  }, [range.from, range.to, bankId, outlet, methods, statusF, allocF]);
+  }, [range.from, range.to, bankId, outlet, methods, statusF, allocF, jenis]);
   useEffect(() => { load(); }, [load]);
   useReloadOnReturn(load);
 
@@ -653,9 +680,9 @@ export default function Workspace({ focus }) {
       <HeaderActions>
         <MoreFilters
           accordion
-          count={(outlet ? 1 : 0) + (bankId !== "ALL" ? 1 : 0) + (methods.length ? 1 : 0) + (statusF !== "PendingBank" ? 1 : 0) + (periodChanged(period, defaultPeriod({ mode: "date", from: yesterdayWib(), to: yesterdayWib() })) ? 1 : 0)}
+          count={(outlet ? 1 : 0) + (jenis ? 1 : 0) + (bankId !== "ALL" ? 1 : 0) + (methods.length ? 1 : 0) + (statusF !== "PendingBank" ? 1 : 0) + (periodChanged(period, defaultPeriod({ mode: "date", from: yesterdayWib(), to: yesterdayWib() })) ? 1 : 0)}
           summary={periodLabel(period)}
-          onReset={() => { setOutlet(""); setBankId("ALL"); clear(); setMethods([]); setStatusF("PendingBank"); setAllocF(""); setPeriod(defaultPeriod({ mode: "date", from: yesterdayWib(), to: yesterdayWib() })); }}
+          onReset={() => { setOutlet(""); setJenis(""); setBankId("ALL"); clear(); setMethods([]); setStatusF("PendingBank"); setAllocF(""); setPeriod(defaultPeriod({ mode: "date", from: yesterdayWib(), to: yesterdayWib() })); }}
         >
           <FilterSection title="Periode" defaultOpen badge={periodChanged(period, defaultPeriod({ mode: "date", from: yesterdayWib(), to: yesterdayWib() })) ? "Diterapkan" : null}>
             <PeriodPicker value={period} onChange={setPeriod} maxDate={todayWib()} label="Jenis periode" />
@@ -663,6 +690,11 @@ export default function Workspace({ focus }) {
           {hasOutlets() && (
             <FilterSection title="Cabang" badge={outlet ? 1 : null}>
               <CheckOne value={outlet} onChange={setOutlet} options={(data?.outlets || []).map((o) => [o.id, o.name])} />
+            </FilterSection>
+          )}
+          {hasMemberDeposit() && (
+            <FilterSection title="Jenis" badge={jenis ? 1 : null}>
+              <CheckOne value={jenis} onChange={(v) => { setJenis(v); clear(); }} options={[["SALES", "Penjualan"], ["TOPUP", "Top Up Membership"]]} />
             </FilterSection>
           )}
           <FilterSection title="Rekening" badge={bankId !== "ALL" ? 1 : null}>
@@ -700,7 +732,7 @@ export default function Workspace({ focus }) {
         </p>
       )}
 
-      <div className={cn("grid grid-cols-2 gap-3", hasMemberDeposit() ? "md:grid-cols-5" : "md:grid-cols-4")}>
+      <div className={cn("grid grid-cols-2 gap-3", hasMemberDeposit() ? "md:grid-cols-5" : "md:grid-cols-4", memMode && "hidden")}>
         {[
           { k: "belum", icon: HiOutlineDocumentText, iconCls: "bg-slate-100 text-slate-600", label: "Total Transaksi / Nota", v: s?.internal_count, tone: "text-slate-800", sub: s ? `${rp(s.reconciliated)} reconciliated · ${rp(s.belum)} belum selesai` : "" },
           { k: "PendingBank", icon: HiOutlineClock, iconCls: "bg-amber-50 text-amber-600", label: "Pending Bank", v: s?.pending_bank, tone: "text-amber-600", sub: "menunggu uang masuk di bank" },
@@ -746,14 +778,16 @@ export default function Workspace({ focus }) {
 
       {depMode && <DepositMode from={range.from} to={range.to} outlet={outlet} onExit={() => setDepMode(false)} onMatched={(msg) => { showToast({ msg }); load(); }} />}
 
-      {!depMode && <>
+      {memMode && <MembershipMode from={range.from} to={range.to} outlet={outlet} onExit={() => setMemMode(false)} onChanged={(msg) => { if (msg) showToast({ msg }); load(); }} />}
+
+      {!depMode && !memMode && <>
       <div className="flex rounded-xl border border-slate-200 bg-white p-0.5 xl:hidden">
         {[["L", "Transaksi Internal"], ["R", "Mutasi Bank"]].map(([k, l]) => <button key={k} type="button" onClick={() => setPane(k)} className={cn("flex-1 rounded-[10px] px-3 py-2 text-xs font-semibold", pane === k ? "bg-brand-600 text-white" : "text-slate-600")}>{l}</button>)}
       </div>
 
       <div className="grid gap-4 xl:grid-cols-2">
         {/* Panel kiri */}
-        <section className={cn("flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:flex", pane !== "L" && "hidden")}>
+        <section className={cn("flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:flex xl:h-[680px]", pane !== "L" && "hidden")}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
             <div><h2 className="text-sm font-extrabold text-slate-900">Transaksi Internal</h2><p className="text-[11px] text-slate-400">Satu baris per transaksi · tahap sebelumnya di dalam baris ▸</p></div>
             <div className="flex items-center gap-2">
@@ -769,7 +803,7 @@ export default function Workspace({ focus }) {
             total={totals.internal}
             onRemove={(k) => setSelL((st) => { const n = new Set(st); n.delete(k); return n; })}
           />
-          <div ref={leftRef} className="max-h-[440px] overflow-auto">
+          <div ref={leftRef} className="max-h-[440px] min-h-0 flex-1 overflow-auto xl:max-h-none">
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 z-10 bg-slate-50"><tr><th className="w-8 px-3 py-2.5" /><th className={thCls}>Tanggal</th><th className={thCls}>Referensi / Keterangan</th><th className={thCls}>Metode</th><th className={cn(thCls, "text-right")}>Debit</th><th className={cn(thCls, "text-right")}>Kredit</th><th className={thCls}>Status</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
@@ -825,12 +859,13 @@ export default function Workspace({ focus }) {
         </section>
 
         {/* Panel kanan */}
-        <section className={cn("flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:flex", pane === "R" ? "flex" : "hidden")}>
+        <section className={cn("flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:flex xl:h-[680px]", pane === "R" ? "flex" : "hidden")}>
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
             <div><h2 className="text-sm font-extrabold text-slate-900">Mutasi Bank</h2><p className="text-[11px] text-slate-400">{data?.bank ? `${data.bank.bank_name} ${data.bank.account_no}` : data?.all_banks ? "Semua rekening" : "Dari impor rekening koran"} · {s ? `${rp(s.bank_unmatched)} tersisa` : ""}</p></div>
             <div className="flex items-center gap-2">
               <div className="relative"><HiOutlineMagnifyingGlass className="absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" /><input value={qR} onChange={(e) => setQR(e.target.value)} placeholder="Cari keterangan, nominal" className={cn(inputCls, "w-44 pl-7")} /></div>
               <select value={sortR} onChange={(e) => setSortR(e.target.value)} className={inputCls}><option value="old">Terlama dulu</option><option value="big">Nominal terbesar</option></select>
+              {hasMemberDeposit() && <select value="bank" onChange={(e) => { if (e.target.value === "member") { setMemMode(true); clear(); } }} className={inputCls} aria-label="Sisi kanan"><option value="bank">Mutasi Bank</option><option value="member">Membership</option></select>}
             </div>
           </div>
           <SelectedBox
@@ -856,7 +891,7 @@ export default function Workspace({ focus }) {
               <button type="button" onClick={() => importInput.current?.click()} className="mt-4 inline-flex items-center gap-2 rounded-xl bg-brand-600 px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-brand-700"><HiOutlineArrowUpTray className="h-4 w-4" /> Import rekening koran</button>
             </div>
           ) : (<>
-          <div className="max-h-[440px] overflow-auto">
+          <div className="max-h-[440px] min-h-0 flex-1 overflow-auto xl:max-h-none">
             <table className="w-full text-left text-xs">
               <thead className="sticky top-0 z-10 bg-slate-50"><tr><th className="w-8 px-3 py-2.5" /><th className={thCls}>Tanggal</th><th className={thCls}>Keterangan</th><th className={cn(thCls, "text-right")}>Debit</th><th className={cn(thCls, "text-right")}>Kredit</th><th className={cn(thCls, "text-right")}>Saldo</th><th className={thCls}>Metode Pembayaran</th><th className={thCls}>Status</th></tr></thead>
               <tbody className="divide-y divide-slate-100">

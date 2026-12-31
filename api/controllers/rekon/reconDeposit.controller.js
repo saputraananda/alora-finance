@@ -93,7 +93,7 @@ async function posCandidates({ from, to, outletId = null, q = "", logIds = null,
       [dRows] = await myWaschenPool.query(
         `SELECT l.id, l.amount, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d, t.id AS tid, t.order_no, t.outlet_id, c.name AS customer
          FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id
-         WHERE l.id IN (?) AND l.log_type IN ('DP','Lunas','Pelunasan') AND ${activeNota("t")} AND l.payment_method LIKE 'Potong Saldo%'`,
+         WHERE l.id IN (?) AND l.log_type IN ('DP','Lunas','Pelunasan') AND ${activeNota("t")} AND l.payment_method LIKE 'Potong Saldo%' AND l.payment_method NOT LIKE 'Potong Saldo Member%'`,
         [logIds]
       );
     }
@@ -101,7 +101,7 @@ async function posCandidates({ from, to, outletId = null, q = "", logIds = null,
     [dRows] = await myWaschenPool.query(
       `SELECT l.id, l.amount, DATE_FORMAT(l.created_at,'%Y-%m-%d') AS d, t.id AS tid, t.order_no, t.outlet_id, c.name AS customer
        FROM tr_payment_log l JOIN tr_transaction t ON t.id = l.transaction_id LEFT JOIN mst_customer c ON c.id = t.customer_id
-       WHERE ${LOG_WHERE} AND l.payment_method LIKE 'Potong Saldo%'${outletId ? " AND t.outlet_id = ?" : ""}${like ? " AND (t.order_no LIKE ? OR c.name LIKE ?)" : ""}
+       WHERE ${LOG_WHERE} AND l.payment_method LIKE 'Potong Saldo%' AND l.payment_method NOT LIKE 'Potong Saldo Member%'${outletId ? " AND t.outlet_id = ?" : ""}${like ? " AND (t.order_no LIKE ? OR c.name LIKE ?)" : ""}
        ORDER BY l.created_at DESC, l.id DESC LIMIT ${Number(limit)}`,
       [from, to, ...(outletId ? [outletId] : []), ...(like ? [like, like] : [])]
     );

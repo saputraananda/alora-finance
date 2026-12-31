@@ -5,9 +5,10 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { HiOutlineArrowUpTray, HiOutlineCheckCircle, HiOutlineChevronDown, HiOutlineExclamationTriangle, HiOutlineXMark } from "react-icons/hi2";
 import { api } from "../../../lib/api";
-import { hasOutlets } from "../../../lib/business";
+import { hasMemberDeposit, hasOutlets } from "../../../lib/business";
 import { DetailJurnalModal } from "../../../components/DetailJurnalModal";
 import PeriodPicker from "../../../components/ui/PeriodPicker";
+import DepositHistoryDialog from "../../customers/DepositHistoryDialog";
 import { defaultPeriod, periodChanged, periodLabel, periodRange } from "../../../lib/period";
 import { FieldMultiSelect, FieldSelect, HeaderActions, MoreFilters, PrimaryButton, RefreshButton, TabActiveContext } from "../../../components/ui/PageHeader";
 
@@ -32,6 +33,128 @@ function GlCell({ r, onOpen }) {
   return <span className="text-[11px] font-bold text-sky-700">Siap transfer</span>;
 }
 
+const MEM_STATUS_TONE = { "Belum terpakai": "bg-amber-50 text-amber-700", "Sebagian terpakai": "bg-sky-50 text-sky-700", "Habis terpakai": "bg-slate-100 text-slate-500" };
+
+// Hasil Step 2 (pemakaian saldo membership): jurnal Dr Deposit · Cr Pendapatan per tanggal pemakaian dan cabang, plus ringkasan saldo per top up
+function MemberResults({ rows, topups, summary, loaded, ready, sel, setSel, toggle, open, toggleOpen, onJournal, onUnmatch, onGoto }) {
+  const [hist, setHist] = useState(null); // id pelanggan POS yang riwayat depositnya dibuka
+  const allChecked = ready.length > 0 && ready.every((r) => sel.has(r.match_id));
+  const cards = [
+    ["Pendapatan dari saldo member", `Rp ${rupiah(summary.revenue)}`, "text-success-700", "pemakaian saldo pada filter ini"],
+    ["Sisa saldo member", `Rp ${rupiah(summary.saldo_remaining)}`, "text-sky-700", "tetap di Deposit Member"],
+    ["Sebagian terpakai", rupiah(summary.partial), "text-slate-800", "top up dengan sisa saldo"],
+    ["Siap transfer ke buku besar", rupiah(summary.ready), "text-amber-700", "belum ditransfer"],
+  ];
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {cards.map(([l, v, c, sub]) => (
+          <div key={l} className="rounded-2xl border border-slate-200 bg-white p-4">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{l}</p>
+            <p className={cn("mt-1 text-lg font-extrabold tabular-nums", c)}>{loaded ? v : "-"}</p>
+            <p className="mt-0.5 text-[10px] text-slate-400">{sub}</p>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_540px]">
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="border-b border-slate-100 px-4 py-3"><h2 className="text-sm font-extrabold text-slate-900">Hasil Rekonsiliasi · Membership</h2><p className="text-[11px] text-slate-400">Pemakaian saldo member yang sudah jadi pendapatan (Step 2)</p></div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                <tr>
+                  <th className="w-10 px-4 py-2.5"><input type="checkbox" aria-label="Pilih semua yang siap" checked={allChecked} disabled={!ready.length} onChange={() => setSel(allChecked ? new Set() : new Set(ready.map((r) => r.match_id)))} className="h-3.5 w-3.5 accent-brand-600" /></th>
+                  <th className={th}>Tgl pemakaian</th><th className={th}>Cabang</th><th className={th}>Nota terpakai</th><th className={th}>Top up sumber</th>
+                  <th className={cn(th, "text-right")}>Nominal</th><th className={cn(th, "text-right")}>Sisa saldo</th><th className={th}>Status</th><th className={cn(th, "text-right")}>Buku Besar</th><th className="w-8" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {!loaded ? (
+                  Array.from({ length: 3 }).map((_, i) => <tr key={i}>{Array.from({ length: 10 }).map((__, j) => <td key={j} className="px-3 py-3"><div className="h-3 animate-pulse rounded bg-slate-100" /></td>)}</tr>)
+                ) : rows.length === 0 ? (
+                  <tr><td colSpan={10} className="px-4 py-12 text-center text-slate-400">Belum ada pemakaian saldo membership pada filter ini. Cocokkan di <button type="button" onClick={() => onGoto("transaksi")} className="font-bold text-brand-700 underline">Rekonsiliasi transaksi</button> (sisi kanan: Membership).</td></tr>
+                ) : rows.map((r) => (
+                  <Fragment key={r.match_id}>
+                    <tr className={cn(sel.has(r.match_id) && "bg-brand-50/40")}>
+                      <td className="px-4 py-3">{r.state === "READY" && <input type="checkbox" aria-label={`Pilih pencocokan ${r.match_id}`} checked={sel.has(r.match_id)} onChange={() => toggle(r.match_id)} className="h-3.5 w-3.5 accent-success-600" />}</td>
+                      <td className="whitespace-nowrap px-3 py-3 tabular-nums text-slate-600">{dmy(r.date)}</td>
+                      <td className="px-3 py-3 font-bold text-slate-800">{r.outlet_name}</td>
+                      <td className="max-w-[200px] px-3 py-3 text-slate-700"><span className="block truncate" title={r.customers.join(", ")}>{r.nota_count} nota · {r.customers.join(", ") || "-"}</span></td>
+                      <td className="px-3 py-3 font-mono text-[11px] text-slate-600">{r.topups.map((t) => t.code).join(", ")}</td>
+                      <td className="px-3 py-3 text-right font-semibold tabular-nums">{rupiah(r.internal_total)}</td>
+                      <td className="px-3 py-3 text-right tabular-nums text-sky-700">{rupiah(r.saldo_remaining)}</td>
+                      <td className="px-3 py-3"><span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-bold", STATUS_TONE.Matched)}>Matched</span></td>
+                      <td className="px-3 py-3 text-right"><GlCell r={r} onOpen={onJournal} /></td>
+                      <td className="px-2 py-3"><button type="button" onClick={() => toggleOpen(r.match_id)} aria-label="Lihat jurnal" aria-expanded={open.has(r.match_id)} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"><HiOutlineChevronDown className={cn("h-4 w-4 transition-transform", open.has(r.match_id) && "rotate-180")} /></button></td>
+                    </tr>
+                    {open.has(r.match_id) && (
+                      <tr className="bg-slate-50/70">
+                        <td />
+                        <td colSpan={9} className="px-3 py-3">
+                          {r.state !== "DONE" && <div className="mb-2 flex justify-end"><button type="button" onClick={() => onUnmatch(r)} className="inline-flex h-8 items-center rounded-lg border border-rose-200 bg-white px-3 text-[11px] font-bold text-rose-600 hover:bg-rose-50">Batalkan pencocokan</button></div>}
+                          {r.blockers.length > 0 && (
+                            <div className="mb-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900"><p className="font-bold">Belum bisa ditransfer:</p><ul className="list-disc pl-4">{r.blockers.map((b, i) => <li key={i}>{b}</li>)}</ul></div>
+                          )}
+                          <div className="grid gap-4 lg:grid-cols-2">
+                            <table className="w-full text-[11px]">
+                              <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-400"><tr><td className="py-1">{r.state === "DONE" ? <>Jurnal <button type="button" onClick={() => onJournal(r.journal_id)} className={jBtn}>{r.journal_no}</button></> : "Jurnal yang akan dibuat"}</td><td className="py-1 text-right">Debit</td><td className="py-1 text-right">Kredit</td></tr></thead>
+                              <tbody>
+                                {r.lines.map((l, i) => (
+                                  <tr key={i} className="border-t border-slate-200/70">
+                                    <td className={cn("py-1.5", l.credit > 0 && "pl-6")}><span className="font-semibold text-slate-700">{l.account_code} {l.account_name}</span><span className="block text-[10px] text-slate-400">{l.memo}</span></td>
+                                    <td className="py-1.5 text-right tabular-nums">{l.debit > 0 ? rupiah(l.debit) : ""}</td>
+                                    <td className="py-1.5 text-right tabular-nums">{l.credit > 0 ? rupiah(l.credit) : ""}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                            <table className="w-full text-[11px]">
+                              <thead className="text-[10px] font-bold uppercase tracking-wider text-slate-400"><tr><td className="py-1">Nota terpakai</td><td className="py-1 text-right">Nominal</td></tr></thead>
+                              <tbody>
+                                {r.internal.map((i, n) => (
+                                  <tr key={n} className="border-t border-slate-200/70"><td className="py-1.5"><span className="font-mono font-semibold text-slate-700">{i.nota}</span><span className="block text-[10px] text-slate-400">{i.customer || "-"}{i.piutang ? " · pelunasan piutang" : ""}</span></td><td className="py-1.5 text-right tabular-nums">{rupiah(i.amount)}</td></tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section className="self-start overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="border-b border-slate-100 px-4 py-3"><h2 className="text-sm font-extrabold text-slate-900">Ringkasan saldo per top up</h2><p className="text-[11px] text-slate-400">Sisa saldo tidak dijurnal, tetap di rekonsiliasi membership</p></div>
+          <div className="max-h-[420px] overflow-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr><th className={th}>Top up</th><th className={cn(th, "text-right")}>Saldo</th><th className={cn(th, "text-right")}>Terpakai</th><th className={cn(th, "text-right")}>Sisa</th><th className={th}>Status</th></tr></thead>
+              <tbody className="divide-y divide-slate-100">
+                {!loaded ? <tr><td colSpan={5} className="px-3 py-6 text-center text-slate-400">Memuat...</td></tr> : topups.length === 0 ? (
+                  <tr><td colSpan={5} className="px-3 py-8 text-center text-slate-400">Belum ada top up yang matched di Step 1.</td></tr>
+                ) : topups.map((t) => (
+                  <tr key={t.ref_key}>
+                    <td className="px-3 py-2.5"><span className="block whitespace-nowrap font-mono text-[11px] font-semibold text-slate-700">{t.code}</span><span className="block truncate text-[10px] text-slate-400">{t.customer_id ? <button type="button" onClick={() => setHist(t.customer_id)} title="Lihat riwayat membership pelanggan ini" className="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:text-brand-900">{t.customer || "-"}</button> : (t.customer || "-")} · {dmy(t.date)}</span></td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{rupiah(t.saldo)}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{rupiah(t.used)}</td>
+                    <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-sky-700">{rupiah(t.remaining)}</td>
+                    <td className="px-3 py-2.5"><span className={cn("whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-bold", MEM_STATUS_TONE[t.status] || "bg-slate-100 text-slate-600")}>{t.status}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {topups.length > 0 && <p className="border-t border-slate-100 bg-slate-50/60 px-3 py-2 text-[10px] text-slate-400">{topups.length} top up · total sisa Rp {rupiah(topups.reduce((s, t) => s + t.remaining, 0))} · klik nama pelanggan untuk riwayat membership</p>}
+        </section>
+        {hist && <DepositHistoryDialog id={hist} label="membership" onClose={() => setHist(null)} />}
+      </div>
+    </div>
+  );
+}
+
 // Account Receivable › Hasil Rekonsiliasi: semua pencocokan (Rekonsiliasi transaksi). Pilih baris → Transfer to GL, satu jurnal per baris.
 export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
   const basePeriod = useMemo(() => defaultPeriod({ mode: "date", from: initialDate || daysAgo(30), to: initialDate || iso(new Date()) }), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -52,6 +175,8 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
   const [ask, setAsk] = useState(false);
   const [pickDate, setPickDate] = useState("");
   const [unmatch, setUnmatch] = useState(null); // baris yang akan dibatalkan pencocokannya
+  const [view, setView] = useState("bank"); // bank = pencocokan dengan mutasi bank (penjualan + top up Step 1) | member = pemakaian saldo (Step 2)
+  const [cat, setCat] = useState(""); // kategori pada tampilan bank: "" semua | SALES | TOPUP
   const active = useContext(TabActiveContext);
 
   useEffect(() => { api("/finance-ho/journals/meta").then((r) => setOutlets(r.outlets || [])).catch(() => {}); }, []);
@@ -76,7 +201,10 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
   // Tab tetap hidup di belakang layar: muat ulang saat dibuka lagi supaya pencocokan terbaru muncul (filter tidak berubah)
   useEffect(() => { if (active) load(); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const rows = data?.data || [];
+  const allRows = data?.data || [];
+  const bankRows = useMemo(() => allRows.filter((r) => r.kind !== "MEMBERSHIP"), [allRows]);
+  const memberRows = useMemo(() => allRows.filter((r) => r.kind === "MEMBERSHIP"), [allRows]);
+  const rows = view === "member" ? memberRows : bankRows.filter((r) => !cat || (cat === "TOPUP" ? r.kind === "TOPUP" : r.kind !== "TOPUP"));
   const ready = useMemo(() => rows.filter((r) => r.state === "READY"), [rows]);
   const picked = ready.filter((r) => sel.has(r.match_id));
   const allChecked = ready.length > 0 && picked.length === ready.length;
@@ -141,7 +269,9 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
             <div className="border-b border-slate-100 px-4 py-3"><p className="text-sm font-extrabold text-slate-800">Batalkan pencocokan?</p></div>
             <div className="space-y-2 p-4 text-xs text-slate-700">
               <p className="rounded-lg bg-slate-50 p-2.5 font-semibold">{unmatch.internal.map((i) => i.label).join(", ")} <span className="text-slate-400">↔</span> {unmatch.bank.map((b) => b.recon_code || b.description).join(", ")} · Rp {rupiah(unmatch.bank_total)}</p>
-              <p>Transaksi internal dan mutasi bank kembali berstatus belum dicocokkan, dan bisa dicocokkan ulang di Rekonsiliasi transaksi.</p>
+              {unmatch.kind === "MEMBERSHIP"
+                ? <p>Nota potong saldo kembali berstatus belum direkon dan sisa saldo top up dikembalikan sebesar nominal nota. Pembatalan tercatat di Riwayat.</p>
+                : <p>Transaksi internal dan mutasi bank kembali berstatus belum dicocokkan, dan bisa dicocokkan ulang di Rekonsiliasi transaksi.</p>}
               <p className="text-slate-500">Belum ada jurnal yang dibuat, jadi buku besar tidak berubah.</p>
             </div>
             <div className="flex justify-end gap-2 border-t border-slate-100 px-4 py-3">
@@ -180,7 +310,7 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
           accordion
           count={(outlet ? 1 : 0) + (methods.length ? 1 : 0) + (status ? 1 : 0) + (gl ? 1 : 0) + (periodChanged(period, basePeriod) ? 1 : 0)}
           summary={periodLabel(period)}
-          onReset={() => { setOutlet(""); setMethods([]); setStatus(""); setGl(""); setPeriod(basePeriod); setSel(new Set()); }}
+          onReset={() => { setOutlet(""); setMethods([]); setStatus(""); setGl(""); setCat(""); setPeriod(basePeriod); setSel(new Set()); }}
         >
           <FilterSection title="Periode" defaultOpen badge={periodChanged(period, basePeriod) ? "Diterapkan" : null}>
             <PeriodPicker value={period} onChange={setPeriod} maxDate={iso(new Date())} label="Jenis periode" />
@@ -200,6 +330,7 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
             <CheckOne value={gl} onChange={(v) => { setGl(v); setSel(new Set()); }} options={[["BELUM", "Belum di GL"], ["SUDAH", "Sudah di GL"]]} />
           </FilterSection>
         </MoreFilters>
+        {hasMemberDeposit() && <select value={view} onChange={(e) => { setView(e.target.value); setSel(new Set()); }} aria-label="Tampilan hasil" className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-bold text-slate-700 outline-none focus:border-brand-500"><option value="bank">Mutasi Bank</option><option value="member">Membership</option></select>}
         <PrimaryButton onClick={openTransfer} disabled={busy || !picked.length} icon={HiOutlineArrowUpTray}>
           {busy ? "Memproses..." : picked.length ? `Transfer to GL (${picked.length})` : "Transfer to GL"}
         </PrimaryButton>
@@ -217,7 +348,8 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {view === "member" && <MemberResults rows={rows} topups={data?.member_topups || []} summary={data?.membership_summary || {}} loaded={Boolean(data)} ready={ready} sel={sel} setSel={setSel} toggle={toggle} open={open} toggleOpen={toggleOpen} onJournal={setJournalId} onUnmatch={setUnmatch} onGoto={onGoto} />}
+      <div className={cn("grid grid-cols-2 gap-3 sm:grid-cols-4", view === "member" && "hidden")}>
         {[["Hasil rekonsiliasi", s.total, "text-slate-800"], ["Siap transfer", s.ready, "text-sky-700"], ["Belum bisa", s.blocked, "text-amber-700"], ["Sudah di GL", s.done, "text-success-700"]].map(([l, v, c]) => (
           <div key={l} className="rounded-2xl border border-slate-200 bg-white p-4">
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">{l}</p>
@@ -226,27 +358,38 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      {view === "bank" && hasMemberDeposit() && (
+        <div className="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 bg-white p-0.5 text-xs font-semibold sm:w-fit">
+          {[["", "Semua", (data?.kind_summary?.sales || 0) + (data?.kind_summary?.topup || 0)], ["SALES", "Penjualan", data?.kind_summary?.sales], ["TOPUP", "Top Up Membership", data?.kind_summary?.topup]].map(([k, l, n]) => (
+            <button key={k || "all"} type="button" onClick={() => setCat(k)} className={cn("rounded-[10px] px-3 py-1.5 transition", cat === k ? "bg-brand-600 text-white" : "text-slate-500 hover:bg-slate-50")}>
+              {l} <span className={cn("ml-1 tabular-nums", cat === k ? "text-white/80" : "text-slate-400")}>{data ? rupiah(n || 0) : "-"}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className={cn("overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm", view === "member" && "hidden")}>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
               <tr>
                 <th className="w-10 px-4 py-2.5"><input type="checkbox" aria-label="Pilih semua yang siap" checked={allChecked} disabled={!ready.length} onChange={() => setSel(allChecked ? new Set() : new Set(ready.map((r) => r.match_id)))} className="h-3.5 w-3.5 accent-brand-600" /></th>
-                <th className={th}>Tanggal revenue</th><th className={th}>Cabang</th><th className={th}>Metode</th><th className={th}>Transaksi internal</th><th className={th}>Mutasi bank</th>
+                <th className={th}>Tanggal revenue</th><th className={th}>Cabang</th><th className={th}>Kategori</th><th className={th}>Metode</th><th className={th}>Transaksi internal</th><th className={th}>Mutasi bank</th>
                 <th className={cn(th, "text-right")}>Internal</th><th className={cn(th, "text-right")}>Bank</th><th className={cn(th, "text-right")}>Selisih</th><th className={th}>Status</th><th className={cn(th, "text-right")}>Buku Besar</th><th className="w-8" />
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {!data ? (
-                Array.from({ length: 4 }).map((_, i) => <tr key={i}>{Array.from({ length: 12 }).map((__, j) => <td key={j} className="px-3 py-3"><div className="h-3 animate-pulse rounded bg-slate-100" /></td>)}</tr>)
+                Array.from({ length: 4 }).map((_, i) => <tr key={i}>{Array.from({ length: 13 }).map((__, j) => <td key={j} className="px-3 py-3"><div className="h-3 animate-pulse rounded bg-slate-100" /></td>)}</tr>)
               ) : rows.length === 0 ? (
-                <tr><td colSpan={12} className="px-4 py-12 text-center text-slate-400">Tidak ada hasil rekonsiliasi pada filter ini. Pencocokan dibuat di <button type="button" onClick={() => onGoto("transaksi")} className="font-bold text-brand-700 underline">Rekonsiliasi transaksi</button>.</td></tr>
+                <tr><td colSpan={13} className="px-4 py-12 text-center text-slate-400">Tidak ada hasil rekonsiliasi pada filter ini. Pencocokan dibuat di <button type="button" onClick={() => onGoto("transaksi")} className="font-bold text-brand-700 underline">Rekonsiliasi transaksi</button>.</td></tr>
               ) : rows.map((r) => (
                 <Fragment key={r.match_id}>
                   <tr className={cn(sel.has(r.match_id) && "bg-brand-50/40")}>
                     <td className="px-4 py-3">{r.state === "READY" && <input type="checkbox" aria-label={`Pilih pencocokan ${r.match_id}`} checked={sel.has(r.match_id)} onChange={() => toggle(r.match_id)} className="h-3.5 w-3.5 accent-success-600" />}</td>
                     <td className="whitespace-nowrap px-3 py-3 tabular-nums text-slate-600">{dmy(r.revenue_date || r.date)}{r.revenue_date_to && r.revenue_date_to !== r.revenue_date ? ` – ${dmy(r.revenue_date_to)}` : ""}</td>
                     <td className="px-3 py-3 font-bold text-slate-800">{r.outlet_name}</td>
+                    <td className="px-3 py-3"><span className={cn("whitespace-nowrap rounded-md px-2 py-0.5 text-[10px] font-bold", r.kind === "TOPUP" ? "bg-sky-50 text-sky-700" : "bg-rose-50 text-rose-700")}>{r.category || "Penjualan"}</span></td>
                     <td className="px-3 py-3">{r.methods.map((m) => <span key={m} className={cn("mr-1 rounded-md px-2 py-0.5 text-[10px] font-bold", METHOD_TONE[m] || METHOD_TONE[/^QRIS/i.test(m) ? "QRIS" : /^EDC/i.test(m) ? "EDC" : m] || "bg-slate-100 text-slate-600")}>{methodLabel(m)}</span>)}</td>
                     <td className="max-w-[220px] px-3 py-3 text-slate-700"><span className="block truncate" title={r.internal.map((i) => i.label).join(", ")}>{r.internal.map((i) => i.label).join(", ")}</span></td>
                     <td className="max-w-[220px] px-3 py-3 text-slate-500"><span className="block truncate" title={r.bank.map((b) => b.description).join(" | ")}>{r.bank.map((b) => b.recon_code || b.description).join(", ")}</span>{r.bank_label && <span className="block text-[10px] text-slate-400">{r.bank_label}</span>}</td>
@@ -263,7 +406,7 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
                   {open.has(r.match_id) && (
                     <tr className="bg-slate-50/70">
                       <td />
-                      <td colSpan={11} className="px-3 py-3">
+                      <td colSpan={12} className="px-3 py-3">
                         {r.state !== "DONE" && (
                           <div className="mb-2 flex justify-end">
                             <button type="button" onClick={() => setUnmatch(r)} className="inline-flex h-8 items-center rounded-lg border border-rose-200 bg-white px-3 text-[11px] font-bold text-rose-600 hover:bg-rose-50">Batalkan pencocokan</button>

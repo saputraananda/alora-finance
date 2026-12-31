@@ -4,6 +4,7 @@ import { employeeNames, cleanoxAssetUrl } from "../pos/nota.controller.js";
 import { depositRemainingTotal } from "./reconDeposit.controller.js";
 import { onlineMethodSql, onlineMethodWhere, baseMethod } from "../../utils/payMethod.js";
 import { activeNota } from "../../utils/notaActive.js";
+import { loadPosTopups, topupCode } from "../../utils/memberTopup.js";
 
 // ════════════════════════════════════════════════════════════════════════════
 // REKONSILIASI TRANSAKSI — ruang kerja dua panel
@@ -123,6 +124,15 @@ async function waschenPosItems({ from, to, outletId, outlets, items }) {
     items.push({
       ref_type: "POS_TRF", ref_key: String(r.id), date: r.d, ref: r.order_no, outlet_id: Number(r.outlet_id), outlet_name: oname(r.outlet_id),
       desc: `Transfer pelanggan${r.customer ? ` — ${r.customer}` : ""}`, method: "Transfer", dir: "IN", amount: round2(r.amount), source: "POS", children: [], customer: r.customer || null, cx_notes: Number(r.cx) ? 1 : 0, cx_amount: Number(r.cx) ? round2(r.amount) : 0,
+    });
+  });
+  // Top up membership (POS_TOPUP): uang top up yang masuk rekening. Nominal = uang yang dibayar (bonus tidak lewat bank).
+  const tops = await loadPosTopups({ from, to, outletId });
+  tops.forEach((t) => {
+    items.push({
+      ref_type: "POS_TOPUP", ref_key: String(t.id), date: t.date, ref: topupCode(ocode(t.outlet_id), t.date, t.id), outlet_id: t.outlet_id, outlet_name: oname(t.outlet_id),
+      desc: `Top up membership${t.customer ? ` — ${t.customer}` : ""}`, method: t.method, dir: "IN", amount: t.paid, source: "POS", children: [], customer: t.customer || null,
+      cx_notes: 0, cx_amount: 0, kind: "TOPUP", topup: { saldo: t.saldo, bonus: t.bonus, phone: t.phone, method_raw: t.method_raw, proof: Boolean(t.proof_path) },
     });
   });
 }
@@ -355,7 +365,10 @@ export async function getWorkspace(req, res) {
     const diffTypeOf = (ids) => { const f = (ids || []).find((id) => diffInfo.has(id)); return f ? diffInfo.get(f).type : null; };
 
     // Internal
-    const internalAll = await buildInternal({ from, to, outletId, bankAccountId: allBanks ? "ALL" : bank?.id });
+    const jenis = ["TOPUP", "SALES"].includes(req.query.jenis) ? req.query.jenis : ""; // Jenis: penjualan POS atau top up membership
+    const internalAll = (await buildInternal({ from, to, outletId, bankAccountId: allBanks ? "ALL" : bank?.id }))
+      .map((it) => (it.kind ? it : { ...it, kind: "SALES" }))
+      .filter((it) => !jenis || it.kind === jenis);
     const internal = internalAll.map((it) => {
       const u = usage.get(`${it.ref_type}:${it.ref_key}`);
       const status = internalStatus(it, u, approved);
@@ -568,6 +581,14 @@ export async function getInternalDetail(req, res) {
          WHERE t.outlet_id = ? AND ${LOG_WHERE} AND ${methodSql}${tx ? " AND t.id = ?" : ""} ORDER BY l.created_at LIMIT 300`,
         [Number(oid), d, d, ...(tx ? [Number(tx)] : [])]
       );
+    } else if (type === "POS_TOPUP") {
+      const [t] = await loadPosTopups({ ids: [Number(key)] });
+      if (!t) return res.json({ payments: [], truncated: false });
+      return res.json({
+        payments: [{ id: t.id, transaction_id: null, order_no: topupCode(String(t.outlet_id), t.date, t.id), amount: t.paid, method: t.method_raw, time: null, customer: t.customer || null,
+          proof: assetUrl(t.proof_path), has_proof: Boolean(t.proof_path), label: t.bonus > 0 ? `Top up membership · saldo Rp ${t.saldo.toLocaleString("id-ID")} (bonus Rp ${t.bonus.toLocaleString("id-ID")})` : "Top up membership" }],
+        truncated: false,
+      });
     } else {
       return res.json({ payments: [], truncated: false });
     }
@@ -636,6 +657,9 @@ export async function createMatch(req, res) {
       if (remaining <= TOL) return res.status(422).json({ message: `${it.ref} sudah dicocokkan sepenuhnya.` });
       intItems.push({ ...it, remaining });
     }
+    // Top up membership dicocokkan sendiri (kategori rekon Top Up Membership), tidak dicampur dengan penjualan
+    const nTop = intItems.filter((i) => i.ref_type === "POS_TOPUP").length;
+    if (nTop && nTop !== intItems.length) return res.status(422).json({ message: "Top up membership dicocokkan terpisah dari penjualan. Pilih salah satu jenis saja." });
 
     const totalI = round2(intItems.reduce((s, i) => s + i.remaining, 0));
     const totalB = round2(bankItems.reduce((s, b) => s + b.remaining, 0));
@@ -756,6 +780,12 @@ export async function createMatch(req, res) {
 
 // Alasan pencocokan tidak boleh dibatalkan: hari terkait sudah ditransfer ke General Ledger (dikunci di Rekonsiliasi harian)
 export async function lockedReason(matchId) {
+  // Saldo top up yang sudah dipakai di Step 2 (pemakaian saldo member) mengunci pencocokan top up-nya
+  const [mem] = await pool.query(
+    `SELECT DISTINCT u.match_id FROM tr_recon_member_use u JOIN tr_recon_match c ON c.id = u.match_id AND c.undone_at IS NULL
+      WHERE u.topup_ref_key IN (SELECT ref_key FROM tr_recon_match_item WHERE match_id = ? AND side = 'INTERNAL' AND ref_type = 'POS_TOPUP')`, [matchId]
+  ).catch(() => [[]]);
+  if (mem.length) return `Saldo top up sudah dipakai oleh pencocokan ${mem.map((d) => "#" + d.match_id).join(", ")} (Step 2). Batalkan pemakaian saldo itu dulu.`;
   // Deposit yang sudah dipakai tidak boleh dibatalkan sebelum pemakaiannya dibatalkan
   const [dep] = await pool.query(`SELECT DISTINCT u.match_id FROM tr_recon_deposit_use u JOIN tr_recon_match c ON c.id = u.match_id AND c.undone_at IS NULL WHERE u.deposit_match_id = ?`, [matchId]);
   if (dep.length) return `Deposit sudah dipakai oleh pencocokan ${dep.map((d) => "#" + d.match_id).join(", ")}. Batalkan pemakaian deposit itu dulu.`;

@@ -13,6 +13,7 @@ import {
   uploadSlip,
 } from '../../controllers/rekon/rekon.controller.js';
 import { getResults, transferResults, getMoveSuggestion } from '../../controllers/rekon/reconResults.controller.js';
+import { getMembership, createMembershipMatch } from '../../controllers/rekon/reconMembership.controller.js';
 import {
   getBankRecon,
   autoMatch,
@@ -82,6 +83,9 @@ router.get('/rekon/workspace/internal-detail', getInternalDetail);
 // Pencocokan deposit (mode Deposit): deposit tersisa ↔ pembayaran "Potong Saldo Member" / nota belum lunas
 router.get('/rekon/deposit', getDepositPool);
 router.post('/rekon/deposit/match', createDepositMatch);
+// Rekonsiliasi Top Up Membership Step 2: pemakaian saldo member (nota Potong Saldo Member ↔ saldo top up)
+router.get('/rekon/membership', getMembership);
+router.post('/rekon/membership/match', createMembershipMatch);
 // Import mutasi bank (pratinjau → konfirmasi) dan riwayat file
 router.get('/rekon/bank/import/adapters', listAdapters);
 router.post('/rekon/bank/import/preview', importFileMiddleware, previewImport);
