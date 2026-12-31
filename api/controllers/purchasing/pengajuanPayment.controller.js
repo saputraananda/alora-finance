@@ -188,7 +188,9 @@ export async function getPayAccounts(req, res) {
   try {
     const [[bank]] = await alfiPool.query(`SELECT account_id FROM mst_account_map WHERE role = 'BANK'`);
     const [[utang]] = await alfiPool.query(`SELECT id FROM mst_coa WHERE code = '2-1100' AND (is_active IS NULL OR is_active = 1)`);
+    const [[central]] = await alfiPool.query(`SELECT id FROM mst_coa WHERE code = '1-1101' AND (is_active IS NULL OR is_active = 1)`);
     res.json({
+      central_account_id: central?.id ? Number(central.id) : null,
       admin_fee_account_id: await adminFeeAccountId(),
       bank_account_id: bank?.account_id ? Number(bank.account_id) : null,
       utang_usaha_account_id: utang?.id ? Number(utang.id) : null,
@@ -281,23 +283,18 @@ export async function payRequest(req, res) {
     const bad = await checkPostingAccounts(pk);
     if (bad) return fail(400, bad);
   }
-  // Pengajuan yang punya alokasi Kas Kecil (Cash Central): beban transaksi itu sudah dijurnal saat transaksi POS disetujui,
-  // jadi bagian itu wajib Debit Cash Central. Akun beban lain hanya boleh untuk kelebihan nominal pengajuan di atas total
-  // transaksi Kas Kecil (mis. rekap yang juga memuat biaya lain), supaya biaya tidak tercatat dua kali.
+  // Pengajuan yang punya alokasi Kas Kecil (Cash Central): gas/galon itu belum dijurnal saat disetujui, jurnalnya baru dibuat
+  // di sini: Debit akun beban, Kredit Cash Central (keputusan 2026-12-30). Debit Cash Central tidak boleh (bukan isi ulang).
   {
     const [[pa]] = await alfiPool.query(`SELECT COUNT(*) AS n, COALESCE(SUM(amount), 0) AS t FROM tr_petty_allocation WHERE pr_id = ?`, [id]);
     if (Number(pa?.n) > 0) {
       const [[cc]] = await alfiPool.query(`SELECT id FROM mst_coa WHERE code = '1-1101' LIMIT 1`);
-      const feeId = await adminFeeAccountId();
       const centralId = cc ? Number(cc.id) : null;
       const allocTotal = Math.round(Number(pa.t) || 0);
-      const central = pk.debit.filter((x) => x.account_id === centralId).reduce((a, x) => a + x.nominal, 0);
-      const other = pk.debit.filter((x) => x.account_id !== centralId && x.account_id !== feeId).reduce((a, x) => a + x.nominal, 0);
-      const room = Math.max(0, central + other - allocTotal); // kelebihan di atas total Kas Kecil
-      if (classIds.length || !central || other > room) {
-        return fail(400, `Pengajuan ini berisi transaksi Kas Kecil Cash Central (${rpFmt(allocTotal)}). Bagian itu harus Debit Cash Central (1-1101), bukan akun beban, karena bebannya sudah dijurnal saat transaksi disetujui. Akun beban hanya untuk kelebihan di atas ${rpFmt(allocTotal)}.`);
+      const creditCentral = pk.credit.filter((x) => x.account_id === centralId).reduce((a, x) => a + x.nominal, 0);
+      if (classIds.length || pk.debit.some((x) => x.account_id === centralId) || creditCentral < allocTotal) {
+        return fail(400, `Pengajuan ini berisi transaksi Kas Kecil Cash Central (${rpFmt(allocTotal)}). Bagian itu harus Debit akun beban dan Kredit Cash Central (1-1101), bukan Debit Cash Central.`);
       }
-      if (pk.credit.some((x) => x.account_id === centralId)) return fail(400, 'Akun Kredit tidak boleh Cash Central. Pilih Bank sebagai sumber uang penggantinya.');
     }
   }
   // Alur baris jurnal: nominal bayar = total Debit di luar biaya admin; biaya admin = baris Debit akun Beban Administrasi Bank

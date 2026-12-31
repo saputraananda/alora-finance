@@ -343,7 +343,8 @@ export async function getRequest(req, res) {
     let pettyAlloc = null;
     if (Number(pa?.n) > 0) {
       const [[cc]] = await alfiPool.query(`SELECT id FROM mst_coa WHERE code = '1-1101' LIMIT 1`);
-      pettyAlloc = { count: Number(pa.n), total: Number(pa.t), central_account_id: cc ? Number(cc.id) : null };
+      const [[rv]] = await alfiPool.query(`SELECT r.debit_account_id FROM tr_petty_allocation a JOIN tr_petty_cash_review r ON r.pos_id = a.pos_id WHERE a.pr_id = ? LIMIT 1`, [id]);
+      pettyAlloc = { count: Number(pa.n), total: Number(pa.t), central_account_id: cc ? Number(cc.id) : null, expense_account_id: rv?.debit_account_id ? Number(rv.debit_account_id) : null };
     }
     res.json({ data: pr, attachments, logs, classifications, allocations, payments, scope, journals, total_paid: totalPaid, business: me, campuran, affiliate, my_company_ids: journalCompanyIds(me), petty_alloc: pettyAlloc });
   } catch (err) {

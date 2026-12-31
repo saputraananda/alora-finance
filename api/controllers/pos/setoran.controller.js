@@ -66,6 +66,9 @@ const refOf = (shiftId) => `SHIFT-${shiftId}`;
 
 // Buat jurnal untuk closing shift yang belum punya jurnal. Mengembalikan {created, skipped:[{shift, reason}]}
 export async function syncSetoran(from, to, actorId = null) {
+  // Setoran tunai adalah pendapatan outlet, bukan perpindahan ke Cash Central: jurnal setoran tidak dibuat lagi (keputusan 2026-12-30).
+  // Data setoran (tanggal, nominal, foto bukti) tetap ada. Jurnal lama dibalik terpisah, bukan dihapus.
+  if (process.env.ALFI_SETORAN_JOURNAL !== "1") return { created: 0, skipped: [] };
   const shifts = await finalShifts(from, to);
   if (!shifts.length) return { created: 0, skipped: [] };
   const [accMap, ov, starts] = await Promise.all([loadAccountMap(), loadOutletOverrides(), loadStartDates()]);

@@ -157,13 +157,13 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
   // Baris jurnal. Baris Kredit pertama "auto": nominalnya mengikuti total Debit sampai diketik sendiri.
   const [faktur, setFaktur] = useState(null); // draf Faktur Pembelian terlampir
   const [fakturOpen, setFakturOpen] = useState(null); // null | "edit" | "view"
-  // Hasil alokasi Kas Kecil: Debit langsung Cash Central (beban sudah dijurnal saat transaksi POS disetujui)
+  // Hasil alokasi Kas Kecil: Debit akun beban transaksi itu, Kredit Cash Central (belum dijurnal saat transaksi POS disetujui)
   const [debits, setDebits] = useState(() => {
     const amount = Math.round(Number(pr.amount) || 0);
-    if (!pettyAlloc?.central_account_id) return [newRow({ nominal: amount > 0 ? String(amount) : "" })];
+    if (!pettyAlloc?.expense_account_id) return [newRow({ nominal: amount > 0 ? String(amount) : "" })];
     const kk = Math.round(pettyAlloc.total || 0);
-    const central = amount > 0 ? Math.min(amount, kk) : kk;
-    const rows = [newRow({ id: String(pettyAlloc.central_account_id), nominal: String(central) })];
+    const first = amount > 0 ? Math.min(amount, kk) : kk;
+    const rows = [newRow({ id: String(pettyAlloc.expense_account_id), nominal: String(first) })];
     if (amount > kk) rows.push(newRow({ nominal: String(amount - kk) })); // kelebihan di luar Kas Kecil: akun beban dipilih Finance
     return rows;
   });
@@ -186,7 +186,7 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
     api("/finance-ho/purchasing/pay-accounts")
       .then((r) => {
         setAdminAccId(r.admin_fee_account_id ? String(r.admin_fee_account_id) : "");
-        setDefaults({ bank: r.bank_account_id ? String(r.bank_account_id) : "", utang: r.utang_usaha_account_id ? String(r.utang_usaha_account_id) : "" });
+        setDefaults({ bank: r.bank_account_id ? String(r.bank_account_id) : "", central: r.central_account_id ? String(r.central_account_id) : "", utang: r.utang_usaha_account_id ? String(r.utang_usaha_account_id) : "" });
       })
       .catch(() => {});
   }, []);
@@ -194,11 +194,11 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
   const accountByCode = (code) => String(accounts.find((a) => a.code === code)?.id || "");
   const adminId = adminAccId || accountByCode(ADMIN_FALLBACK_CODE);
 
-  // Kredit bawaan: tunai → akun peran Bank buku ini, kredit → Utang Usaha (2-1100); boleh diganti
+  // Kredit bawaan: tunai → Cash Central (1-1101), kredit → Utang Usaha (2-1100); boleh diganti
   const bankId = defaults.bank || accountByCode("1-1301");
   useEffect(() => {
     if (creditTouched) return;
-    const id = method === "kredit" ? defaults.utang || String(accounts.find((a) => a.code === "2-1100")?.id || "") : defaults.bank || String(accounts.find((a) => a.code === "1-1301")?.id || "");
+    const id = method === "kredit" ? defaults.utang || String(accounts.find((a) => a.code === "2-1100")?.id || "") : defaults.central || String(accounts.find((a) => a.code === "1-1101")?.id || "");
     setCredits((rows) => rows.map((r, i) => (i === 0 ? { ...r, id } : r)));
   }, [method, accounts, creditTouched, defaults]);
 
@@ -388,7 +388,7 @@ export default function PayModal({ pr, scope, classifications, allocations, atta
             )}
             {pettyAlloc && (
               <p className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] text-indigo-700">
-                <b>Pengajuan ini berisi {pettyAlloc.count} transaksi Kas Kecil Cash Central (Rp {rp(pettyAlloc.total)}).</b> Bagian itu Debit Cash Central dan Kredit Bank, karena bebannya sudah dijurnal saat transaksi POS disetujui. Akun beban hanya untuk kelebihan nominal di atas Rp {rp(pettyAlloc.total)}.
+                <b>Pengajuan ini berisi {pettyAlloc.count} transaksi Kas Kecil Cash Central (Rp {rp(pettyAlloc.total)}).</b> Bagian itu Debit akun beban dan Kredit Cash Central. Jurnalnya baru dibuat saat pengajuan ini dibayar. Kelebihan nominal di atas Rp {rp(pettyAlloc.total)} dipilih akunnya sendiri.
               </p>
             )}
             <div className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 shadow-sm">

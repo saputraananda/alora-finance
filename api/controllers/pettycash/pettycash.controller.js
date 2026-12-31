@@ -153,10 +153,11 @@ async function suggestAccounts(row) {
       creditSource = central ? 'central' : null;
     }
   } else {
+    // Top up kas kecil outlet selalu dari Cash Central (keputusan Finance 2026-12-31); isi saldo Cash Central dari bank lewat Jurnal Manual
     debit = petty;
     debitSource = petty ? 'outlet' : null;
-    credit = bank || central;
-    creditSource = bank ? 'outlet' : central ? 'central' : null;
+    credit = central;
+    creditSource = central ? 'central' : null;
   }
   return {
     debit_account_id: debit ? Number(debit.id) : null,
@@ -454,6 +455,27 @@ async function postPettyJournal(row, debitId, creditId, actorId, note = null) {
     { account_id: creditId, debit: 0, credit: amount },
   ];
 
+  // Pengeluaran Cash Central (gas, galon, dll.) belum dijurnal saat disetujui. Baru masuk buku Cash Central setelah
+  // dibayar atau dialokasikan di menu Pembelian (jurnalnya dibuat oleh pembayaran pengajuan). Persetujuan hanya menetapkan akun.
+  if (row.type === 'Keluar' && centralId && creditId === centralId) {
+    try {
+      await alfiPool.query(
+        `INSERT INTO tr_petty_cash_review (pos_id, status, debit_account_id, credit_account_id, journal_id, note, reviewed_by) VALUES (?, 'APPROVED', ?, ?, NULL, ?, ?)`,
+        [row.id, debitId, creditId, note, actorId]
+      );
+    } catch (err) {
+      if (err.code === 'ER_DUP_ENTRY') throw fail(409, 'Pengajuan ini sudah diputuskan.');
+      throw err;
+    }
+    if (row.category) {
+      await alfiPool.query(
+        `INSERT INTO mst_petty_category_account (category, account_id) VALUES (?, ?) ON DUPLICATE KEY UPDATE account_id = VALUES(account_id)`,
+        [String(row.category).slice(0, 150), debitId]
+      );
+    }
+    return { entry_no: null, journal_id: null, deferred: true };
+  }
+
   const conn = await alfiPool.getConnection();
   try {
     await conn.beginTransaction();
@@ -518,7 +540,9 @@ export async function approvePettyCash(req, res) {
     const pos = await writeBackPos(row, 'approve', me?.employee_id, null);
     res.json({
       success: true,
-      message: `Petty cash disetujui. Jurnal ${out.entry_no} dibuat.${pos.message ? ` ${pos.message}` : ''}`,
+      message: out.deferred
+        ? `Petty cash disetujui. Jurnal Cash Central dibuat saat pengajuannya dibayar di Pembelian.${pos.message ? ` ${pos.message}` : ''}`
+        : `Petty cash disetujui. Jurnal ${out.entry_no} dibuat.${pos.message ? ` ${pos.message}` : ''}`,
       ...out,
       pos_updated: pos.ok && !pos.message,
     });
@@ -563,8 +587,21 @@ export async function updatePettyAccounts(req, res) {
     const row = await loadOne(id);
     if (!row) throw fail(404, 'Pengajuan petty cash tidak ditemukan.');
     const review = (await reviewMap([id])).get(id);
-    if (!review || review.status !== 'APPROVED' || !review.journal_id) throw fail(400, 'Pengajuan ini belum disetujui.');
+    if (!review || review.status !== 'APPROVED') throw fail(400, 'Pengajuan ini belum disetujui.');
     const centralId = await validateAccounts(debitId, creditId);
+    if (!review.journal_id) {
+      // Belum dijurnal (pengeluaran Cash Central menunggu pembayaran di Pembelian): cukup ubah akun yang ditetapkan
+      const [alloc] = await alfiPool.query(`SELECT pos_id FROM tr_petty_allocation WHERE pos_id = ? LIMIT 1`, [id]);
+      if (alloc.length) throw fail(400, 'Transaksi ini sudah dialokasikan ke pengajuan. Lepas alokasinya dulu.');
+      await alfiPool.query(`UPDATE tr_petty_cash_review SET debit_account_id = ?, credit_account_id = ? WHERE pos_id = ?`, [debitId, creditId, id]);
+      if (row.type === 'Keluar' && row.category) {
+        await alfiPool.query(
+          `INSERT INTO mst_petty_category_account (category, account_id) VALUES (?, ?) ON DUPLICATE KEY UPDATE account_id = VALUES(account_id)`,
+          [String(row.category).slice(0, 150), debitId]
+        );
+      }
+      return res.json({ success: true, message: 'Akun diperbarui. Belum ada jurnal, dibuat saat pengajuan dibayar.' });
+    }
     const lock = await dayLockMessage(String(row.tx_at).slice(0, 10), [row.outlet_id]);
     if (lock) throw fail(400, lock);
 
@@ -609,7 +646,7 @@ export async function updatePettyAccounts(req, res) {
 //   · new   : langsung membuat pengajuan baru di SuperApp (tr_purchase_request + scope + log, sama seperti Buat Pengajuan)
 //   · merge : ditautkan ke pengajuan SuperApp yang SUDAH ADA dan belum dibayar (mis. rekap gas dari tim lain).
 //             SuperApp tidak diubah; tautannya hanya di alfi. Selisih nominal hanya diperingatkan.
-// Pengajuan yang punya alokasi dibayar Debit Cash Central / Kredit Bank (dijaga di payRequest) sehingga biaya tidak
+// Pengajuan yang punya alokasi dibayar Debit akun beban / Kredit Cash Central (dijaga di payRequest); biaya tidak
 // tercatat dua kali. Lepas alokasi dari detail pengajuan (sebelum dibayar); pengajuan ditolak → alokasi lepas otomatis.
 const WASCHEN_COMPANY_ID = 5;
 const BOD_EMPLOYEE_ID = 2;
@@ -632,7 +669,7 @@ async function createPrFromRows(me, rows, { title, reqDate, account }) {
   const oName = new Map(outlets.map((o) => [o.id, o.name]));
   const total = rows.reduce((s, r) => s + Number(r.amount), 0);
   const outletIds = [...new Set(rows.map((r) => Number(r.outlet_id)))];
-  const alasan = `Penggantian kas kecil yang dipakai dari Cash Central: ${rows.length} transaksi, akun ${account.code} ${account.name}. Dibayar dengan Debit Cash Central dan Kredit Bank, bukan beban baru karena bebannya sudah dijurnal saat transaksi disetujui.`;
+  const alasan = `Penggantian kas kecil yang dipakai dari Cash Central: ${rows.length} transaksi, akun ${account.code} ${account.name}. Dibayar dengan Debit akun beban dan Kredit Cash Central; jurnalnya baru dibuat saat pengajuan dibayar.`;
   const deskripsi = rows
     .map((r) => `${dmy(String(r.tx_at).slice(0, 10))} · ${oName.get(Number(r.outlet_id)) || `Outlet #${r.outlet_id}`} · ${r.category}${r.description ? ` - ${String(r.description).trim()}` : ''} · ${rpId(r.amount)} (KK-${r.id})`)
     .join('\n');
