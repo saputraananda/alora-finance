@@ -683,7 +683,8 @@ export async function listRequests(req, res) {
   }
 }
 
-// POST /inventory/requests { item_id?, item_name, unit?, qty, target_date, outlet_id?, requester_name?, note? }
+// POST /inventory/requests { item_id?, item_name, unit?, qty, target_date, outlet_ids:[...] (wajib, min. 1), requester_name?, note? }
+// Satu request dibuat PER outlet yang dipilih; jumlah (qty) berlaku untuk tiap outlet.
 export async function createRequest(req, res) {
   try {
     const b = req.body || {};
@@ -692,11 +693,22 @@ export async function createRequest(req, res) {
     if (!itemName) return res.status(400).json({ message: 'Nama item wajib diisi' });
     if (!(qty > 0)) return res.status(400).json({ message: 'Jumlah harus lebih dari 0' });
     if (!isDate(b.target_date)) return res.status(400).json({ message: 'Target Tiba wajib diisi' });
+    const wanted = [...new Set((Array.isArray(b.outlet_ids) ? b.outlet_ids : [b.outlet_id]).map((x) => n(x)).filter((x) => x > 0))];
+    if (!wanted.length) return res.status(400).json({ message: 'Pilih minimal satu outlet peminta' });
+    const [found] = await myWaschenPool.query('SELECT id FROM mst_outlet WHERE id IN (?)', [wanted]);
+    if (found.length !== wanted.length) return res.status(400).json({ message: 'Ada outlet yang tidak ditemukan' });
+    const created = [];
+    for (const outletId of wanted) {
     const no = await nextRequestNo(todayWib());
     const [r] = await alfiPool.query(
       `INSERT INTO tr_store_request (request_no, outlet_id, item_id, item_name, unit, qty, target_date, requester_name, note, created_by) VALUES (?,?,?,?,?,?,?,?,?,?)`,
-      [no, n(b.outlet_id) || null, n(b.item_id) || null, itemName, clean(b.unit, 30) || null, qty, b.target_date, clean(b.requester_name, 120) || null, clean(b.note, 500) || null, req.user?.id ?? null]);
-    res.status(201).json({ message: 'Store request dibuat', id: r.insertId, request_no: no });
+      [no, outletId, n(b.item_id) || null, itemName, clean(b.unit, 30) || null, qty, b.target_date, clean(b.requester_name, 120) || null, clean(b.note, 500) || null, req.user?.id ?? null]);
+    created.push({ id: r.insertId, request_no: no, outlet_id: outletId });
+    }
+    res.status(201).json({
+      message: created.length === 1 ? 'Store request dibuat' : `${created.length} store request dibuat (satu per outlet)`,
+      id: created[0].id, request_no: created[0].request_no, created,
+    });
   } catch (e) {
     console.error('[inventory.createRequest]', e);
     res.status(500).json({ message: 'Gagal membuat store request' });

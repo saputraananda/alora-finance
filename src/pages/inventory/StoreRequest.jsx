@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { HiOutlineCheck, HiOutlineInboxArrowDown, HiOutlinePlus, HiOutlineXMark } from "react-icons/hi2";
 import { api } from "../../lib/api";
@@ -30,9 +30,57 @@ function Shell({ title, subtitle, onClose, busy, wide, children, footer }) {
   );
 }
 
+// Dropdown centang banyak outlet. Tidak ada pilihan kosong: minimal satu outlet harus dicentang.
+function OutletMulti({ outlets, value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
+  const btn = useRef(null);
+  // Daftar dirender lewat portal (fixed) supaya tidak terpotong area scroll modal.
+  const show = () => {
+    const r = btn.current.getBoundingClientRect();
+    const h = Math.min(260, 44 + outlets.length * 40);
+    const below = window.innerHeight - r.bottom - 8;
+    setPos(below >= h || below >= r.top ? { left: r.left, width: r.width, top: r.bottom + 4, maxH: Math.max(120, Math.min(h, below - 4)) } : { left: r.left, width: r.width, bottom: window.innerHeight - r.top + 4, maxH: Math.max(120, Math.min(h, r.top - 12)) });
+    setOpen(true);
+  };
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = () => setOpen(false);
+    window.addEventListener("resize", close);
+    return () => window.removeEventListener("resize", close);
+  }, [open]);
+  const all = value.length === outlets.length && outlets.length > 0;
+  const toggle = (id) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id]);
+  const label = value.length === 0 ? "Pilih outlet..." : all ? "Semua outlet" : value.length === 1 ? (outlets.find((o) => o.id === value[0])?.full_name || outlets.find((o) => o.id === value[0])?.name) : `${value.length} outlet dipilih`;
+  return (
+    <div className="relative">
+      <button ref={btn} type="button" onClick={() => (open ? setOpen(false) : show())} className={cn(inputCls, "mt-1 flex items-center justify-between text-left", value.length === 0 && "text-slate-400")}>
+        <span className="truncate">{label}</span><span className="ml-2 text-[10px] text-slate-400">▾</span>
+      </button>
+      {open && pos && createPortal(
+        <>
+          <div className="fixed inset-0 z-[9995]" onClick={() => setOpen(false)} />
+          <div className="fixed z-[9996] overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg" style={{ left: pos.left, width: pos.width, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxH }}>
+            <label className="flex cursor-pointer items-center gap-2 border-b border-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+              <input type="checkbox" checked={all} onChange={() => onChange(all ? [] : outlets.map((o) => o.id))} />Pilih semua
+            </label>
+            {outlets.map((o) => (
+              <label key={o.id} className="flex cursor-pointer items-center gap-2 px-3 py-2 text-xs text-slate-700 hover:bg-slate-50">
+                <input type="checkbox" checked={value.includes(o.id)} onChange={() => toggle(o.id)} />{o.full_name || o.name}
+              </label>
+            ))}
+          </div>
+        </>,
+        document.body
+      )}
+    </div>
+  );
+}
+
 // Form permintaan baru. Item dipilih dari katalog POS (baca saja) atau diketik sendiri.
 function RequestForm({ outlets, onClose, onDone }) {
-  const [f, setF] = useState({ item_id: null, item_name: "", unit: "", qty: "", target_date: "", outlet_id: "", requester_name: "", note: "" });
+  const [f, setF] = useState({ item_id: null, item_name: "", unit: "", qty: "", target_date: "", requester_name: "", note: "" });
+  const [outletIds, setOutletIds] = useState([]);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState([]);
   const [busy, setBusy] = useState(false);
@@ -49,7 +97,7 @@ function RequestForm({ outlets, onClose, onDone }) {
     setBusy(true);
     setError("");
     try {
-      onDone(await api("/finance-ho/inventory/requests", { method: "POST", body: JSON.stringify({ ...f, qty: Number(f.qty), outlet_id: f.outlet_id ? Number(f.outlet_id) : null }) }));
+      onDone(await api("/finance-ho/inventory/requests", { method: "POST", body: JSON.stringify({ ...f, qty: Number(f.qty), outlet_ids: outletIds }) }));
     } catch (e) {
       setError(e.message);
     } finally {
@@ -61,7 +109,7 @@ function RequestForm({ outlets, onClose, onDone }) {
     <Shell title="Store Request Baru" subtitle="Cari item dari katalog POS, atau ketik nama item sendiri." onClose={onClose} busy={busy}
       footer={<>
         <button type="button" onClick={onClose} disabled={busy} className="h-9 rounded-lg border border-slate-200 px-4 text-xs font-bold text-slate-600 hover:bg-slate-50">Batal</button>
-        <PrimaryButton onClick={submit} disabled={busy || !f.item_name.trim() || !(Number(f.qty) > 0) || !f.target_date}>{busy ? "Menyimpan..." : "Simpan"}</PrimaryButton>
+        <PrimaryButton onClick={submit} disabled={busy || !f.item_name.trim() || !(Number(f.qty) > 0) || !f.target_date || outletIds.length === 0}>{busy ? "Menyimpan..." : "Simpan"}</PrimaryButton>
       </>}>
       <div className="relative">
         <span className={lbl}>Cari item katalog</span>
@@ -85,10 +133,9 @@ function RequestForm({ outlets, onClose, onDone }) {
         <label className="block"><span className={lbl}>Target Tiba *</span><input type="date" min={todayStr()} value={f.target_date} onChange={(e) => set("target_date", e.target.value)} className={cn(inputCls, "mt-1")} /></label>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <label className="block"><span className={lbl}>Outlet peminta</span>
-          <select value={f.outlet_id} onChange={(e) => set("outlet_id", e.target.value)} className={cn(inputCls, "mt-1")}>
-            <option value="">Semua / pusat</option>{outlets.map((o) => <option key={o.id} value={o.id}>{o.full_name || o.name}</option>)}
-          </select></label>
+        <div className="block"><span className={lbl}>Outlet peminta *</span>
+          <OutletMulti outlets={outlets} value={outletIds} onChange={setOutletIds} />
+          {outletIds.length > 1 && <span className="mt-1 block text-[11px] text-slate-400">Jumlah berlaku untuk tiap outlet.</span>}</div>
         <label className="block"><span className={lbl}>Pemohon</span><input value={f.requester_name} onChange={(e) => set("requester_name", e.target.value)} className={cn(inputCls, "mt-1")} /></label>
       </div>
       <label className="block"><span className={lbl}>Catatan</span><textarea rows={2} value={f.note} onChange={(e) => set("note", e.target.value)} className={cn(inputCls, "mt-1")} /></label>
@@ -232,7 +279,7 @@ export default function StoreRequest() {
 
   return (
     <div className="space-y-4 p-4 sm:p-6">
-      {creating && <RequestForm outlets={outlets} onClose={() => setCreating(false)} onDone={(r) => { setCreating(false); setNotice(`${r.message} (${r.request_no})`); load(); }} />}
+      {creating && <RequestForm outlets={outlets} onClose={() => setCreating(false)} onDone={(r) => { setCreating(false); setNotice(`${r.message} (${(r.created || [r]).map((c) => c.request_no).join(", ")})`); load(); }} />}
       {detailId && !decide && <DetailModal id={detailId} onClose={() => setDetailId(null)} onDecide={(row, action) => setDecide({ row, action })} />}
       {decide && <DecideModal row={decide.row} action={decide.action} onClose={() => setDecide(null)} onDone={(r) => { setDecide(null); setDetailId(null); setNotice(r.message); load(); }} />}
 
