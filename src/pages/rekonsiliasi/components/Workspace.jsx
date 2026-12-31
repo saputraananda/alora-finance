@@ -139,7 +139,7 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
               <div className="rounded-xl border border-brand-200 bg-brand-50/60 p-3">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-brand-800">Kategori rekonsiliasi</p>
                 <p className="mt-0.5 text-sm font-extrabold text-slate-800">Top Up Membership</p>
-                <p className="mt-0.5 text-[10px] text-slate-500">Setelah dikonfirmasi, top up ini masuk ke daftar Mutasi Saldo Membership untuk Step 2 (pemakaian saldo).</p>
+                <p className="mt-0.5 text-[10px] text-slate-500">Setelah dikonfirmasi, top up ini masuk ke daftar Mutasi Saldo Membership untuk pemakaian saldo.</p>
               </div>
               <div className="overflow-hidden rounded-xl border border-slate-200">
                 <p className="bg-slate-50 px-3 py-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Jurnal yang akan dibuat (saat Transfer to GL)</p>
@@ -147,11 +147,12 @@ function ConfirmMatch({ internal, bank, mode, onMode, categories, catsLoading, p
                   <thead><tr className="border-b border-slate-100"><th className={thCls}>Akun</th><th className={cn(thCls, "text-right")}>Debit</th><th className={cn(thCls, "text-right")}>Kredit</th></tr></thead>
                   <tbody className="divide-y divide-slate-100">
                     <tr><td className="px-2 py-1.5 font-semibold text-slate-700">Bank (rekening mutasi)</td><td className="px-2 py-1.5 text-right tabular-nums">Rp {rp(totals.bank)}</td><td className="px-2 py-1.5 text-right text-slate-300">—</td></tr>
-                    <tr><td className="px-2 py-1.5 pl-5 font-semibold text-slate-700">2-1200 Deposit Member (saldo member)</td><td className="px-2 py-1.5 text-right text-slate-300">—</td><td className="px-2 py-1.5 text-right tabular-nums">Rp {rp(totals.internal)}</td></tr>
+                    {topBonus > 0 && <tr><td className="px-2 py-1.5 font-semibold text-slate-700">6-2410 Beban Bonus Deposit</td><td className="px-2 py-1.5 text-right tabular-nums">Rp {rp(topBonus)}</td><td className="px-2 py-1.5 text-right text-slate-300">—</td></tr>}
+                    <tr><td className="px-2 py-1.5 pl-5 font-semibold text-slate-700">2-1200 Deposit Member (saldo member)</td><td className="px-2 py-1.5 text-right text-slate-300">—</td><td className="px-2 py-1.5 text-right tabular-nums">Rp {rp(totals.internal + topBonus)}</td></tr>
                   </tbody>
                 </table>
               </div>
-              {topBonus > 0 && <p className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] font-semibold text-amber-900">Top up ini mendapat bonus Rp {rp(topBonus)} (saldo member lebih besar dari uang masuk). Jurnal bonus menunggu keputusan Finance, jadi hasilnya belum bisa ditransfer ke General Ledger. Pencocokannya tetap bisa dikonfirmasi.</p>}
+              {topBonus > 0 && <p className="rounded-xl border border-success-200 bg-success-50 p-3 text-[11px] font-semibold text-success-800">Top up ini mendapat bonus Rp {rp(topBonus)}. Pencocokan tetap sebesar uang masuk Rp {rp(totals.internal)}; bonus dicatat sebagai Beban Bonus Deposit, dan saldo member menjadi Rp {rp(totals.internal + topBonus)}.</p>}
             </div>
           )}
 
@@ -841,7 +842,7 @@ export default function Workspace({ focus }) {
                           {c && <span className="ml-1 mt-0.5 inline-block rounded bg-success-100 px-1.5 py-0.5 text-[10px] font-bold text-success-800">✦ {c}% cocok</span>}
                         </td>
                         <td className="px-2 py-2.5 align-top">{methodLabel(x.method)}</td>
-                        <td className="px-2 py-2.5 text-right align-top font-semibold tabular-nums">{x.dir === "IN" ? rp(x.amount) : ""}</td>
+                        <td className="px-2 py-2.5 text-right align-top font-semibold tabular-nums">{x.dir === "IN" ? rp(x.amount) : ""}{x.topup?.bonus > 0 && <div className="mt-0.5 text-[10px] font-bold text-success-700">bonus +{rp(x.topup.bonus)}</div>}</td>
                         <td className="px-2 py-2.5 text-right align-top font-semibold tabular-nums">{x.dir === "OUT" ? rp(x.amount) : ""}</td>
                         <td className="px-2 py-2.5 align-top"><Badge s={x.status} resolved={x.resolved} alloc={x.alloc_type} />{x.used > 0 && x.remaining > TOL && <div className="mt-1 text-[10px] font-semibold text-sky-700">sisa Rp {rp(x.remaining)}</div>}</td>
                       </tr>

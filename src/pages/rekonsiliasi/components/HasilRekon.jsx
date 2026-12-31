@@ -58,7 +58,7 @@ function MemberResults({ rows, topups, summary, loaded, ready, sel, setSel, togg
       </div>
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_540px]">
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-100 px-4 py-3"><h2 className="text-sm font-extrabold text-slate-900">Hasil Rekonsiliasi · Membership</h2><p className="text-[11px] text-slate-400">Pemakaian saldo member yang sudah jadi pendapatan (Step 2)</p></div>
+          <div className="border-b border-slate-100 px-4 py-3"><h2 className="text-sm font-extrabold text-slate-900">Hasil Rekonsiliasi · Membership</h2><p className="text-[11px] text-slate-400">Pemakaian saldo member yang sudah jadi pendapatan</p></div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500">
@@ -91,7 +91,6 @@ function MemberResults({ rows, topups, summary, loaded, ready, sel, setSel, togg
                       <tr className="bg-slate-50/70">
                         <td />
                         <td colSpan={9} className="px-3 py-3">
-                          {r.state !== "DONE" && <div className="mb-2 flex justify-end"><button type="button" onClick={() => onUnmatch(r)} className="inline-flex h-8 items-center rounded-lg border border-rose-200 bg-white px-3 text-[11px] font-bold text-rose-600 hover:bg-rose-50">Batalkan pencocokan</button></div>}
                           {r.blockers.length > 0 && (
                             <div className="mb-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900"><p className="font-bold">Belum bisa ditransfer:</p><ul className="list-disc pl-4">{r.blockers.map((b, i) => <li key={i}>{b}</li>)}</ul></div>
                           )}
@@ -117,6 +116,11 @@ function MemberResults({ rows, topups, summary, loaded, ready, sel, setSel, togg
                               </tbody>
                             </table>
                           </div>
+                          {r.state !== "DONE" && (
+                            <div className="mt-3 flex justify-end border-t border-slate-200/60 pt-2">
+                              <button type="button" onClick={() => onUnmatch(r)} className="text-[11px] font-semibold text-slate-400 transition hover:text-rose-600 hover:underline">Batalkan pencocokan</button>
+                            </div>
+                          )}
                         </td>
                       </tr>
                     )}
@@ -134,7 +138,7 @@ function MemberResults({ rows, topups, summary, loaded, ready, sel, setSel, togg
               <thead className="sticky top-0 bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr><th className={th}>Top up</th><th className={cn(th, "text-right")}>Saldo</th><th className={cn(th, "text-right")}>Terpakai</th><th className={cn(th, "text-right")}>Sisa</th><th className={th}>Status</th></tr></thead>
               <tbody className="divide-y divide-slate-100">
                 {!loaded ? <tr><td colSpan={5} className="px-3 py-6 text-center text-slate-400">Memuat...</td></tr> : topups.length === 0 ? (
-                  <tr><td colSpan={5} className="px-3 py-8 text-center text-slate-400">Belum ada top up yang matched di Step 1.</td></tr>
+                  <tr><td colSpan={5} className="px-3 py-8 text-center text-slate-400">Belum ada top up yang matched dengan mutasi bank.</td></tr>
                 ) : topups.map((t) => (
                   <tr key={t.ref_key}>
                     <td className="px-3 py-2.5"><span className="block whitespace-nowrap font-mono text-[11px] font-semibold text-slate-700">{t.code}</span><span className="block truncate text-[10px] text-slate-400">{t.customer_id ? <button type="button" onClick={() => setHist(t.customer_id)} title="Lihat riwayat membership pelanggan ini" className="font-semibold text-brand-700 underline decoration-brand-300 underline-offset-2 hover:text-brand-900">{t.customer || "-"}</button> : (t.customer || "-")} · {dmy(t.date)}</span></td>
@@ -407,11 +411,6 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
                     <tr className="bg-slate-50/70">
                       <td />
                       <td colSpan={12} className="px-3 py-3">
-                        {r.state !== "DONE" && (
-                          <div className="mb-2 flex justify-end">
-                            <button type="button" onClick={() => setUnmatch(r)} className="inline-flex h-8 items-center rounded-lg border border-rose-200 bg-white px-3 text-[11px] font-bold text-rose-600 hover:bg-rose-50">Batalkan pencocokan</button>
-                          </div>
-                        )}
                         {r.blockers.length > 0 && (
                           <div className="mb-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900">
                             <p className="font-bold">Belum bisa ditransfer:</p>
@@ -435,6 +434,11 @@ export default function HasilRekon({ onGoto, initialDate, initialOutlet }) {
                               ))}
                             </tbody>
                           </table>
+                        )}
+                        {r.state !== "DONE" && (
+                          <div className="mt-3 flex justify-end border-t border-slate-200/60 pt-2">
+                            <button type="button" onClick={() => setUnmatch(r)} className="text-[11px] font-semibold text-slate-400 transition hover:text-rose-600 hover:underline">Batalkan pencocokan</button>
+                          </div>
                         )}
                       </td>
                     </tr>

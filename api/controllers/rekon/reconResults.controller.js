@@ -409,9 +409,6 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
       else if (diff > 0 && !["DEPOSIT", "PELUNASAN"].includes(alloc)) blockers.push("Alokasi tidak sesuai: bank menerima lebih banyak.");
     }
     if (outDir && Math.abs(diff) > TOL) blockers.push("Selisih pada pengeluaran bank: koreksi lewat jurnal manual.");
-    // Top up yang mendapat bonus: jurnal bonus belum diputuskan Finance, jadi belum boleh ditransfer ke GL (nominal bonus ditandai di layar)
-    const bonusTop = internal.filter((i) => i.type === "POS_TOPUP" && i.bonus > TOL);
-    if (bonusTop.length) blockers.push(`Top up ini mendapat bonus Rp ${toFixed2(bonusTop.reduce((s, i) => s + i.bonus, 0)).toLocaleString("id-ID")} (saldo member lebih besar dari uang masuk). Jurnal bonus menunggu keputusan Finance, belum bisa ditransfer ke General Ledger.`);
     // Cleanox: pembayaran di baris internal harus sudah dijurnal lewat Transaksi Pendapatan
     if (cleanox) {
       const miss = await cleanoxUnjournaled(internal.map((i, n) => ({ ...i, ref_key: m.internal[n].ref_key })));
@@ -460,7 +457,9 @@ async function buildResults(matches, { skipBankLock = false } = {}) {
         } else if (i.type === "POS_ONLINE") {
           add(baseMethod(i.method) === "QRIS" ? "PIUTANG_QRIS" : "PIUTANG_EDC", 0, i.amount, `Pelunasan piutang ${i.method} ${i.date}`, i.outlet_id);
         } else if (i.type === "POS_TOPUP") {
-          add("DEPOSIT_MEMBER", 0, i.amount, `Top up membership ${i.label}`, i.outlet_id);
+          // Saldo member = uang masuk + bonus. Bonus tidak lewat bank, jadi dicatat sebagai beban (Dr Beban Bonus Deposit).
+          if (i.bonus > TOL) add("BONUS_DEPOSIT", i.bonus, 0, `Bonus top up membership ${i.label}`, i.outlet_id);
+          add("DEPOSIT_MEMBER", 0, toFixed2(i.amount + (i.bonus > TOL ? i.bonus : 0)), `Top up membership ${i.label}`, i.outlet_id);
         }
       }
       if (diff > TOL) {

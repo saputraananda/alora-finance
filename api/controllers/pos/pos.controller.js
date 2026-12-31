@@ -34,6 +34,7 @@ export const ROLES = {
   PENDAPATAN_KECEPATAN: { label: "Pendapatan Ekspres (biaya kecepatan)", code: "4-1100" },
   DISKON_PENJUALAN: { label: "Diskon Penjualan", code: "4-1100" },
   BIAYA_REFUND: { label: "Biaya Refund (Refund Pendapatan)", code: "6-2210" },
+  BONUS_DEPOSIT: { label: "Beban Bonus Deposit (bonus top up membership)", code: "6-2410" },
 };
 
 // Peran sisi pembayaran (urutan tampil)
